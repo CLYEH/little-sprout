@@ -1,3 +1,68 @@
+# LS-511 r2 · 進入流程
+
+狀態：**ready_for_pitch**。基準 A3 `4b7ce3f9fc2a301dcc579ffa47a538e31d4e50b2`；本輪未 commit。原13板 authored 子樹及 Notes 既有節點完全不變，12張原PNG與A3逐位元相同，沒有重匯。
+
+五項 minor 已修：Chip 未選外框與唯一樣本移除，Notes補配對規則；Text Field提示17pt／Error及40pt AX3；兩家官方provider素材同寬358pt；Focused OTP空格＋游標；rose別名與語意圖層命名整理。第一階段先save，再Get核對124/124 refs、style0、dangling0後才新增畫面。
+
+本稿 102 個 reusable 定義、189 個 authored refs；全部官方 Get 可解析，樣式 override 0，懸空 ref 0。新增畫面直接子節點全部為 cmp/* ref；只更換內容、位置及容器尺寸。原生稿 SHA256：`79370e21c5f5fc3356a7b26342685b81501041cbc2cf929cc08455eaa64491d6`。
+
+## 畫面與匯出
+
+| 畫面 | node | 狀態 | PNG | bytes | SHA256 |
+| --- | --- | --- | --- | ---: | --- |
+| C / 13 歡迎 | `E2o5e` | welcome-default | [exports/13-welcome.png](exports/13-welcome.png) | 74362 | `650c55da00b18bdb551f00417b19a04bb5df25b1331d13d328606c53408209f5` |
+| C / 14 Email 登入 | `dIi1J` | email-empty | [exports/14-email-sign-in.png](exports/14-email-sign-in.png) | 39633 | `75cd58ad7d7faa7ee54b1f52255770ef9994776d80b592b0566326ca312ebf70` |
+| C / 15 驗證碼 | `U9pViP` | otp-empty-focused-resend-available | [exports/15-otp.png](exports/15-otp.png) | 31218 | `5ec9c7e9a982aabafbc0bc19afe88cf6d2f7616115c71b84f55530289c63def0` |
+| C / 16 同意條款 | `c1rvu` | eula-consent-default | [exports/16-eula.png](exports/16-eula.png) | 119934 | `e66da56d84447abc840b97d0c7b730ddfde6042becdb2aca41dc5afd1b0b2001` |
+| C / 17 三岔路 | `T1tn3h` | fork-no-family | [exports/17-fork.png](exports/17-fork.png) | 29110 | `922bfba9d30438bd9ec50c9fa4f7061f731981449f84f28134555270759ae4bc` |
+| C / 18 建立家庭 | `v9gr9` | family-name-empty | [exports/18-create-family.png](exports/18-create-family.png) | 31757 | `c3960b1e08dd612ecadcb33fffad2c013967a951c85a5e870a7278ac69987ef7` |
+| C / 19 輸入邀請碼 | `utKde` | invite-code-empty-placeholder | [exports/19-join-code.png](exports/19-join-code.png) | 65614 | `fe47a808ac830041f843a690abe0e868b6ff387c9953f29ab457e62a26430c88` |
+| A11y / 17 三岔路 · AX3 | `D6cYC` | fork-no-family-AX3 | [exports/20-fork-ax3.png](exports/20-fork-ax3.png) | 89847 | `1f01c6811592f80dc3803974530ffaeed40f0b743331c924ba0c81ec3a873097` |
+
+8張均780×1688／2x，原生Pencil Export後只做lossless RGB PNG壓縮；元件庫六張2x分圖都在YiySC，單檔≤400000bytes。大型庫圖256色無dither量化、無縮放；原生與交付SHA分列manifest。
+
+## 文案與資料落點
+
+文案以目前工作樹 Swift 為準：WelcomeView／AuthCopy／EmailSignInView／OTPVerificationView／EULAConsentView／ForkView／CreateFamilyView／JoinCodeView。OTP主鈕採「確認登入」、建立頁「建立家庭」、邀請頁「送出加入申請」。Email保留登與入間U+2060。EULA四點完整原文17pt；未創造額外同意checkbox。Fork一般與AX3均保留完整intro、邀請優先／建立次要及登出。
+
+依 docs/API.md：Auth走GoTrue；同意條款accept_eula(p_version)；建立家庭是INSERT families(name, created_by)，DB trigger建立owner，不虛構create_family RPC；加入走request_join(p_code)，結果可能pending或joined。九欄Notes已追加8列，只引用現行板ID。
+
+## 官方 provider provenance
+
+[Apple Sign in with Apple 官方規範](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple/)與[官方影像服務](https://developer.apple.com/documentation/signinwithapplerestapi/get-a-sign-in-with-apple-button-that-is-center-aligned)：2026-10-13下載，zh_TW／continue／black／width358／height44／scale2／radius12。原文「透過 Apple 繼續」，不改字、不重繪。
+- `assets/apple-sign-in-zh-TW-358@2x.png`：11648 bytes；SHA256 `0610ce35e84e068147d10450574ecd71b1ecdcd6ae1d8be8276c7eadf1e2c6af`。
+
+[Google Identity Services JS reference](https://developers.google.com/identity/gsi/web/reference/js-reference)／[branding](https://developers.google.com/identity/branding-guidelines)：官方 branding 包僅英文 PNG，繁中版由官方 SDK 渲染。GIS Web SDK為未公開SemVer的自動更新版本；2026-10-13 endpoint快照276700bytes、SHA256 `217de26e415f3d85403d2d8a0b7f37ad35e3abb1777d12214a5f32f9401b3bcd`。locale zh-TW；`google.accounts.id.renderButton` standard/outline/large/continue_with/rectangular/width358，Pencil整合Chromium以DPR2擷取原生358×40 CSS px。Google Sans 500／14px、#3C4043／白底／#DADCE0框均為SDK輸出；44pt hit container不改圖稿。
+- `assets/google-sign-in-ios-light-zh-TW-358@2x.png`：16946 bytes；SHA256 `255ab8bc1da3e23413638dc3a2efa0d0609f4dc714b645126fff7c92dd0948fb`。
+
+動詞不一致：Apple「透過 Apple 繼續」vs Google「透過 Google 帳戶繼續操作」為兩家官方字串，不是設計決定。AX label使用相同原文。先前小寬素材保留供AX3點陣示例與歷史沿革，不拿它宣稱40pt可重排文字。
+
+## 已驗證與限制
+
+新8板官方Get bounds：裁切回報0、直接兄弟重疊0；33個可互動目標均至少44×44（各板詳列manifest）。AX3內容寬358、正文40pt；本次顯示名為示意「小禾媽媽」，完整段落不截斷。ref AX metadata仍有Pencil繼承限制，實作語意以manifest逐實例accessibilityLabel／Hint／Role為準；不宣稱原生AX已測。
+
+| 配對 | 實算對比 |
+| --- | ---: |
+| body #362B2F / #FAF3F5 | 12.441949:1 |
+| hint #715C65 / #FAF3F5 | 5.613567:1 |
+| field value #715C65 / #FFFFFF | 6.138704:1 |
+| primary #8E2447 / #F3C8D4 | 5.623973:1 |
+| secondary #8E2447 / #FFFFFF | 8.421919:1 |
+| error #B42318 / #FFFFFF | 6.574289:1 |
+| Apple #FFFFFF / #000000 | 21.0:1 |
+| Google #3C4043 / #FFFFFF | 10.465779:1 |
+| error hint on canvas #B42318 / #FAF3F5 | 6.01189:1 |
+| text action on canvas #8E2447 / #FAF3F5 | 7.701464:1 |
+| legal body on surface #362B2F / #FFFFFF | 13.605866:1 |
+
+全樹overflow未跑、沒有手造收據；由Claude對新commit A執行正典scripts/design/overflow-scan.js。主thread完成Pencil；三worker gpt-6.1-sol/high只讀、沒有Pencil或下一層委派。REVIEW-RUBRIC R1–R3為無實作不適用，R4檢查allowlist。內部視覺1輪 APPROVE（兩條庫用途註記更正後重看），交付1輪 PASS（兩處manifest來源／Notes索引修正後複核）。沒有未解minor；r2外部盲審與commit A收據由Claude接續。
+
+## r2 待辦／informational
+
+原13板純icon動作的完整節點清單及建議文字沿用下方r1歷史與manifest.r2_icon_action_inventory，這批新畫面使用帶「返回」標籤變體；既有13板遷移不在本輪。原生鍵盤、VoiceOver、Dynamic Type、長使用者名稱、深色／iPad與其他錯誤／loading狀態需遷移實作驗證。GIS Web與iOS原生控件差異、provider AX3點陣限制、Tab AX3原生策略、單行Email原生水平捲動與corner_anchor=0皆保留informational；未新開票。
+
+## 既有 r1 交付歷史（下列數字與SHA屬各輪快照）
+
 # LS-511 · 柔粉社群共用元件提案
 
 ## r1g → r1i（2026-10-13）
@@ -83,7 +148,7 @@ OTP依VR mn-4與品牌tokens.md的fs-otp規則使用Courier Prime 52pt；這是�
 - Google：[Google Identity Services for Web](https://developers.google.com/identity/gsi/web/reference/js-reference)官方`renderButton`，載入`https://accounts.google.com/gsi/client?hl=zh-TW`；locale `zh-TW`、standard／outline／large／continue_with／rectangular／width250。**官方 branding 包僅英文 PNG，繁中版由官方 SDK 渲染**。
 - SDK版本：官方web endpoint自動更新、未公開semver；不捏造版本號。採2026-10-13同渲染瀏覽器取得的SDK快照識別：276700bytes，SHA256 `217de26e415f3d85403d2d8a0b7f37ad35e3abb1777d12214a5f32f9401b3bcd`。暫存來源檔另加1個換行，其檔案SHA為`cea33b43b48122e3f162394ec44ad62fefc2c1872f8ede8a73482fb4a7c9505f`；去掉新增換行即為上述官方response SHA。完整版本限制與fingerprint方法見manifest。
 - SDK原文字串「透過 Google 帳戶繼續操作」，CSS字體Google Sans 500／14px，色值#3C4043、白底、#DADCE0框。使用官方輸出，未改字、改字體或自繪。Pen1.2.16的Chromium152.0.7977.130以deviceScaleFactor2截取完整250×40CSSpx按鈕，得到500×80 PNG；元件外層250×44pt命中區，圖稿不變形。
-- 素材`assets/google-sign-in-ios-light-zh-TW@2x.png`，SHA256 `9b95700c661bfdafd7795fcc7e512859a6514ac4624f98860f5e1801988a640f`，16320bytes；一般定義`qmcWS`與AX3`IDvsb`都引用它，AX label與SDK原文相同。旧英文素材僅保留歷史來源，不被現行元件引用。
+- 素材`assets/google-sign-in-ios-light-zh-TW@2x.png`，SHA256 `9b95700c661bfdafd7795fcc7e512859a6514ac4624f98860f5e1801988a640f`，16320bytes；一般定義`qmcWS`與AX3`IDvsb`都引用它，AX label與SDK原文相同。
 - **動詞不一致**：Apple「透過 Apple 繼續」vs Google「透過 Google 帳戶繼續操作」為兩家官方字串，不是設計決定。r1i裁決採SDK原文／字體，取代r1h的短文案／Roboto條件。
 
 此為SDK視覺渲染；使用placeholder client ID，未執行登入或宣稱原生驗證通過。
@@ -302,7 +367,6 @@ README不自列hash，避免循環參照；manifest不自列hash，由本表列�
 | `assets/family-moment.jpg` | `b603e388bdd7638b2a17c6cb9cfb1ac236e1394b2fe6c3bb06220af37a3a3754` |
 | `assets/family-picnic.jpg` | `18d2601ab4bc6e4bbd737ff916aae6ca8368ecbdc6bba612577cbc405e2184ff` |
 | `assets/google-sign-in-ios-light-zh-TW@2x.png` | `9b95700c661bfdafd7795fcc7e512859a6514ac4624f98860f5e1801988a640f` |
-| `assets/google-sign-in-ios-light@2x.png` | `13cd8a896195c12332cdfa74135f7075339a23482210c4f484098cf7e77ff631` |
 | `assets/grandma.jpg` | `2e4faf9cb95ca983c64d907a951998d67a9e55d1699e2f906f0a41c8b965ee5d` |
 | `assets/mandarin-sticker.png` | `e25b803b978c20bf9e7f61ca30882aa766fdc06c2e8f97db049afa82b5bbef0b` |
 | `assets/mom.jpg` | `dbef7acf304bd38e436824f3c0469724659da3d9c245879edff9f15e0774ccf4` |
