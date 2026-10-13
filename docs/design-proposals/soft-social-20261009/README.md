@@ -1,3 +1,122 @@
+# LS-511 r2c · 家人照片與進入引導補正
+
+狀態：**ready_for_pitch**（內部視覺R1 APPROVE、交付R1 PASS）。本輪以 A4 `e780617c5d56244c56b7116c2b6768fcc62c11ec` 為基準，未 commit。以下 r2c 段落是現行交付；後方 r2／r1 是凍結沿革，其狀態、數字與 SHA 不代表本輪。
+
+## 本輪修正
+
+歡迎板補回祖孫照片；字標以元件 image transform 裁掉原圖透明留白，與定位／法務同靠左16pt，素材位元組不變。Email 改白底 envelope 次鈕；法務連成一段並補「與」。三岔路補回家人照片、join 卡標題、完整邀請碼說明與「之後也可以再建立或加入其他家庭。」；一般版登出仍釘底。
+
+EULA 補完整使用條款與隱私政策句，拒絕鈕改 muted。建立家庭 hint 與 CTA 上方 footnote 分開、逐字對程式；OTP Email 單獨 ink 色。19 板碼值改 Noto Sans TC600／26pt／字距0，11 板不動。14 板附註緊接欄位群組下24pt。字標 AX label 為「萌芽日記」。
+
+AX3 為390×1400完整捲動示意：358內容寬、40pt正文，保留全部引導，照片省略。卡底主鈕「輸入／邀請碼」排兩行（原字串只插入排版換行，AX label仍「輸入邀請碼」），文字96pt高、命中區120pt；不是原生捲動驗證。Notes 22條既有九欄列不變；WCU4U只將13改22，追加o5DrQ說明捲動／藏照片／兩行樣本。
+
+原生稿 SHA256：`68b67a37042dedc26910c8f929108c24b06cc6e1091a69d640d0cdfbef8af3a2`。114個元件定義、199個authored ref；61/61新增8板直接子節點均為cmp實例，樣式override0、懸空ref0。
+
+## 8板與元件庫匯出
+
+| 板／section | node | PNG | 尺寸（2x） | bytes | SHA256 |
+| --- | --- | --- | --- | ---: | --- |
+| C / 13 歡迎 | `E2o5e` | [exports/13-welcome.png](exports/13-welcome.png) | 780×1688 | 179851 | `2ab6e13d94513e0f4abc8c89426dd7a31b11cdb9e980c0ed9500d27890c1f5d7` |
+| C / 14 Email 登入 | `dIi1J` | [exports/14-email-sign-in.png](exports/14-email-sign-in.png) | 780×1688 | 39635 | `ec629970eda870232d6ab6315a2f21a2ae2d2571b0db7cea004533d9a4be32cf` |
+| C / 15 驗證碼 | `U9pViP` | [exports/15-otp.png](exports/15-otp.png) | 780×1688 | 31020 | `61753e8212bd2a043b4dbf5915cfbc16bf3cf04a475f0a0975db094d1e8d8986` |
+| C / 16 同意條款 | `c1rvu` | [exports/16-eula.png](exports/16-eula.png) | 780×1688 | 122933 | `3485471256ad8505b661985d9cd9d9713314f8b84e14af618472eda191be39cc` |
+| C / 17 三岔路 | `T1tn3h` | [exports/17-fork.png](exports/17-fork.png) | 780×1688 | 174098 | `6df34c124046bd9263bd8f73aeb30e6d800bed15afaa36341c5a947db3dccd1c` |
+| C / 18 建立家庭 | `v9gr9` | [exports/18-create-family.png](exports/18-create-family.png) | 780×1688 | 36783 | `5d3177f9662c9d0c823d7fd7afd1092b02f0fc7af7df949cafd0e01708724e1d` |
+| C / 19 輸入邀請碼 | `utKde` | [exports/19-join-code.png](exports/19-join-code.png) | 780×1688 | 65638 | `8d5b1126ee083427651bc8d92b3630348db89d2f1da49f14052a47b5ad7b9c72` |
+| A11y / 17 三岔路 · AX3 | `D6cYC` | [exports/20-fork-ax3.png](exports/20-fork-ax3.png) | 780×2800 | 190161 | `c076de96a3273f7fa6a5da96b4bae4250c5bc9c3cd4e9579c66c762582af1b8b` |
+| Library plate / main | `KnE0j` | [exports/00-components.png](exports/00-components.png) | 3216×3446 | 379110 | `46733822882f927a30a7bfd49fdd0d1d8e9a2a415e95128ec7a9765c5bdbefbd` |
+| Library plate / inputs | `Y9pv2K` | [exports/00-components-inputs.png](exports/00-components-inputs.png) | 3216×2878 | 221206 | `5ef736133328daccf48d7ee358a52701c1922ced186198919f7ace896a530afe` |
+| Library plate / content | `gSdyW` | [exports/00-components-content.png](exports/00-components-content.png) | 3216×1674 | 394259 | `70670feaa2ef17430e69a4766e4674960bfd04bf5c737fb9c8f6a0c77aae6ff4` |
+| Library plate / ax3 | `QLCky` | [exports/00-components-ax3.png](exports/00-components-ax3.png) | 3216×2569 | 226533 | `c29759afc0d5195c86d68db256d0bf42a16fc0d35746a29ac12157892430324d` |
+| Library plate / ax3inputs | `X8cyG` | [exports/00-components-ax3-inputs.png](exports/00-components-ax3-inputs.png) | 3216×1478 | 251592 | `6676d5144791bd90d62d6a198e353801136ef9ba889ed15f6e7db433de6db5ef` |
+| Library plate / entry | `uLY4S` | [exports/00-components-entry.png](exports/00-components-entry.png) | 3216×2104 | 364702 | `c64d3d996a5a82e6f1d40fef214c320d74801d7d2ac83fcf01eb0525cad1c288` |
+| Guidance column 1 | `aCR12` | [exports/00-components-entry-photos.png](exports/00-components-entry-photos.png) | 718×1649 | 290406 | `82978c88c6287b080e58081ee0bad1361faf98e1452c9a34652a4b838efdca32` |
+| Guidance column 2 | `zEz7W` | [exports/00-components-entry-join.png](exports/00-components-entry-join.png) | 716×878 | 161869 | `43fe1a55d030e56c07f73cddaae255dac7dd25c979c2a70c2cacfef6e133a969` |
+| Guidance column 3 | `VD2Nv` | [exports/00-components-entry-legal.png](exports/00-components-entry-legal.png) | 716×1520 | 63149 | `936cd66713dc17da4024c2d0bc837fae63e0767dea42634c0e8cace3cbf7290b` |
+| Guidance column 4 | `WYybc` | [exports/00-components-entry-join-ax3.png](exports/00-components-entry-join-ax3.png) | 718×1664 | 104638 | `c3a0a5d0b7797f2ffea10eeee9dd2440c8880ec4d5683264d48c65c5e56f5ff3` |
+
+全部原生 Pencil Export scale2；不縮放。aCR12／WYybc的358pt欄位原生Export為718px寬，推測額外外緣來自描邊；交付保持該原生尺寸。先做 lossless RGB PNG 壓縮；13／17與部分元件庫超400KB的圖使用256色、無dither量化，故這些交付PNG不宣稱與原生RGBA逐像素相同。每張原生SHA及壓縮方式記manifest。13原生→交付RGBA最大差102、差值>48像素0.041013489%；17最大45、>48為0%；其餘6張最大差0。量化作用於整張圖，包含照片外細邊及字標，不宣稱只有照片變色。新照片／引導庫teG5d拆為4欄，元件庫總共10張；單檔最大394259bytes。
+
+## Get／實算核對
+
+| 板 | 直接ref | 互動目標 | 最小命中區 | 最大相鄰垂直空白 |
+| --- | ---: | ---: | --- | --- |
+| C / 13 歡迎 | 9 | 5 | 102×44pt | 38pt |
+| C / 14 Email 登入 | 7 | 3 | 92×44pt | 本條不適用 |
+| C / 15 驗證碼 | 9 | 9 | 48×44pt | 本條不適用 |
+| C / 16 同意條款 | 7 | 4 | 102×44pt | 本條不適用 |
+| C / 17 三岔路 | 7 | 3 | 326×44pt | 72pt |
+| C / 18 建立家庭 | 7 | 3 | 92×44pt | 本條不適用 |
+| C / 19 輸入邀請碼 | 8 | 4 | 92×44pt | 本條不適用 |
+| A11y / 17 三岔路 · AX3 | 7 | 3 | 326×64pt | 本條不適用 |
+
+34個互動目標均≥44×44pt；8板targeted Get無裁切回報、直接兄弟重疊0。13／17最大間距38／72pt，Email欄位末端374→附註398＝24pt。圖示動作均有常駐文字；AX3主鈕40pt／48行高確實兩行。這些是局部Get检查，並非全樹overflow收據。
+
+| 文字配對 | 實算WCAG對比 |
+| --- | ---: |
+| body and verification email #362B2F / #FAF3F5 | 12.442:1 |
+| hint and disagree #715C65 / #FAF3F5 | 5.614:1 |
+| join description and field hint #715C65 / #FFFFFF | 6.139:1 |
+| primary #8E2447 / #F3C8D4 | 5.624:1 |
+| secondary #8E2447 / #FFFFFF | 8.422:1 |
+| error #B42318 / #FFFFFF | 6.574:1 |
+| Apple #FFFFFF / #000000 | 21.0:1 |
+| Google #3C4043 / #FFFFFF | 10.466:1 |
+
+原13板官方Get子樹13/13相同，HwhMJ／jxHRS content未動。既有12張01–12PNG與A4逐位元相同、逐像素差0（由相同位元組保證），沒有重匯。新8板為本輪原生重匯。文字逐字來源：WelcomeView.swift:141–147/187/226–236、WelcomeView+Legal.swift:41–55、ForkView.swift:159–212、EULAConsentView.swift:142–144/197–210、CreateFamilyView.swift:83/93、OTPVerificationView.swift:65–70、EmailSignInView.swift:45。資料落點沿用現行Notes及API.md，本輪未改流程。
+
+## 新增定義／素材provenance
+
+| node | 定義 |
+| --- | --- |
+| `vOzQZ` | cmp/Brand Wordmark |
+| `L54Az` | cmp/Entry Photo |
+| `FOvaN` | cmp/Entry Photo / Join |
+| `kBprv` | cmp/Body Text / Ink |
+| `e7mXV` | cmp/Button Secondary / Envelope |
+| `d6iK9` | cmp/Card Join |
+| `WWqTf` | cmp/Button Text / Terms Inline |
+| `EhhI9` | cmp/Button Text / Privacy Inline |
+| `WV5ws` | cmp/Legal Links / Welcome |
+| `jXZxc` | cmp/Legal Links / EULA |
+| `PA7lz` | cmp/Button Text / Entry Muted |
+| `SK0Rz` | cmp/Button Primary / Join Two Lines · AX3 |
+| `vJu6R` | cmp/Card Join · AX3 |
+
+12個新增定義；vOzQZ是字標定義替換（舊hA31B沿革），所以定義總數102→114。所有樣式在定義上，實例僅內容／context及位置尺寸。原14素材全部保留且SHA不變；本輪沒有下載、生成或改寫圖片。
+
+| 現有素材／用途 | SHA256 |
+| --- | --- |
+| `assets/wordmark.png` / vOzQZ | `f17e92c5ffe215356ff5a8d54ad25f842efa11d4c49fbc6ced1707be3c38195b` |
+| `assets/family-moment.jpg` / L54Az | `b603e388bdd7638b2a17c6cb9cfb1ac236e1394b2fe6c3bb06220af37a3a3754` |
+| `assets/family-picnic.jpg` / FOvaN | `18d2601ab4bc6e4bbd737ff916aae6ca8368ecbdc6bba612577cbc405e2184ff` |
+
+照片均為既有提案示範素材；family-moment對應HeroGrandma語意、family-picnic對應join卡家人合照，非宣稱與App asset相同檔案。Apple／Google官方358pt圖稿與provenance全部不變，官方來源／下載日期／SDK版本快照見下方r2 provenance及manifest.assets。
+
+## 審查與未完成
+
+內部視覺R1 APPROVE（8畫面＋10元件分圖，無新MAJOR/MINOR）；交付R1 PASS。12筆原PNG來源commit／文件SHA配對修正後已獨立重核，沒有額外視覺改稿輪次。最終16個變動路徑皆在allowlist，git diff --check通過。Claude新盲審及commitA正典收據待交接後執行。主thread獨占Pencil，三個指定worker只讀；模型gpt-6.1-sol、effort high（runtime turn_context核對）。沒有commit／push／PR／Linear操作。
+
+- **info-1 · informational**：Google official40pt artwork inside44pt hit area and official low-contrast border；處置：Accepted unchanged; do not redraw official artwork.
+- **info-2 · informational**：Original11 illustrative invitation code428615 contains invalid alphabet character1；處置：Preserve original13 visual bytes; deferred migration; no new ticket claimed.
+- **info-3 · informational**：AX3 title uses proposal40pt rather than native title scaling；處置：Accepted unchanged; native Dynamic Type requires implementation validation.
+- **native-validation · informational**：Static1400pt AX3 content is a scrolling illustration; VoiceOver, keyboard, long names, dark mode/iPad and native scrolling were not tested；處置：Implementation / migration verification; manifest is AX semantic source, inherited Pencil metadata not native behavior.
+- **provider-raster · informational**：Provider AX3 is raster enlargement; GIS Web SDK differs from nativeiOS control；處置：Accepted r1g-r1i limitation; no provider changes this round.
+- **receipt · informational**：Canonical full-tree overflow receipt and new Claude blind review not run by Codex；處置：Claude executes scripts/design/overflow-scan.js against next design commitA and records receipt/reviewB.
+
+既有純icon待遷移清單仍在manifest.r2_icon_action_inventory及後方r1沿革；未新開票。原生AX語意逐實例保存在manifest，Pencil metadata繼承仍不作原生VoiceOver證明。
+
+- **VR-I-01 · informational**：13/17 entire-frame PNG palette quantization affects photos and some text/logo/thin edges；處置：Disclosed native/delivery pixel results; visually readable. Does not affect original12 A4 byte equality.
+- **VR-I-04 · informational**：Interactive refs may inherit generic definition AX labels (HUnpb, cZO50/WkC7g)；處置：Use current per-instance manifest semantics and context; native implementation must not use inherited generic labels.
+- **VR-I-06 · informational**：WCU4U retains historical AX3尚未形成核准範例 sentence；處置：User authorized only count correction; retained sentence, appended o5DrQ supplies current AX3 interpretation.
+- **VR-I-07 · informational**：18 original-board icon-only actions remain in existing inventory；處置：Original13 visuals frozen; migrate using labeled components later. No follow-up ticket created here.
+
+## 凍結與查核證據
+
+官方Get及局部量測位於 `/tmp/LS-511-r2c-evidence`；原生PNG位於 `/tmp/LS-511-r2c-native`。不寫design/evidence；Claude對下一個commitA跑正典scripts/design/overflow-scan.js並提交收據B。
+
+## r2及r1歷史快照（非本輪狀態／SHA）
+
 # LS-511 r2 · 進入流程
 
 狀態：**ready_for_pitch**。基準 A3 `4b7ce3f9fc2a301dcc579ffa47a538e31d4e50b2`；本輪未 commit。原13板 authored 子樹及 Notes 既有節點完全不變，12張原PNG與A3逐位元相同，沒有重匯。
