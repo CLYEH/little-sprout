@@ -1,3 +1,125 @@
+# LS-511 r2f · Underline 不相交修正
+
+狀態：**ready_for_pitch**（內部視覺R1 APPROVE、交付R1 PASS）。基準 A6 `8d560bd819dbd43452f275cec7d918548dfc2085`；未commit。只有 WWqTf／EhhI9 的 vertical auto-layout gap由−3改0、padding底由12改9，保留上10／左右0，文字bounds不變；底線由y31移至y34、高1pt、寬fill_container、ink，44pt命中區不變。沒有負位移。其餘定義／節點不動。
+
+Pencil 文字 underline 屬性不保存，底線以 Underline 節點表示，實作用 `underlineStyle .single`（WelcomeView+Legal.swift:44-54）。本輪依AABB不相交裁決，取代r2e「距基線2pt」的位置：兩者共用邊界，line.y = text.y + text.height。
+
+凍結稿SHA256：`e5e4d4d02ebd0cbd3f1b24dc078a7b7b314b6a1b8aa3bcd5776b433e397ebcae`。1228節點／115定義／199refs不變；Get逐ref199/199解析，樣式override0、懸空0。12舊PNG與A6逐位元相同；其餘PNG、14素材、Notes、HwhMJ／jxHRS及除YiySC以外22根子樹不動。
+
+## Get 絕對 bounds：10對皆不相交
+
+畫布絕對座標，pt；x及寬為兩節點共用，文字高24、線高1；完整精度保存在manifest。條款子id lbnBW／oZyCh；隱私子id EHP1z／R7gFr。定義內兩者local x0，文字y10、線y34。表中y只顯示6位小數；全部用未四捨五入的Get數值驗算，gap0、交集面積0。
+
+| 定義／實例path | x | w | 文字絕對y（h24） | Underline絕對y（h1） |
+| --- | ---: | ---: | ---: | ---: |
+| WWqTf | 820 | 102 | -8555.932766 | -8531.932766 |
+| EhhI9 | 820 | 119 | -8411.932766 | -8387.932766 |
+| s8zjTb | 820 | 102 | -8219.932766 | -8195.932766 |
+| iUn9z | 939 | 119 | -8219.932766 | -8195.932766 |
+| e31r6T | 888 | 102 | -8051.932766 | -8027.932766 |
+| cNqzG | 1007 | 119 | -8051.932766 | -8027.932766 |
+| i2xYF/s8zjTb | 5656 | 102 | 990.000000 | 1014.000000 |
+| i2xYF/iUn9z | 5775 | 119 | 990.000000 | 1014.000000 |
+| c6GPD8/e31r6T | 7134 | 102 | 978.000000 | 1002.000000 |
+| c6GPD8/cNqzG | 7253 | 119 | 978.000000 | 1002.000000 |
+
+A6的10項由orchestrator正典掃描回報；本輪自核為Get計算10對AABB，交集10→0，**不是**全樹掃描收據，也未宣稱收據六支已重跑。
+
+## 三張2x匯出與來源
+
+13只對照片矩形降128色、保留原alpha及四角原生像素；照片外RGBA全相同。16及legal lossless。Google G ROI x58–92/y1055–1088，以及Apple／Google完整按鈕區，交付對native最大通道差0、差異像素0。原生對r2e僅底線舊／新位置差異：13／16各1768pixels，legal5304pixels，文字與provider沒變。
+
+| 檔案 | bytes | SHA256 |
+| --- | ---: | --- |
+| [exports/13-welcome.png](exports/13-welcome.png) | 353993 | `e055032f807cf243296f40dc11440290c14049267b8eec54c362f47626a006cb` |
+| [exports/16-eula.png](exports/16-eula.png) | 122948 | `67181a125b88a46508a622b406b4b90727bb7cfff82a6b0fc9754533cc7f80c0` |
+| [exports/00-components-entry-legal.png](exports/00-components-entry-legal.png) | 75120 | `aec90a5f3d3e1e7a299d4530789f3bd397f499dd2090df7694b2a26e2cf7de9a` |
+
+## 複核與邊界
+
+內部視覺R1 APPROVE，無新finding；交付R1 PASS。git diff --check通過。本輪6個修改路徑全在allowlist；開工前已存在的未追蹤 `design/evidence/LS-511-r5-overflow.json` 原樣保留，非本輪產出。只由主thread操作Pencil及官方save；無computer-use、無commit／push／PR／Linear操作。
+
+新commit的正典全樹overflow／收據／gates由Claude執行。原生AX／Dynamic Type／捲動未驗；info-3／4與既有metadata／provider點陣限制依裁決保留，不屬本輪修改。
+
+本輪證據`/tmp/LS-511-r2f-evidence`、原生匯出`/tmp/LS-511-r2f-native`。以下均為歷史凍結記錄，舊狀態、SHA與位置不代表本輪。
+
+## r2e及先前凍結歷史（非本輪狀態／SHA）
+
+# LS-511 r2e · C5 法務連結底線
+
+狀態：**ready_for_pitch**（內部視覺R1 APPROVE、交付R1 PASS）；C1–C4、info-1／2 沿用 r2d 已完成成果。本輪只新增兩個 Underline 節點、重匯13／16／legal與同步本文件、manifest，未commit。
+
+Pencil 文字 underline 屬性不保存，底線以 Underline 節點表示，實作用 `underlineStyle .single`（WelcomeView+Legal.swift:44-54）。
+
+| 定義 | Underline id | Get bounds（元件內，pt） | 屬性 |
+| --- | --- | --- | --- |
+| WWqTf / Terms Inline | oZyCh | x0 y31 w102 h1 | width fill_container，fill $ink = #362B2F |
+| EhhI9 / Privacy Inline | R7gFr | x0 y31 w119 h1 | width fill_container，fill $ink = #362B2F |
+
+兩份官方PDF文字位置y10＋文字矩陣基線y19＝29pt；底線上緣31pt，距基線2pt。定義改為vertical、padding[10,0,12,0]、gap−3，使原文字bounds(x0,y10,w102／119,h24)保持不變；44pt命中區不變。無實例樣式override，13／16及legal specimen自動繼承。
+
+凍結稿SHA256：`b0c2ef56db9e92842738fc33e4d0f3546daf57ab6662a2a852946ce0d34d49af`。1226→1228節點；115定義、199refs不變；Get逐ref解析199/199，樣式override0、懸空ref0。除YiySC外22個頂層子樹與r2d完全相同（含Notes、13舊板、8流程板）；兩個保護年齡content不動；12舊PNG與A5逐位元相同。14素材及其餘PNG未改。
+
+## 本輪三張原生匯出
+
+皆Pencil Export scale2。13只對照片矩形降128色並保留原alpha與四角原生像素；照片外RGBA全部原生。16及legal為lossless PNG。Google G ROI x58–92/y1055–1088、Apple完整區x32–747/y916–1003、Google完整區x32–747/y1032–1111，原生與交付RGBA最大通道差0、差異像素0。
+
+| 檔案 | bytes | SHA256 |
+| --- | ---: | --- |
+| [exports/13-welcome.png](exports/13-welcome.png) | 353990 | `ef9389076ea938905401cd5e127e71384b98cf79384943e85916ad47469c9f73` |
+| [exports/16-eula.png](exports/16-eula.png) | 122947 | `fe484343670ff39e15ec4090a6fee6f2cfb9c4e0cf8dae7aa796b89f4fe6adba` |
+| [exports/00-components-entry-legal.png](exports/00-components-entry-legal.png) | 75110 | `0435f4920b443a298f71c4c918ef5e19d8ce1330c38aa21b20216b854ed59fa3` |
+
+## 驗證邊界與沿革
+
+內部視覺R1 APPROVE（C5定點複核，原生差異僅底線：13／16各884pixels、legal2652pixels）；交付R1 PASS。r2e精確6個檔案變動，連同保留的r2d共11個dirty路徑，全在allowlist；git diff --check通過。本輪未呼叫computer-use／Pen介面；只有主thread使用Pencil工具及官方save。收據／全樹overflow／gates仍由Claude在新commit後執行，未寫design/evidence。原生AX／Dynamic Type／捲動未驗。info-3／4及既有metadata／provider raster限制依裁決不動。
+
+證據：`/tmp/LS-511-r2e-evidence`（官方Get、resolved refs、provider pixel、SHA），原生匯出`/tmp/LS-511-r2e-native`。以下全部是各輪歷史凍結紀錄，舊狀態、SHA與未完成項不代表本輪；r2d的C5已由本輪裁決解決。
+
+## r2d及先前凍結歷史（非本輪狀態／SHA）
+
+# LS-511 r2d · VR R4 附帶條件定點修
+
+**needs_revision：C1–C4、info-1／2 已處理；C5 底線未生效。** 以 A5 `7d3c546c4f01015e86f28c964635e6b2d4543afc` 為基準，未commit。Pencil Update／Insert 的 `underline:true` 都未保留，Get兩個文字節點仍無underline屬性；UI存取亦被拒：`Computer Use was not approved to use Pen`。未繞過、未以手畫線條假冒文字底線。
+
+凍結原生稿 SHA256：`1083c1ce1c0cbbb5490351c65ef692dae7c75b1442468acfa852869e39136ca6`。115定義、199refs；style override0、懸空0。原13板子樹與12舊PNG保持A5逐位元相同，HwhMJ／jxHRS未動。
+
+| 條件 | 結果／驗證數字 |
+| --- | --- |
+| C1 | Google G @2x x58–92,y1055–1088，全通道差0。welcome及元件庫六個provider完整矩形也差0；照片區以外保留原生色值。 |
+| C2 | SK0Rz文案「輸入邀請碼」，無強制換行，40pt文字高48pt／1行，按鈕保留120pt。a0Fl72與o5DrQ已註明自然換行容量；未加AX5。 |
+| C3 | L5bTl／iefZm：label hug123pt、icon右緣123.5、label左緣131.5，間距8pt；群組中線179pt。 |
+| C4 | xPvmr→PA7lz、CB8gW→F5SC1（新Entry Muted AX3）；文字#715C65，命中區44／64pt。對canvas對比5.614:1。 |
+| C5 | **未完成，0/2通過**。lbnBW／EHP1z的underline未保留；13與16法務連結仍無底線。 |
+
+info-1：WCU4U改為現有AX3靜態範例／原生待驗。info-2：photos與join-ax3的alpha與原生逐像素相同，不再壓成黑邊。info-3（碼類字型）、info-4（Card Join與程式差異）照裁決不動。Notes只改WCU4U／a0Fl72／o5DrQ；其餘21資料列不變。
+
+## 本輪匯出與壓縮
+
+9張受影響／指定匯出皆官方Export scale2，不縮放，單檔≤400000bytes。13／17只降照片區色，所有其餘RGBA保持原生。13四角各32px方塊保留原生像素，包含圓角外canvas與抗鋸齒，canvas最大差0。aCR12全圖RGB降色後還原原始alpha；QLCky保留整個provider原生矩形並還原alpha。必要時用已安裝ZopfliPNG做lossless濾波／壓縮；所有native/delivery SHA分列。其餘圖保持原樣。
+
+| 檔案 | bytes | SHA256 |
+| --- | ---: | --- |
+| [exports/13-welcome.png](exports/13-welcome.png) | 353974 | `f41efcb877b252a8ae95cdb32aa1ee6916ae10401a45407ddcb6920405975f73` |
+| [exports/14-email-sign-in.png](exports/14-email-sign-in.png) | 39635 | `ec629970eda870232d6ab6315a2f21a2ae2d2571b0db7cea004533d9a4be32cf` |
+| [exports/17-fork.png](exports/17-fork.png) | 343618 | `d9fd3e6ab84286040fc86059c86136794231e29d942f289fd90c0d35d373ea7b` |
+| [exports/20-fork-ax3.png](exports/20-fork-ax3.png) | 189681 | `3e3b3c7679bedca6046795be13bd40970757e4de434d896b8305a06d14958607` |
+| [exports/00-components-entry.png](exports/00-components-entry.png) | 364702 | `c64d3d996a5a82e6f1d40fef214c320d74801d7d2ac83fcf01eb0525cad1c288` |
+| [exports/00-components-entry-legal.png](exports/00-components-entry-legal.png) | 75035 | `ec7efeaaba7f20b7154f7aa4e5c5e78163e1adee5af975ff420e1a970fc96c7a` |
+| [exports/00-components-entry-join-ax3.png](exports/00-components-entry-join-ax3.png) | 110339 | `020665afb38c5c0d0bed4a10dc1289c6fa0dbd51a213c233bb9f6832dc225e25` |
+| [exports/00-components-entry-photos.png](exports/00-components-entry-photos.png) | 239349 | `cd4ca3ca37f3f7a79b77d9bb4cd8799f9059096b7737dc55698e8ece425e4e6a` |
+| [exports/00-components-ax3.png](exports/00-components-ax3.png) | 390310 | `2e6a9fda786a053841657c4197011b336b93b343532f68b2f54b4c36387377eb` |
+
+## 未完成與驗證邊界
+
+C5需可持久化的文字底線能力或人工設定後，再Get核對並重匯13／16／legal。內部視覺R1檢視9張，抓到welcome圓角外背景量化後，R2單張修正複核通過；C1–C4及info-1／2核銷，總verdict仍ITERATE（C5未完成）。交付R1 PASS（僅資料一致性）；不能將本輪列為ready_for_pitch。最終10個變動路徑皆在allowlist、git diff --check通過。三worker只讀，主thread唯一Pencil操作者；gpt-6.1-sol/high。沒有commit／push／PR／Linear操作。正典全樹overflow與gates未跑、未寫收據；由Claude对下一個設計commit執行。原生AX／Dynamic Type／捲動仍未驗。
+
+## 原始證據
+
+官方Get、provider像素及native/export雜湊：`/tmp/LS-511-r2d-evidence`；原生匯出`/tmp/LS-511-r2d-native`。
+
+## r2c及先前凍結歷史（非本輪狀態／SHA）
+
 # LS-511 r2c · 家人照片與進入引導補正
 
 狀態：**ready_for_pitch**（內部視覺R1 APPROVE、交付R1 PASS）。本輪以 A4 `e780617c5d56244c56b7116c2b6768fcc62c11ec` 為基準，未 commit。以下 r2c 段落是現行交付；後方 r2／r1 是凍結沿革，其狀態、數字與 SHA 不代表本輪。

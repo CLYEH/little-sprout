@@ -4038,7 +4038,7 @@
           "fill": "#715C65",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "以下 22 列對應現行正典板。Tab Bar、標題與動作帶只記錄提案稿面；數值為節點 authored 屬性，未以鎖屏 bounds 量測。原生導覽、鍵盤、安全區及未提供狀態皆待實作票定。深色、AX3、iPad 尚未形成核准範例。示意資料不代表產品固定值。",
+          "content": "以下 22 列對應現行正典板。Tab Bar、標題與動作帶只記錄提案稿面；數值為節點 authored 屬性，未以鎖屏 bounds 量測。原生導覽、鍵盤、安全區及未提供狀態皆待實作票定。AX3 已提供三岔路與元件靜態範例；深色、iPad 與原生 Dynamic Type 行為待實作驗證。示意資料不代表產品固定值。",
           "lineHeight": 1.5,
           "fontFamily": "Noto Sans TC",
           "fontSize": 17,
@@ -4363,7 +4363,7 @@
           "fill": "$ink",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "A11y / 17 三岔路 · AX3（D6cYC）｜✓（稿面無 Tab Bar）｜自訂：歡迎，小禾媽媽（40pt 示意）｜有：登出64pt；兩主動作各120pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜body40pt；358pt 換行；兩主動作保留兩行；非原生 Dynamic Type 測試｜待實作票定（本輪無 iPad 稿）｜資料落點：同 C / 17 三岔路；導航無持久化、Auth signOut",
+          "content": "A11y / 17 三岔路 · AX3（D6cYC）｜✓（稿面無 Tab Bar）｜自訂：歡迎，小禾媽媽（40pt 示意）｜有：登出64pt；兩主動作各120pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜body40pt；358pt 換行；本流程 AX3 主鈕文案皆單行；元件 AX3 變體支援自然換行（見 YiySC AX3 樣本）；非原生 Dynamic Type 測試｜待實作票定（本輪無 iPad 稿）｜資料落點：同 C / 17 三岔路；導航無持久化、Auth signOut",
           "lineHeight": 1.5,
           "fontFamily": "Noto Sans TC",
           "fontSize": 17,
@@ -4372,11 +4372,11 @@
         {
           "type": "text",
           "id": "o5DrQ",
-          "name": "r2c AX3 捲動補註",
+          "name": "AX3 捲動補註",
           "fill": "$muted",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "r2c 補充：A11y / 17 三岔路 · AX3（D6cYC）為390×1400完整內容捲動示意；AX3隱藏家人照片，保留我有邀請碼、邀請碼說明與之後仍可加入／建立家庭的文案。卡底輸入邀請碼主鈕40pt，於輸入／邀請碼間排版換行成兩行，維持120pt高；登出在捲動內容末端。此補註更新該板AX3與釘底行為的解讀；既有九欄資料落點不變。",
+          "content": "A11y / 17 三岔路 · AX3（D6cYC）為390×1400完整內容捲動示意；AX3隱藏家人照片，保留我有邀請碼、邀請碼說明與之後仍可加入／建立家庭的文案。本流程 AX3 主鈕文案皆單行；元件 AX3 變體支援自然換行（見 YiySC AX3 樣本）。卡底主鈕40pt、120pt高；登出在捲動內容末端。既有九欄資料落點不變。",
           "lineHeight": 1.5,
           "fontFamily": "Noto Sans TC",
           "fontSize": 17,
@@ -14288,7 +14288,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "e7mXV",
+                          "id": "L5bTl",
                           "name": "cmp/Button Secondary / Envelope",
                           "reusable": true,
                           "metadata": {
@@ -14312,7 +14312,7 @@
                           "children": [
                             {
                               "type": "icon",
-                              "id": "bsDOJ",
+                              "id": "KLvkm",
                               "name": "Email icon",
                               "width": 20,
                               "height": 20,
@@ -14322,11 +14322,9 @@
                             },
                             {
                               "type": "text",
-                              "id": "u0N9c",
+                              "id": "KbI60",
                               "name": "Email label",
                               "fill": "$rose",
-                              "textGrowth": "fixed-width",
-                              "width": 170,
                               "content": "使用 Email 登⁠入",
                               "lineHeight": 1.4,
                               "textAlign": "center",
@@ -14511,6 +14509,13 @@
                           },
                           "width": 102,
                           "height": 44,
+                          "layout": "vertical",
+                          "padding": [
+                            10,
+                            0,
+                            9,
+                            0
+                          ],
                           "alignItems": "center",
                           "children": [
                             {
@@ -14525,6 +14530,14 @@
                               "fontFamily": "Noto Sans TC",
                               "fontSize": 17,
                               "fontWeight": "600"
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "oZyCh",
+                              "name": "Underline",
+                              "fill": "$ink",
+                              "width": "fill_container",
+                              "height": 1
                             }
                           ]
                         }
@@ -14576,6 +14589,13 @@
                           },
                           "width": 119,
                           "height": 44,
+                          "layout": "vertical",
+                          "padding": [
+                            10,
+                            0,
+                            9,
+                            0
+                          ],
                           "alignItems": "center",
                           "children": [
                             {
@@ -14590,6 +14610,14 @@
                               "fontFamily": "Noto Sans TC",
                               "fontSize": 17,
                               "fontWeight": "600"
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "R7gFr",
+                              "name": "Underline",
+                              "fill": "$ink",
+                              "width": "fill_container",
+                              "height": 1
                             }
                           ]
                         }
@@ -14839,6 +14867,73 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tSb3K",
+                      "name": "Specimen / cmp/Button Text / Entry Muted · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "A3D92K",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Entry Muted · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "a4pn5",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "三岔路登出；40pt文字、64pt命中區，沿用EULA的muted語意。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "F5SC1",
+                          "name": "cmp/Button Text / Entry Muted · AX3",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "登出"
+                          },
+                          "width": 358,
+                          "height": 64,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "dGEPg",
+                              "name": "Action label",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "登出",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 },
@@ -14854,7 +14949,7 @@
                     {
                       "type": "frame",
                       "id": "CF5cf",
-                      "name": "Specimen / cmp/Button Primary / Join Two Lines · AX3",
+                      "name": "Specimen / cmp/Button Primary / Join · AX3",
                       "width": 358,
                       "layout": "vertical",
                       "gap": 10,
@@ -14866,7 +14961,7 @@
                           "fill": "$ink",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "cmp/Button Primary / Join Two Lines · AX3",
+                          "content": "cmp/Button Primary / Join · AX3",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -14879,7 +14974,7 @@
                           "fill": "$muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "120pt高；40pt兩行壓力樣本，文字在輸入／邀請碼間換行。",
+                          "content": "40pt單行流程文案；120pt保留自然換行容量，不插入強制換行。",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -14888,8 +14983,8 @@
                         {
                           "type": "frame",
                           "id": "SK0Rz",
-                          "name": "cmp/Button Primary / Join Two Lines · AX3",
-                          "context": "原文字串輸入邀請碼；展示排版換行，不新增文案。",
+                          "name": "cmp/Button Primary / Join · AX3",
+                          "context": "原文字串輸入邀請碼，依可用寬度自然換行；本流程呈現單行，120pt保留兩行容量。",
                           "reusable": true,
                           "metadata": {
                             "type": "accessibility",
@@ -14916,7 +15011,7 @@
                               "fill": "$rose",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "輸入\n邀請碼",
+                              "content": "輸入邀請碼",
                               "lineHeight": 1.2,
                               "textAlign": "center",
                               "fontFamily": "Noto Sans TC",
@@ -15004,7 +15099,7 @@
                               "id": "yiwDW",
                               "type": "ref",
                               "ref": "SK0Rz",
-                              "name": "兩行輸入邀請碼",
+                              "name": "輸入邀請碼",
                               "width": "fill_container"
                             }
                           ]
@@ -15095,9 +15190,9 @@
           "width": 358
         },
         {
-          "id": "M73DXj",
+          "id": "iefZm",
           "type": "ref",
-          "ref": "e7mXV",
+          "ref": "L5bTl",
           "name": "使用 Email 登入",
           "x": 16,
           "y": 570,
@@ -15486,16 +15581,16 @@
           }
         },
         {
-          "id": "YmOt3",
+          "id": "xPvmr",
           "type": "ref",
-          "ref": "mKsIH",
+          "ref": "PA7lz",
           "name": "登出",
           "x": 16,
           "y": 764,
           "width": 358,
           "context": "AX label: 登出；實例語意依 manifest。",
           "descendants": {
-            "b8aveM": {
+            "R5SsJI": {
               "content": "登出"
             }
           }
@@ -15783,19 +15878,14 @@
           }
         },
         {
-          "id": "MZ8Hz",
+          "id": "CB8gW",
           "type": "ref",
-          "ref": "NNPpI",
+          "ref": "F5SC1",
           "name": "AX3 登出",
           "x": 16,
           "y": 1210,
           "width": 358,
-          "context": "AX label: 登出；實例語意依 manifest。",
-          "descendants": {
-            "gI4A3": {
-              "content": "登出"
-            }
-          }
+          "context": "AX label: 登出；實例語意依 manifest。"
         },
         {
           "id": "q0PwI",
