@@ -1,0 +1,27 @@
+# LS-683：PR 關閉或併入時，取消它還在跑的 CI run，讓出 runner。
+# 做法：本 workflow 與 ci.yml 的 PR run 用同一個 concurrency group（`ci-pr-<PR 編號>`，group 名稱跨 workflow 共用），
+# cancel-in-progress 讓本 run 一啟動就取消同組進行中的 CI run。唯一的 job 只印一行（workflow 至少要有一個 job）。
+# 為何不直接在 ci.yml 加 closed 事件：job 得以 if: 整包跳過，會在 PR head SHA 上多貼一組 conclusion=skipped 的同名
+# check-run；head 若就是保護分支的 SHA（例如 back-merge main→development），promote.sh 取最新一筆會拒收。
+# group 為何用 PR 編號而非 github.ref：PR 已併入時 closed 事件的 github.ref 是 base 分支（refs/heads/development），
+# 用它會取消掉併入後 development 自己的 push run。
+# 盲區：GitHub 對有合併衝突的 PR 不觸發 pull_request 事件，這種 PR 關閉時舊 run 要手動 `gh run cancel`。
+name: CI 取消已關閉的 PR
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [development, test, main]
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  cancel-closed-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "→ PR 已關閉，同 concurrency group 的 CI run 已取消"
