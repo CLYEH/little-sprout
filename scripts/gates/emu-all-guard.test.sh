@@ -130,15 +130,15 @@ if mode == "emu":
     assert "|| exit 2" not in cmd, "fail-open 極性不得接 || exit 2：%s" % cmd
     assert '"$CLAUDE_PROJECT_DIR/scripts/gates/emu-all-guard.sh"' in cmd, cmd
 elif mode == "others":
-    need = ["pretool.sh", "main-checkout-guard.sh", "background-bash-guard.sh", "prod-push-guard.sh",
-            "large-file-read-guard.sh", "fork-guard.sh", "linear-issue-check.sh"]
+    need = ["pretool.sh", "main-checkout-guard.sh", "prod-push-guard.sh",
+            "large-file-read-guard.sh", "fork-guard.sh"]
     cmds = " ".join(h["command"] for e in entries for h in e["hooks"])
     missing = [n for n in need if n not in cmds]
     assert not missing, "既有 hook 條目缺：%s" % missing
 PY
 }
 if py_wiring emu 2>"$work/w1.err"; then ok "W1 settings.json：emu-all-guard 掛一次、matcher=Bash、未接 || exit 2（fail-open 極性）"; else fail "W1 接線不符：$(cat "$work/w1.err")"; fi
-if py_wiring others 2>"$work/w2.err"; then ok "W2 settings.json：既有七個 PreToolUse hook 條目都還在（只加不刪）"; else fail "W2 $(cat "$work/w2.err")"; fi
+if py_wiring others 2>"$work/w2.err"; then ok "W2 settings.json：既有五個 PreToolUse hook 條目都還在"; else fail "W2 $(cat "$work/w2.err")"; fi
 
 # ---- mutation 負控 ----
 mutate() {  # mutate <錨點> <替換> <輸出檔>

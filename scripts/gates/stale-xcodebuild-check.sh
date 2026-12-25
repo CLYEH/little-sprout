@@ -5,8 +5,7 @@
 # 背景：Bash 工具 timeout 上限 600000（10 分鐘）截斷後，被包住的 xcodebuild 不會被殺掉，只是這一輪呼叫
 # 看不到它的輸出——行程本身留著繼續跑、繼續佔用那台模擬器。LS-166 R2 push gate 期間發現並殺掉一個這樣的
 # 殘留 xcodebuild，它正靜默污染測試（模擬器爭用）；同型 LS-217 R4 agent 誤殺了自己剛背景化的 tap-target
-# 行程（殺錯對象）。LS-215 的 background-bash-guard 只擋顯式 `run_in_background:true` 與「背景化再等」的
-# 命令文字慣用形狀，工具 timeout 截斷後的自動背景化不在偵測範圍——這支腳本補的正是這個缺口。
+# 行程（殺錯對象）。工具 timeout 截斷後的自動背景化沒有其他機制偵測——這支腳本補的正是這個缺口。
 #
 # 用法：bash stale-xcodebuild-check.sh <UDID> [<simulator-lock.sh 的 --dir 鎖目錄>]
 # 行為：`pgrep -f "xcodebuild .*<UDID>"` 找同一顆 UDID 的殘留 xcodebuild 行程（`-destination` 帶的 UDID

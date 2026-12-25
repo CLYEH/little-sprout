@@ -40,8 +40,13 @@ printf 'x\n' > "$wt/docs/a.md"
 printf 'x\n' > "$fx/scratch/LS-1-new.sql"
 git init -q -b main "$fx/other"   # 另一個 repo 的主 checkout：不在本專案範圍，不擋
 # LS-157 1a：.git 檔指向不存在的 gitdir → rev-parse 對其下任何目錄都回「fatal: not a git repository: …」（安全網樣本）
-mkdir -p "$fx/broken/sub"
-printf 'gitdir: %s/nonexistent-gitdir\n' "$fx" > "$fx/broken/.git"
+# LS-513：安全網夾具用「空的 .git 目錄」——各版 git 對它都回「not a git repository」（不是合法 gitdir、往上也找不到）。
+# 原本用「gitfile 指向不存在路徑」，新版 git（CI runner）對那個形狀改回「gitfile does not point to a valid repository」，
+# 走的是引擎的一般失敗分支（一樣 W0 deny），X1b／X3／M5 釘的「安全網分支」因此在 CI 上對不到。壞 gitfile 另立 broken-gitfile
+# 夾具（X4），只釘「不論 git 回哪一種訊息都 deny」。
+mkdir -p "$fx/broken/sub" "$fx/broken/.git"
+mkdir -p "$fx/broken-gitfile"
+printf 'gitdir: %s/nonexistent-gitdir\n' "$fx" > "$fx/broken-gitfile/.git"
 
 # ---- JSON 組裝（python3 處理跳脫；命令可含引號／換行）----
 mkjson() {   # $1=tool_name $2=cwd $3=tool_input key $4=value
@@ -257,6 +262,14 @@ if [ "$got" -eq 2 ] && case "$(cat "$fx/stderr")" in *'W0：'*'not a git reposit
 else
   echo "✗ X3 cwd 上溯的安全網應 W0 deny（實得 exit ${got}：$(cat "$fx/stderr")）" >&2; fail=1
 fi
+# X4（LS-513）：.git 是指向不存在路徑的 gitfile——舊版 git 回「not a git repository」（走安全網）、新版回
+# 「gitfile does not point to a valid repository」（走一般失敗分支）；兩條路都必須是 W0 deny，這裡不分辨是哪一條。
+expect 'X4 根的 .git 是壞 gitfile，其下 Write → deny（不論 git 版本回哪種訊息，fail-closed）' 2 \
+  "$(file_json Write "$fx/broken-gitfile" "$fx/broken-gitfile/x.txt")" CLAUDE_PROJECT_DIR="$fx/broken-gitfile"
+case "$(cat "$fx/stderr")" in
+  *'W0：'*) echo '✓ X4b deny 訊息是 W0' ;;
+  *) echo "✗ X4b deny 訊息應為 W0（實得：$(cat "$fx/stderr")）" >&2; fail=1 ;;
+esac
 
 # ============================================================
 # 盲區註記（放行但 stderr 要說）

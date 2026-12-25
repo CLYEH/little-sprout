@@ -123,17 +123,17 @@ export PEN_OPEN_HASH_TIMEOUT=2 PEN_OPEN_HASH_ATTEMPTS=1
 export PEN_BACKUP_DIR="${work}/backup"
 mkdir -p "$PEN_BACKUP_DIR"
 
-# LS-398：pen-read.sh 開頭會查 `patrol-linear.sh --inflight lane:design`——自測一律用假身（PEN_READ_PATROL_LINEAR_SH），
-# 不碰真 Linear。假身依 $INFLIGHT_RC／$INFLIGHT_OUT 兩個檔回 exit code／stdout；預設「查過、無在飛設計票」
+# LS-398：pen-read.sh 開頭會查 `ticket-query.sh --inflight lane:design`——自測一律用假身（PEN_READ_TICKET_SH），
+# 不打真 API。假身依 $INFLIGHT_RC／$INFLIGHT_OUT 兩個檔回 exit code／stdout；預設「查過、無在飛設計票」
 # （rc 0、空輸出），既有各案照舊走 pen-open.sh。
 export INFLIGHT_RC="${work}/inflight.rc" INFLIGHT_OUT="${work}/inflight.out" INFLIGHT_LOG="${work}/inflight.log"
-cat > "${work}/fake-patrol-linear.sh" <<'STUB'
+cat > "${work}/fake-ticket-query.sh" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$*" >> "${INFLIGHT_LOG:?}"
 cat "${INFLIGHT_OUT:?}" 2>/dev/null
 exit "$(cat "${INFLIGHT_RC:?}" 2>/dev/null || echo 0)"
 STUB
-export PEN_READ_PATROL_LINEAR_SH="${work}/fake-patrol-linear.sh"
+export PEN_READ_TICKET_SH="${work}/fake-ticket-query.sh"
 set_inflight() { printf '%s' "$1" > "$INFLIGHT_RC"; printf '%s' "$2" > "$INFLIGHT_OUT"; }
 set_inflight 0 ''
 
@@ -350,13 +350,13 @@ else
 fi
 clear_fake_pen
 
-# (5) 查不到（缺 key 的 exit 3）→ fail-open 照跑、stderr 有提示
+# (5) 查不到（沒有 gh 的 exit 3）→ fail-open 照跑、stderr 有提示
 reset_open_tracking; clear_fake_pen; wt_backup_safe; set_hash "HASH:${WT_HASH}"
 set_state "PATH:${want}"; start_fake_pen
 set_inflight 3 ''
 out="$(run "$wt" 2>&1)"; got=$?
 if [ "$got" -eq 0 ] && printf '%s' "$out" | grep -qF '查不到在飛設計票' && printf '%s' "$out" | grep -qF "tree_hash=${WT_HASH} 與磁碟一致"; then
-  ok 'pen-read.sh：Linear 查不到（exit 3）→ fail-open 照跑並印提示（LS-398）'
+  ok 'pen-read.sh：票查不到（exit 3）→ fail-open 照跑並印提示（LS-398）'
 else
   bad "查不到（exit 3）應照跑 exit 0 並印提示（實得 ${got}）"; printf '%s\n' "$out" | sed 's/^/    /' >&2
 fi
@@ -368,7 +368,7 @@ set_state "PATH:${want}"; start_fake_pen
 set_inflight 1 'LS-403'
 out="$(run "$wt" 2>&1)"; got=$?
 if [ "$got" -eq 0 ] && printf '%s' "$out" | grep -qF '查不到在飛設計票' && ! printf '%s' "$out" | grep -qF '拒跑'; then
-  ok 'pen-read.sh：Linear 查詢失敗（exit 1）→ fail-open 照跑並印提示（LS-398）'
+  ok 'pen-read.sh：票查詢失敗（exit 1）→ fail-open 照跑並印提示（LS-398）'
 else
   bad "查詢失敗（exit 1）應照跑 exit 0 並印提示（實得 ${got}）"; printf '%s\n' "$out" | sed 's/^/    /' >&2
 fi

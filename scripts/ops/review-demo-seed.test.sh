@@ -18,7 +18,7 @@
 #     全部已存在時跳過照片／影片素材準備；B 組驗證 list 呼叫次數與 sips／swift 是否
 #     被呼叫。
 #
-# 比照 qa-e2e.test.sh／patrol-linear.test.sh：PATH 換上假的 supabase／curl／
+# 比照 qa-e2e.test.sh：PATH 換上假的 supabase／curl／
 # swift／sips／qlmanage／docker／psql（可切換存在與否），完全不碰真容器、真網路、
 # 真的 AVFoundation 影片合成。SUPABASE_LOCK_DIR 隔離成自測用的合成目錄（同
 # patrol.test.sh 慣例）——`--target local` 仍會走真正的 scripts/ops/supabase-lock.sh

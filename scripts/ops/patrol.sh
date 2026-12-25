@@ -1,24 +1,22 @@
 #!/bin/bash
 # 巡檢（LS-71）：列出「無依賴卻沒人動」的 PR／分支／worktree＋Supabase lock 持有者（LS-70）＋三分支祖先鏈漂移（LS-85）＋gate hooks 是否
-# 裝好（LS-87），只讀不寫（唯一的寫入是 git fetch origin）。
+# 裝好（LS-87），只讀不寫（寫入只有兩處：git fetch origin；LS-512 起每輪呼叫 `keep-awake.sh start` 續租 Mac 防鎖定租約——
+# 巡檢停了租約到期自動復原，`PATROL_NO_KEEP_AWAKE=1` 可整段略過）。
 # 給 orchestrator 的巡檢 cron（每 26 分鐘，prompt 模板見 docs/COLLABORATION.md §4-b）與 SessionStart hook
-# （scripts/ops/session-start.sh）用。Linear 那一半（Ready 無人接／In Progress 無 worktree／QA 但 test 未含）
-# 要 orchestrator 用 MCP list_issues 對照，這裡只印提醒。自測：scripts/ops/patrol.test.sh（合成 repo，掛 CI rules job）。
+# （scripts/ops/session-start.sh）用。票狀態來源是 GitHub Issues＋PR（LS-513）：PR 段直接讀 gh，票是否已關閉／lane／
+# 設計票在飛三件事問 scripts/ops/ticket-query.sh。自測：scripts/ops/patrol.test.sh（合成 repo，掛 CI rules job）。
 #
-# 用法：patrol.sh [stale_minutes] [--brief|--json] [--no-fetch] [--no-pr] [--repo <path>] [--linear]
+# 用法：patrol.sh [stale_minutes] [--brief|--json] [--no-fetch] [--no-pr] [--repo <path>] [--tickets]
 #        patrol.sh --weekly [--repo <path>]
 #   stale_minutes  幾分鐘沒動算停滯（預設 45）
 #   --brief        只印表頭＋異常行（hook 注入 context 用）；全正常時末行「巡檢：無異常」
-#   --json         單一 JSON 物件（欄位見檔尾 json 分支；LS-198 加 sim_linear_note＝專屬模擬器段這輪有沒有問 Linear），不依賴 jq
+#   --json         單一 JSON 物件（欄位見檔尾 json 分支；sim_ticket_note＝專屬模擬器段這輪有沒有查票狀態），不依賴 jq
 #   --no-fetch     不先 git fetch origin（預設會 fetch，看門狗 PATROL_FETCH_TIMEOUT 秒、預設 10；逾時或失敗只警告，
 #                  退回本機 origin/* 續跑——hook timeout 30s 不能被黑洞位址的 TCP 逾時（實測 75s）撐爆）
 #   --no-pr        略過 gh pr list（自測用；gh 未裝或失敗時本來就會自動略過並標示原因，不會炸）
 #   --repo <path>  指定 repo（任一 worktree 路徑皆可；預設取腳本所在 repo）；主 checkout 由 git-common-dir 推得
-#   --linear       human／brief 模式末段串接 scripts/ops/patrol-linear.sh（狀態對照／cycle 對帳／lane 補位／
-#                  開票結構的 Linear 半段機械化，LS-103）；缺 LINEAR_API_KEY 時它自己印「略過」不炸。與 --json
-#                  合併未支援（Linear 半段是獨立 JSON 物件，契約不合併）——這裡只印警告，另跑
-#                  `patrol-linear.sh --json`。LS-187 起專屬模擬器段也靠它（`patrol-linear.sh --closed <n,…>`）查
-#                  「worktree 仍在的票是否已 Done／Canceled」——patrol.sh 自己仍不碰 token；缺 key 只用 worktree 判定。
+#   --tickets      專屬模擬器段多問一次 `ticket-query.sh --closed <n,…>`：worktree 仍在的票是否已關閉（已關閉＝殘機）。
+#                  沒有 gh／查詢失敗時只用 worktree 判定並在段末註明。不帶就不查（自測與離線用）。
 #   --weekly       週報模式（LS-352）：只印一行 scripts/ops/review-rounds-report.sh 的審查輪次摘要（近 7 天 main 的
 #                  fix commit 裡 R2+／R3+ 比例）後結束，不跑其餘巡檢段——既有 human／brief／json 輸出格式不變。
 #
@@ -52,20 +50,20 @@
 # exit 0＝巡檢完成（有無異常都 0，異常在輸出）；2＝參數／repo 錯誤。
 set -uo pipefail
 
-STALE=45; MODE=human; DO_FETCH=1; DO_PR=1; REPO=; DO_LINEAR=0; DO_WEEKLY=0
+STALE=45; MODE=human; DO_FETCH=1; DO_PR=1; REPO=; DO_TICKETS=0; DO_WEEKLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --brief) MODE=brief ;;
     --json) MODE=json ;;
     --no-fetch) DO_FETCH=0 ;;
     --no-pr) DO_PR=0 ;;
-    --linear) DO_LINEAR=1 ;;
+    --tickets) DO_TICKETS=1 ;;
     --weekly) DO_WEEKLY=1 ;;
     --repo)
       [ -n "${2:-}" ] || { echo "✗ patrol：--repo 缺值" >&2; exit 2; }
       REPO=$2; shift ;;
     -h|--help)
-      echo "用法：patrol.sh [stale_minutes] [--brief|--json] [--no-fetch] [--no-pr] [--repo <path>] [--linear]｜patrol.sh --weekly [--repo <path>]（說明見檔頭註解）"; exit 0 ;;
+      echo "用法：patrol.sh [stale_minutes] [--brief|--json] [--no-fetch] [--no-pr] [--repo <path>] [--tickets]｜patrol.sh --weekly [--repo <path>]（說明見檔頭註解）"; exit 0 ;;
     -*) echo "✗ patrol：未知參數 $1" >&2; exit 2 ;;
     *)
       case "$1" in ''|*[!0-9]*) echo "✗ patrol：stale 分鐘須為整數（得到「$1」）" >&2; exit 2 ;; esac
@@ -102,7 +100,7 @@ FLAGS=; J_FLAGS=
 # context（§4-b cron 模板；**樣式只定義在那支腳本**，這裡刻意不複製字面——R2 m1：R1 版把樣式抄在這行，
 # 漏了 `⏳`，而 ㉛ 的斷言從腳本讀樣式、看不到這行的漂移）——**旗標行沒有任何一個標記就會被整行濾掉、
 # 等於沒巡到**。既有旗標裡有好
-# 幾支只帶 ⏳（等待型：dirty 停滯、尚未開工、已 push 無 PR）或純敘述（`[Pen] 開錯檔`、`[Linear] 段失敗`、
+# 幾支只帶 ⏳（等待型：dirty 停滯、尚未開工、已 push 無 PR）或純敘述（`[Pen] 開錯檔`、
 # runtime 不一致、Booted「鎖中——勿關」），所以這裡統一補：沒有 ⚠／✗／→ 的旗標一律在 `[段]` 之後補一個 ⚠，
 # 維持既有 `[段] …` 開頭格式（`--json` 的 flags 與人類段同一份字串，兩邊一致）。自測 patrol.test.sh ㉛a／㉛b／㉛c、patrol-filter.test.sh。
 add_flag() {
@@ -1021,10 +1019,9 @@ fi
 #      卻被實作票 agent 打開」這個情境——這正是本段存在的理由）。PATROL_PEN_STATUS_SH 可覆寫供自測餵假身（同上面
 #      「Pencil 連線」段共用同一個 override，假身自己決定怎麼回應 `--path`）：`pen-status.sh --path` 內部自己會先
 #      pgrep 確認 Pen 行程真的在跑（便宜）才呼叫 pen-open.sh --status（貴——會起 pen CLI 走 IPC），Pen 沒開就不查、
-#      空輸出＋exit 1。lane 查詢走既有管道
-#      patrol-linear.sh --lane（LS-96 池項 cf3707fa 指定「用既有的 Linear 查詢管道」）：查不到（無
-#      LINEAR_API_KEY／查詢失敗）印 `?`、不擋（fail-open）——只有明確查到「不是 lane:design」（含查無此票／
-#      無 lane 標籤）才 add_flag。
+#      空輸出＋exit 1。lane 查詢走
+#      ticket-query.sh --lane（讀 GitHub issue 的 lane 標籤）：查不到（沒有 gh／查詢失敗／舊 Linear 票號）
+#      印 `?`、不擋（fail-open）——只有明確查到「不是 lane:design」（含查無此票／無 lane 標籤）才 add_flag。
 # PEN_WRONG_LINE 宣告特意放在下面的 LS209-PEN-WRONG 標記區塊之外——區塊本身是自測 mutation 拿掉驗證用（見
 # patrol.test.sh ㉖），變數宣告若跟著被拿掉，`set -u` 下游任何 `[ -n "$PEN_WRONG_LINE" ]` 讀取都會炸「unbound
 # variable」，這會讓 mutation 測到的是「腳本壞掉」而不是「這段偵測邏輯確實是負樣本變綠的原因」。
@@ -1045,7 +1042,7 @@ if [ -f "$pssh2" ]; then
 fi
 pen_wt_ticket=$(printf '%s' "${pen_path:-}" | grep -oE '\.claude/worktrees/LS-[0-9]+' | grep -oE 'LS-[0-9]+' | head -1)
 if [ -n "$pen_wt_ticket" ]; then
-  plsh_lane="${PATROL_LINEAR_SH:-${here}/patrol-linear.sh}"
+  plsh_lane="${PATROL_TICKET_SH:-${here}/ticket-query.sh}"
   pen_lane=; lane_rc=1
   if [ -x "$plsh_lane" ]; then
     pen_lane=$(bash "$plsh_lane" --lane "${pen_wt_ticket#LS-}" --repo "$ROOT" 2>/dev/null); lane_rc=$?
@@ -1061,25 +1058,25 @@ fi
 
 # ---- Pen 開錯檔（設計票在飛，LS-376；LS-208 首例、LS-349 第二次：設計票在飛時 Pen active 被 qa／reviewer 切到 qa-test
 #      或主 checkout，設計 agent 開 PR 時才發現）：上一段只抓「開在非 design 票的票 worktree」，抓不到 qa-test／主 checkout
-#      這類非票路徑。這段以 Linear 的 lane:design 在飛票（In Progress／In Review）為準：有在飛設計票而 Pen active 不是任一張
+#      這類非票路徑。這段以 lane:design 在飛票（開著的 GitHub issue 且已有票 worktree）為準：有在飛設計票而 Pen active 不是任一張
 #      的 `<票 worktree>/design/littlesprout.pen` → ⚠＋[Pen] flag＋切回命令；沒有在飛設計票而 active 不在主 checkout →
 #      只印 ⚠ 提示行（不掛 flag——沒人在用 Pen，只是沒清場）。設計票來源：PATROL_DESIGN_TICKETS（有設定就用，空字串＝
-#      無在飛；自測與人工覆寫用）否則 `patrol-linear.sh --inflight lane:design`；查不到（無 LINEAR_API_KEY／查詢失敗）
-#      → 本段不印（fail-open）。只在讀得到 Pen 路徑時才查（Pen 沒開不付 Linear 呼叫）。`${pen_path:-}`：上一段是 ㉖
+#      無在飛；自測與人工覆寫用）否則 `ticket-query.sh --inflight lane:design`；查不到（沒有 gh／查詢失敗）
+#      → 本段不印（fail-open）。只在讀得到 Pen 路徑時才查（Pen 沒開不付 gh 呼叫）。`${pen_path:-}`：上一段是 ㉖
 #      mutation 會整段拿掉的標記區塊，這裡不能假設 pen_path 已宣告（set -u）。
 PEN_DESIGN_LINE=
 # LS-398（LS-376 R1 i1）：這條訊息已掛成 [Pen] flag 時，--brief 不再另印一行（同文兩行＝cron 每輪多佔一行 context）；
 # 宣告放在 LS376 標記區塊外，理由同 PEN_WRONG_LINE（㊺ mutation 整段拿掉時 set -u 不能炸）。
 PEN_DESIGN_FLAGGED=0
 # LS376-PEN-DESIGN-START
-# 只認絕對路徑的 .pen（pen-status.sh --path 的契約）；其他輸出（讀不到、假身印的敘述行）一律視為無路徑、不查 Linear。
+# 只認絕對路徑的 .pen（pen-status.sh --path 的契約）；其他輸出（讀不到、假身印的敘述行）一律視為無路徑、不查票。
 case "${pen_path:-}" in /*.pen) pen_abs=$pen_path ;; *) pen_abs= ;; esac
 if [ -n "$pen_abs" ]; then
   design_tix=; design_known=0
   if [ -n "${PATROL_DESIGN_TICKETS+x}" ]; then
     design_tix=$(printf '%s\n' "$PATROL_DESIGN_TICKETS" | tr ', ' '\n\n' | grep -E '^LS-[0-9]+$'); design_known=1
   else
-    plsh_df="${PATROL_LINEAR_SH:-${here}/patrol-linear.sh}"
+    plsh_df="${PATROL_TICKET_SH:-${here}/ticket-query.sh}"
     if [ -x "$plsh_df" ] && dt_out=$(bash "$plsh_df" --inflight lane:design --repo "$ROOT" 2>/dev/null); then
       design_tix=$(printf '%s\n' "$dt_out" | grep -E '^LS-[0-9]+$'); design_known=1
     fi
@@ -1114,107 +1111,39 @@ if [ -n "$pen_abs" ]; then
 fi
 # LS376-PEN-DESIGN-END
 
-# ---- 用量（LS-311；使用者 2026-09-16 指示：讀 statusline 落地的 usage-cache.json（rate_limits.
-#      seven_day／five_hour，由 scripts/ops/usage-cache-snippet.sh／statusline-command.sh 原子寫入）——週用量
-#      ≥ PATROL_USAGE_STOP（預設 99）→ 印 99 級行，指示 orchestrator 停下所有工作＋寫交接；≥ PATROL_USAGE_WARN
-#      （預設 97）→ 印 97 級行，指示不派新任務、在飛跑完只記票（usage-budget-winddown 步驟）。**未達門檻
-#      brief 與人類全文模式一行都不印**（使用者明示零訊號，避免撞用量上限被強制中斷、在飛工作全損）；--json
-#      一律帶 usage 物件（seven_day／five_hour／resets_at／written_at／stale／last_known）供自測——`last_known`
-#      **只在 `stale=true` 時才給最後已知的 seven_day 值，非 stale 時恆為 `null`**（LS-322，源自 LS-318 dead-code
-#      sweep comment 572dc2bc Finding 1：原本恆等於 `seven_day`，兩者同一份資料、欄位語意重複無意義）。快取缺／空／
-#      不可解析＝探針壞掉，是這段唯一允許的非門檻訊號（安全裝置失效必須被看見，同本檔其餘「探針失敗仍要標」
-#      的既有慣例）。written_at 早於 PATROL_USAGE_MAX_AGE_MIN（預設 120）分鐘但快取本身可解析＝過期、不是壞掉
-#      （LS-318；LS-96 池項 a1d7da12：閒置 session 只跑巡檢、cron 不刷新 statusline 屬正常）——改印「探針過期
-#      （最後已知 NN%…）」，沿最後已知值套用同一組 97／99 門檻、動作句併同一行。five_hour 只進 --json，不觸發門檻（使用者
-#      要的是週用量；是否納入列 informational 交 orchestrator）。不依賴 jq（沿本檔既有慣例，line 74）：
-#      statusline 端寫入是 jq -c 的緊湊格式，用 grep -oE 對命名子物件抓 used_percentage／resets_at，抓不到
-#      一律視為「不可解析」，不強求完整 JSON 語法驗證。PATROL_USAGE_FILE 可換路徑（自測用）。
-#      路徑（LS-314；使用者 2026-09-17 指示「檢查當前 session 的 home」）：跟本 session 的 CLAUDE_CONFIG_DIR 走——多帳號各有
-#      自己的 config dir（如 ~/.claude-2），寫死 ~/.claude 會讀到別的帳號的用量（09-17 整天守錯帳號）；未設才退回 ~/.claude。
-usage_cfg_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-usage_file="${PATROL_USAGE_FILE:-${usage_cfg_dir}/usage-cache.json}"
-usage_warn="${PATROL_USAGE_WARN:-97}"
-usage_stop="${PATROL_USAGE_STOP:-99}"
-usage_max_age="${PATROL_USAGE_MAX_AGE_MIN:-120}"
-usage_seven=; usage_seven_resets=; usage_five=; usage_written_at=; usage_stale=false; usage_reason=
-usage_extract() {  # $1=json $2=父鍵 $3=欄位 -> 數字或空（jq -c 緊湊格式或 `jq .` pretty-print 皆可解析，
-                    # 先框住命名子物件再抓值，避免同名欄位跨物件誤抓）。LS-322（源自 LS-318 QA a87d836d）：
-                    # 原本只認緊湊單行——pretty-print（`jq .`）把子物件拆成多行，grep 逐行比對配不到，整份
-                    # 誤判「JSON 不可解析」。**不改走 jq 解析數值**：jq 會把 `97.0` 正規化成 `97`（trailing
-                    # zero 消失），直接採用 jq 算出的值會讓既有靠字面格式釘住的自測（㉜b／㉜i 等，斷言訊息
-                    # 含「97.0%」）全部改判失敗——實測踩到才發現，改採「先把換行壓成空白、放寬冒號後可接
-                    # 空白」的純字面修法，兩種格式都吃、且不動既有格式（zero 外部依賴，grep／sed 皆可）。
-  local flat obj
-  flat=${1//$'\n'/ }
-  obj=$(printf '%s' "$flat" | grep -oE "\"$2\"[[:space:]]*:[[:space:]]*\\{[^}]*\\}" | head -1)
-  [ -n "$obj" ] || return 0
-  printf '%s' "$obj" | grep -oE "\"$3\"[[:space:]]*:[[:space:]]*-?[0-9.]+" | head -1 | sed -E 's/.*://; s/^[[:space:]]+//'
-}
-usage_fmt_time() {  # epoch→本地時間；macOS -r 吃 epoch、GNU 走 -d @epoch（同 supabase-lock.sh fmt_hm 既有慣例）
-  [ -n "${1:-}" ] || { printf '?'; return; }
-  date -r "$1" '+%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%m-%d %H:%M' 2>/dev/null || printf '%s' "$1"
-}
-usage_json_num() { case "${1:-}" in ''|*[!0-9.eE+-]*) printf 'null' ;; *) printf '%s' "$1" ;; esac; }
-if [ ! -f "$usage_file" ]; then
-  usage_reason="快取檔不存在：${usage_file}"
-elif [ ! -s "$usage_file" ]; then
-  usage_reason="快取檔為空：${usage_file}"
-else
-  usage_json=$(cat "$usage_file" 2>/dev/null)
-  # written_at 是頂層純量（非巢狀物件，值本身不會像 usage_extract 那樣因為巢狀物件展開而被拆到下一行，
-  # `jq .` pretty-print 只會在 `:` 後多插一個空白，見 LS-330 merge-review R1 m2 實測），走同一套 jq
-  # 優先／grep 備援：grep 備援放寬冒號後可接空白（同 usage_extract 的既有慣例），`jq .` 與 `jq -c` 兩種
-  # 格式都吃。
-  if command -v jq >/dev/null 2>&1; then
-    usage_written_at=$(printf '%s' "$usage_json" | jq -r '.written_at // empty' 2>/dev/null)
-  else
-    usage_written_at=$(printf '%s' "$usage_json" | grep -oE '"written_at"[[:space:]]*:[[:space:]]*[0-9]+' | head -1 | sed -E 's/.*:[[:space:]]*//')
-  fi
-  usage_seven=$(usage_extract "$usage_json" seven_day used_percentage)
-  usage_seven_resets=$(usage_extract "$usage_json" seven_day resets_at)
-  usage_five=$(usage_extract "$usage_json" five_hour used_percentage)
-  if [ -z "$usage_written_at" ] || [ -z "$usage_seven" ]; then
-    usage_reason="JSON 不可解析或必要欄位缺失：${usage_file}"
-  else
-    usage_age_min=$(( (now - usage_written_at) / 60 ))
-    if [ "$usage_age_min" -gt "$usage_max_age" ]; then
-      usage_stale=true
+# ---- keep-awake（LS-512；使用者 2026-10-13 裁「防鎖定跟著巡檢程式，由程式控制，關掉時就復原」）：每輪一律呼叫冪等的
+#      `keep-awake.sh start`（第一次：記原 idleTime、寫 0、起 hold／caffeinate；之後只 touch 租約，租約 3600 秒），
+#      再跑 `status`：exit 2（idleTime≠0／無 caffeinate／IOConsoleLocked=true）→ 印 ⚠（提示不擋，比照 runtime 不一致那行）。
+#      巡檢 cron 被刪／session 結束後租約到期，hold 自動 restore（idleTime 回原值、caffeinate 結束）。根因：Pen 1.2.16 鎖定即停排版，
+#      收據掃描出假陽性（LS-511 r1 卡 4h40m）。PATROL_KEEP_AWAKE_SH 可換假身（自測用，避免動本機真的螢幕保護程式設定）；
+#      PATROL_NO_KEEP_AWAKE=1 整段略過。KA_LINE 不帶 ⚠／→ 標記：patrol-filter.sh 會濾掉它，只有 ⚠ 旗標進 orchestrator context。
+KA_LINE=; KA_WARNS=; ka_ran=0
+ka_warn() { KA_WARNS="${KA_WARNS}${1}"$'\n'; add_flag "[keep-awake] ${1}"; }   # human 段印 KA_WARNS（human 模式不印 FLAGS，一樣要有 ⚠ 行進得了 patrol-filter）
+if [ -z "${PATROL_NO_KEEP_AWAKE:-}" ]; then
+  ka_sh="${PATROL_KEEP_AWAKE_SH:-${here}/keep-awake.sh}"
+  if [ -f "$ka_sh" ]; then
+    ka_ran=1
+    ka_start_out=$(bash "$ka_sh" start 2>&1); ka_start_rc=$?
+    KA_LINE=$(bash "$ka_sh" status 2>&1); ka_rc=$?
+    ka_field() { printf '%s' "$KA_LINE" | sed -n "s/.*$1=\([^ ]*\).*/\1/p" | head -1; }
+    if [ "$ka_start_rc" -ne 0 ]; then
+      ka_warn "⚠ keep-awake start 失敗（exit ${ka_start_rc}：$(printf '%s' "$ka_start_out" | head -1)）→ bash scripts/ops/keep-awake.sh start（LS-512）"
     fi
+    if [ "$ka_rc" -eq 2 ]; then
+      ka_warn "⚠ keep-awake 未生效（idleTime=$(ka_field idleTime) caffeinate=$(ka_field caffeinate) locked=$(ka_field locked)）——鎖定會讓設計票的收據掃描假陽性（LS-512）→ bash scripts/ops/keep-awake.sh start"
+    elif [ "$ka_rc" -ne 0 ]; then
+      ka_warn "⚠ keep-awake status 失敗（exit ${ka_rc}）→ bash scripts/ops/keep-awake.sh status（LS-512）"
+    fi
+  else
+    ka_warn "⚠ keep-awake 腳本不存在（${ka_sh}），這輪沒續租防鎖定（LS-512）"
   fi
-fi
-# LS-318：97／99 門檻只算一次，stale／非 stale 兩條訊息共用同一組判定（避免各自重複一次 awk 比較——
-# 兩處字面重複會讓 ㉜g mutation 的 grep -n … | head -1 抓錯行，見 patrol.test.sh ㉜ 區塊註解）。
-usage_level=
-if [ -n "$usage_seven" ]; then
-  if awk -v v="$usage_seven" -v t="$usage_stop" 'BEGIN{exit !(v>=t)}' </dev/null; then
-    usage_level=stop
-  elif awk -v v="$usage_seven" -v t="$usage_warn" 'BEGIN{exit !(v>=t)}' </dev/null; then
-    usage_level=warn
-  fi
-fi
-usage_stop_action="停下所有工作：CronDelete 巡檢、不派任何 agent、在飛只等結果記票、寫交接 session-resume-<日期>.md（usage-budget-winddown 步驟 1–5）"
-usage_warn_action="不派新任務；在飛 agent 跑完只記票（usage-budget-winddown 步驟 3）"
-USAGE_LINE=
-if [ -n "$usage_reason" ]; then
-  USAGE_LINE="⚠ [用量] 探針無資料（${usage_reason}）→ 確認 ${usage_cfg_dir}/statusline-command.sh 已掛快取寫入段（docs/COLLABORATION.md §4-b）"
-elif [ "$usage_stale" = true ]; then
-  # LS-318（LS-96 池項 a1d7da12 末段）：快取本身可解析、只是過期——閒置 session 只跑巡檢，cron 不會刷新
-  # statusline 屬正常，不是探針壞掉；沿最後已知值 usage_seven 套用同一組 97／99 門檻，動作句併同一行印出。
-  usage_stale_action="門檻判定沿用最後已知值"
-  [ "$usage_level" = stop ] && usage_stale_action="$usage_stop_action"
-  [ "$usage_level" = warn ] && usage_stale_action="$usage_warn_action"
-  USAGE_LINE="⚠ [用量] 探針過期（最後已知 ${usage_seven}%，已 ${usage_age_min} 分鐘未更新；閒置 session 不刷新 statusline 屬正常）→ ${usage_stale_action}"
-elif [ "$usage_level" = stop ]; then
-  USAGE_LINE="⚠ [用量] 週用量 ${usage_seven}%（重置 $(usage_fmt_time "$usage_seven_resets")）→ ${usage_stop_action}"
-elif [ "$usage_level" = warn ]; then
-  USAGE_LINE="⚠ [用量] 週用量 ${usage_seven}%（重置 $(usage_fmt_time "$usage_seven_resets")）→ ${usage_warn_action}"
 fi
 
 # ---- 專屬模擬器（LS-83／LS-187）：detect-simulator.sh 建的 <票號>-<機型無空白> 用完不刪，由這段事後抓。
 #      第一層（LS-187；使用者 2026-09-05 指出 4 台 Done 票殘機——Done 後 7 天內、皆 Shutdown——巡檢 20+ 輪沒抓）：每台
 #      LS-<n>-* 看「票」——該票 worktree 已不在磁碟（git worktree list 沒有任何一筆「目錄存在且 basename 或分支整字含
-#      LS-<n>」；整字比對同 cleanup-merged.sh matches_filter，LS-17 不中 LS-174），或 --linear 下 Linear 狀態 completed／
-#      canceled（worktree 仍在；查詢走 patrol-linear.sh --closed，patrol.sh 自己仍不碰 token；缺 key／失敗只用 worktree
+#      LS-<n>」；整字比對同 cleanup-merged.sh matches_filter，LS-17 不中 LS-174），或 --tickets 下 GitHub issue 已關閉
+#      （worktree 仍在；查詢走 ticket-query.sh --closed；沒有 gh／失敗只用 worktree
 #      判定並在段末註明）→ ⚠＋動作行「→ bash scripts/ops/cleanup-merged.sh --apply LS-<n>」（(e) 段連刪專屬機＋DerivedData，
 #      worktree 早已清也照清，LS-176／LS-187）。Booted 的不列刪、只印 ⓘ（LS-100 的 Booted 段管關機；關掉後下一輪自然落入
 #      第一層）。第二層沿 LS-83：其餘（worktree 在、票未結案）與 main-* 一律 >7 天未用只列不刪＋印 simctl delete 指令，
@@ -1224,9 +1153,9 @@ fi
 #      無 xcrun（非 macOS、或這次 simctl 查詢本身失敗）就整段跳過，不當成異常（PR/worktree 段的 fail-soft 同款）。
 #      simctl list devices -j 不用 jq 解析（patrol.sh 一貫不依賴 jq，只有測試驗證用它）：純文字 pretty-print
 #      每個裝置物件一行一個 key，用 awk 以「單行 {／}」為物件邊界的簡易狀態機取五個欄位。
-SIM_LINES=; J_SIM=; J_ORPHAN=; sim_flagged=0; sim_orphans=0; sim_default=0; sim_linear_note=; sim_rt_mismatch=0; sim_pinned_os=
+SIM_LINES=; J_SIM=; J_ORPHAN=; sim_flagged=0; sim_orphans=0; sim_default=0; sim_ticket_note=; sim_rt_mismatch=0; sim_pinned_os=
 BOOT_LINES=; J_BOOT=; boot_total=0; boot_flagged=0; boot_nonexempt=
-plsh="${PATROL_LINEAR_SH:-${here}/patrol-linear.sh}"   # 可覆寫供自測餵假身（R1 F6；LS-187 --closed 也走這支）
+plsh="${PATROL_TICKET_SH:-${here}/ticket-query.sh}"   # 可覆寫供自測餵假身（LS-187 --closed 走這支）
 WT_HAS_MEMO=   # LS-198（LS-187 R1 info-2）：ticket_has_worktree 一輪內每票只掃一次 WT_INDEX——每筆「\n<票號>\t<0|1>」，前置收票號與逐台判定各叫一次，30 台 LS-* 省約 1.2s
 ticket_has_worktree() {  # $1＝LS-<n>；git worktree list 任一筆目錄存在、且 basename 或分支整字含該票號 → 0
   local p b hit=1
@@ -1298,7 +1227,7 @@ if [ -n "$sim_raw" ]; then
   done <<EOF
 $sim_rows
 EOF
-  # LS-187 第一層前置：票 worktree 仍在的 LS-<n> 收成一串票號，--linear 時一次問 patrol-linear.sh --closed 哪些已結案
+  # LS-187 第一層前置：票 worktree 仍在的 LS-<n> 收成一串票號，--tickets 時一次問 ticket-query.sh --closed 哪些已結案
   # （worktree 已不在的不必問，直接是殘機）。
   sim_query_nums=; SIM_CLOSED=
   while IFS=$'\t' read -r sim_name _ _ _ _ _; do
@@ -1310,14 +1239,14 @@ EOF
 $sim_rows
 EOF
   if [ -n "$sim_query_nums" ]; then
-    if [ "$DO_LINEAR" -ne 1 ]; then sim_linear_note="票狀態未查（未帶 --linear），只用 worktree 判定"
-    elif [ ! -x "$plsh" ]; then sim_linear_note="找不到 ${plsh}，票狀態未查、只用 worktree 判定"
+    if [ "$DO_TICKETS" -ne 1 ]; then sim_ticket_note="票狀態未查（未帶 --tickets），只用 worktree 判定"
+    elif [ ! -x "$plsh" ]; then sim_ticket_note="找不到 ${plsh}，票狀態未查、只用 worktree 判定"
     else
       SIM_CLOSED=$(bash "$plsh" --closed "$sim_query_nums" --repo "$ROOT" 2>/dev/null); sim_closed_rc=$?
       case "$sim_closed_rc" in
-        0) sim_linear_note="票狀態已查 Linear（LS-${sim_query_nums//,/、LS-}）" ;;
-        3) SIM_CLOSED=; sim_linear_note="無 LINEAR_API_KEY，票狀態未查、只用 worktree 判定" ;;
-        *) SIM_CLOSED=; sim_linear_note="Linear 票狀態查詢失敗（patrol-linear.sh --closed exit ${sim_closed_rc}），只用 worktree 判定" ;;
+        0) sim_ticket_note="票狀態已查 GitHub（LS-${sim_query_nums//,/、LS-}）" ;;
+        3) SIM_CLOSED=; sim_ticket_note="沒有 gh，票狀態未查、只用 worktree 判定" ;;
+        *) SIM_CLOSED=; sim_ticket_note="票狀態查詢失敗（ticket-query.sh --closed exit ${sim_closed_rc}），只用 worktree 判定" ;;
       esac
     fi
   fi
@@ -1426,7 +1355,7 @@ fi
 #          --apply LS-<n>`（(e) 段連刪 emulator＋AVD，worktree 早已清也照清）。握著 emulator-lock（`${EMULATOR_LOCK_ROOT:-/tmp}/
 #          emulator-lock-<serial>`）的印「鎖中——勿關」不標殘機。
 #        - 票 worktree 還在（在飛）→ 只計數；`main-Pixel8`、使用者自己的 AVD（Android Studio 建的）→ 不是這段管轄，只計數。
-#      Done／Canceled 但 worktree 還在的票（iOS 專屬機的 LS-187 --linear 路徑）這裡**沒做**：emulator 殘機的主因是 worktree 清掉
+#      Done／Canceled 但 worktree 還在的票（iOS 專屬機的 LS-187 --tickets 路徑）這裡**沒做**：emulator 殘機的主因是 worktree 清掉
 #      後忘了關，先收這一類；要補再另票。無 adb（沒裝 Android SDK）→ 整段略過、不當異常。`adb devices` 第一次會順手起 adb server，
 #      所以用看門狗限 5 秒（逾時只印略過，不卡巡檢；hook timeout 30s）。adb 路徑可用 PATROL_ADB 覆寫（自測餵假身，隔離本機真的 adb）。
 EMU_LINES=; emu_total=0; emu_note=
@@ -1569,45 +1498,18 @@ if [ "$report_hour_n" -ge "$REPORT_HOUR" ] && [ ! -e "${report_dir}/${report_day
   add_flag "[晨報] ${REPORT_LINE}"
 fi
 
-# ---- --linear（LS-103）：先把 patrol-linear.sh 跑完，rc 才能影響下面的「異常」判定 ----
-# R1 F6：不可讓 patrol-linear.sh 非 0 exit 被吞掉——舊版放在輸出區塊「之後」才呼叫，brief 模式的
-# 「巡檢：無異常」摘要行早就印完，Linear 段失敗（PAT 過期／curl 錯誤）在 stdout 完全看不到、只有
-# stderr 一行。改成提前執行、把輸出與 rc 存起來：非 0 就併入 add_flag（跟其他停滯型態同一套機制，
-# 讓 FLAGS／J_FLAGS 反映出來，brief 的「無異常」行才不會誤判）；輸出區塊之後只印已經拿到的內容，
-# 不重跑（避免呼叫兩次 patrol-linear.sh，它內部還會再呼叫一次 patrol.sh 取 Booted 模擬器段，成本加倍）。
-linear_out=; linear_rc=0; linear_ran=0
-# plsh（PATROL_LINEAR_SH 可覆寫供自測餵假身模擬非 0 exit，R1 F6）自 LS-187 起在專屬模擬器段前就定義（--closed 也走它）
-if [ "$DO_LINEAR" -eq 1 ] && [ "$MODE" != json ]; then
-  linear_ran=1
-  if [ -x "$plsh" ]; then
-    if [ "$MODE" = brief ]; then
-      linear_out=$(bash "$plsh" --brief --repo "$ROOT" 2>&1)
-    else
-      linear_out=$(bash "$plsh" --repo "$ROOT" 2>&1)
-    fi
-    linear_rc=$?
-  else
-    linear_out="⚠ patrol：--linear 但找不到 ${plsh}"
-    linear_rc=1
-  fi
-  if [ "$linear_rc" -ne 0 ]; then
-    add_flag "[Linear] 段失敗（exit ${linear_rc}）"
-  fi
-fi
-
 # ---- 輸出 ----
 stamp=$(date '+%Y-%m-%d %H:%M')
 case "$MODE" in
   json)
-    printf '{"generated_at":%s,"stamp":%s,"stale_minutes":%s,"root":%s,"fetched":%s,"fetch_warning":%s,"main_checkout":{"branch":%s,"behind_origin_main":%s,"dirty":%s,"flag":%s},"hooks":{"path":%s,"flag":%s},"branches":{"development_behind_main":%s,"test_behind_main":%s,"test_behind_development":%s,"test_not_in_development":%s,"main_ahead_minutes":%s,"drift":%s},"prs_skipped":%s,"prs":[%s],"worktrees":[%s],"supabase_lock":%s,"supabase_containers":%s,"supabase_start_skew_minutes":%s,"hold_label":%s,"hold_expires_at":%s,"lock_waiters":%s,"lock_waiters_max_minutes":%s,"stale_simulators":[%s],"orphan_simulators":[%s],"sim_linear_note":%s,"default_simulators":%s,"rt_mismatch_simulators":%s,"booted_simulators":[%s],"booted_flagged":%s,"disk":{"avail_gb":%s,"min_gb":%s,"devices_gb":%s,"derived_data_gb":%s,"dedicated_simulators":%s,"flag":%s},"pencil":{"ran":%s,"line":%s,"rc":%s},"usage":{"seven_day":%s,"five_hour":%s,"resets_at":%s,"written_at":%s,"stale":%s,"last_known":%s},"repeat_failures":[%s],"flags":[%s]}\n' \
+    printf '{"generated_at":%s,"stamp":%s,"stale_minutes":%s,"root":%s,"fetched":%s,"fetch_warning":%s,"main_checkout":{"branch":%s,"behind_origin_main":%s,"dirty":%s,"flag":%s},"hooks":{"path":%s,"flag":%s},"branches":{"development_behind_main":%s,"test_behind_main":%s,"test_behind_development":%s,"test_not_in_development":%s,"main_ahead_minutes":%s,"drift":%s},"prs_skipped":%s,"prs":[%s],"worktrees":[%s],"supabase_lock":%s,"supabase_containers":%s,"supabase_start_skew_minutes":%s,"hold_label":%s,"hold_expires_at":%s,"lock_waiters":%s,"lock_waiters_max_minutes":%s,"stale_simulators":[%s],"orphan_simulators":[%s],"sim_ticket_note":%s,"default_simulators":%s,"rt_mismatch_simulators":%s,"booted_simulators":[%s],"booted_flagged":%s,"disk":{"avail_gb":%s,"min_gb":%s,"devices_gb":%s,"derived_data_gb":%s,"dedicated_simulators":%s,"flag":%s},"pencil":{"ran":%s,"line":%s,"rc":%s},"repeat_failures":[%s],"flags":[%s]}\n' \
       "$now" "$(json_str "$stamp")" "$STALE" "$(json_str "$ROOT")" "$FETCHED" "$([ -n "$fetch_warn" ] && json_str "$fetch_warn" || printf null)" \
       "$(json_str "$mc_branch")" "$(json_num "$mc_behind")" "$mc_dirty" "$(json_str "$mc_flag")" \
       "$(json_str "$hooks_path")" "$(json_str "$hooks_flag")" \
       "$(json_num "$dev_main")" "$(json_num "$test_main")" "$(json_num "$test_dev")" "$(json_num "$dev_test")" "$(json_num "$main_ahead_m")" "$(json_str "$drift_flag")" \
-      "$([ -n "$pr_skip" ] && json_str "$pr_skip" || printf null)" "$J_PRS" "$J_WTS" "$(json_str "$lock_line")" "$(json_num "$supa_containers")" "$(json_num "$supa_skew_m")" "$([ -n "$hold_label" ] && json_str "$hold_label" || printf null)" "$(json_num "$hold_expires")" "$(json_num "$lock_waiters")" "$(json_num "$lock_waiters_max_min")" "$J_SIM" "$J_ORPHAN" "$([ -n "$sim_linear_note" ] && json_str "$sim_linear_note" || printf null)" "$sim_default" "$(json_num "$sim_rt_mismatch")" "$J_BOOT" "$(json_num "$boot_flagged")" \
+      "$([ -n "$pr_skip" ] && json_str "$pr_skip" || printf null)" "$J_PRS" "$J_WTS" "$(json_str "$lock_line")" "$(json_num "$supa_containers")" "$(json_num "$supa_skew_m")" "$([ -n "$hold_label" ] && json_str "$hold_label" || printf null)" "$(json_num "$hold_expires")" "$(json_num "$lock_waiters")" "$(json_num "$lock_waiters_max_min")" "$J_SIM" "$J_ORPHAN" "$([ -n "$sim_ticket_note" ] && json_str "$sim_ticket_note" || printf null)" "$sim_default" "$(json_num "$sim_rt_mismatch")" "$J_BOOT" "$(json_num "$boot_flagged")" \
       "$(json_num "$disk_avail_gb")" "$DISK_MIN_GB" "$(json_num "$disk_devices_gb")" "$(json_num "$disk_derived_gb")" "$disk_dedicated" "$(json_str "$disk_flag")" \
       "$([ "$pencil_ran" -eq 1 ] && printf true || printf false)" "$([ -n "$PENCIL_LINE" ] && json_str "$PENCIL_LINE" || printf null)" "$(json_num "$pencil_rc")" \
-      "$(usage_json_num "$usage_seven")" "$(usage_json_num "$usage_five")" "$(usage_json_num "$usage_seven_resets")" "$(usage_json_num "$usage_written_at")" "$([ "$usage_stale" = true ] && printf true || printf false)" "$([ "$usage_stale" = true ] && usage_json_num "$usage_seven" || printf null)" \
       "$J_REDS" "$J_FLAGS"
     ;;
   brief)
@@ -1619,13 +1521,12 @@ case "$MODE" in
     [ "$pencil_ran" -eq 1 ] && printf '%s\n' "$PENCIL_LINE"
     [ -n "$PEN_WRONG_LINE" ] && printf '%s\n' "$PEN_WRONG_LINE"
     [ -n "$PEN_DESIGN_LINE" ] && [ "$PEN_DESIGN_FLAGGED" -eq 0 ] && printf '%s\n' "$PEN_DESIGN_LINE"
-    [ -n "$USAGE_LINE" ] && printf '%s\n' "$USAGE_LINE"
-    if [ -n "$FLAGS" ]; then printf '%s' "$FLAGS"; else echo "巡檢：無異常（git／PR 面；Linear 對照仍需 list_issues）"; fi
+    [ -n "$KA_LINE" ] && printf '%s\n' "$KA_LINE"
+    if [ -n "$FLAGS" ]; then printf '%s' "$FLAGS"; else echo "巡檢：無異常"; fi
     ;;
   *)
     echo "== 巡檢 ${stamp}（stale ≥${STALE}m；root ${ROOT}）"
     [ -n "$fetch_warn" ] && echo "  ${fetch_warn}"
-    [ -n "$USAGE_LINE" ] && echo "  ${USAGE_LINE}"
     echo "== PR（open）"
     # LS-267 R2 M1：`--no-pr` 是刻意略過（不標）；gh 未安裝／gh 失敗是退化——PR 半段整段沒巡，帶 ⚠ 才過得了 §4-b 過濾
     if [ -n "$pr_skip" ]; then
@@ -1666,8 +1567,11 @@ case "$MODE" in
     if [ -n "$SIM_LINES" ]; then printf '%s' "$SIM_LINES"; else echo "  （無 xcrun，或無殘機／逾期的專屬模擬器）"; fi
     if [ -n "${sim_rows:-}" ]; then
       sim_rt_note=; [ "$sim_rt_mismatch" -gt 0 ] && sim_rt_note="（釘住 iOS ${sim_pinned_os}，提示不擋）"
-      echo "  Xcode 預設模擬器 ${sim_default} 台（未列入清理；修剪需使用者裁定） · runtime 不一致 ${sim_rt_mismatch}${sim_rt_note} · CoreSimulator/Devices ${disk_devices_gb:-?} GB（${devices_du_src:-無資料}）${sim_linear_note:+ · ${sim_linear_note}}"
+      echo "  Xcode 預設模擬器 ${sim_default} 台（未列入清理；修剪需使用者裁定） · runtime 不一致 ${sim_rt_mismatch}${sim_rt_note} · CoreSimulator/Devices ${disk_devices_gb:-?} GB（${devices_du_src:-無資料}）${sim_ticket_note:+ · ${sim_ticket_note}}"
     fi
+    echo "== keep-awake（LS-512；每輪呼叫 keep-awake.sh start 續租防鎖定租約；status exit 2＝未生效 ⚠；巡檢停了租約到期自動復原）"
+    echo "  ${KA_LINE:-（PATROL_NO_KEEP_AWAKE 略過）}"
+    [ -n "$KA_WARNS" ] && printf '%s' "$KA_WARNS" | sed 's/^/  /'
     echo "== Booted 模擬器（LS-100；demo-* 豁免；>1 台非豁免同時 Booted＝用完沒關）"
     if [ -n "$BOOT_LINES" ]; then printf '%s' "$BOOT_LINES"; else echo "  （無異常；Booted ${boot_total} 台，非 demo-* ${nonexempt_boot_count} 台）"; fi
     echo "== Booted emulator（LS-477；adb devices 的 emulator-* 對照 worktree，票 worktree 已不在＝殘機 ⚠；無 adb 略過）"
@@ -1680,19 +1584,7 @@ case "$MODE" in
     if [ -n "$REPORT_LINE" ]; then echo "  ${REPORT_LINE}"
     elif [ -e "${report_dir}/${report_day}.done" ]; then echo "  ${report_day} 已產出  ok"
     else echo "  ${report_day} ${REPORT_HOUR}:00 前，不印  ok"; fi
-    echo "== Linear（需 orchestrator 用 MCP 對照：Ready 無人接／In Progress 無 worktree／QA 但 test 未含）"
-    echo "  → list_issues state in (Ready, In Progress, In Review, QA)，對照上表 worktree／PR"
     ;;
 esac
 
-# ---- --linear 輸出（內容已在上面跑好；--json 維持原提示，不合併，見檔頭）----
-if [ "$DO_LINEAR" -eq 1 ]; then
-  if [ "$MODE" = json ]; then
-    echo "⚠ patrol：--linear 與 --json 不支援合併（Linear 半段是獨立 JSON 物件）→ 另跑 bash scripts/ops/patrol-linear.sh --json" >&2
-  elif [ "$linear_ran" -eq 1 ]; then
-    echo
-    printf '%s\n' "$linear_out"
-    [ "$linear_rc" -ne 0 ] && echo "⚠ Linear 半段失敗（exit ${linear_rc}）——見上方輸出／stderr"
-  fi
-fi
 exit 0

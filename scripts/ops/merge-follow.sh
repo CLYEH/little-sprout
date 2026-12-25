@@ -38,7 +38,7 @@
 #   <pr>            PR 號（純數字）。
 #   --backmerge     PR 併入後（base 須為 main）額外開／續 back-merge PR main→development 並等它併入。
 #   --then-promote  兩支併入都做完後 exec promote-follow.sh <from> <to>。
-#   --rid           merge-reviewer 該輪 verdict 的 Linear comment id（用於預設 status description）。
+#   --rid           merge-reviewer 該輪 verdict 的 comment id（票上那則留言；用於預設 status description）。
 #   --note          直接指定 status description（優先於 --rid 組出的預設值；≤140 字，見 post-status.sh）。
 #
 # exit：0＝全部完成；2＝參數／環境錯誤（缺 gh／jq、不在 git repo、PR 號不是數字、找不到 PR）；
