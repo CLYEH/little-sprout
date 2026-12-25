@@ -36,9 +36,8 @@ jobs:
   # head_ref 為空、自然不跑；純檔案比對與自測 step 兩種事件都跑。
   rules:
     runs-on: ubuntu-latest
-    # LS-207 R2（fd783f6c F1）：10 分鐘上限太緊——實測本 job 已跑到 370s（step 9／13 兩支自測），pr-body-check
-    # 的 Linear 反查逾時重試（fd783f6c 修成跨分頁共用預算後）最壞再加 ~150s，370+150=520s 已逼近舊上限
-    # 600s；15 分鐘（900s）留出實際餘裕，不必每次 Linear 稍慢就整個 job 被 timeout 取消。
+    # LS-207 R2（fd783f6c F1）：10 分鐘上限太緊——實測本 job 已跑到 370s（step 9／13 兩支自測）；15 分鐘（900s）
+    # 留出實際餘裕。
     timeout-minutes: 15
     # LS-123：核可標記改認使用者本人的 PR comment——approval-comment-check.sh 以 gh api 讀 issue comments，
     # GITHUB_TOKEN 要有 issues／pull-requests 的讀權（repo 預設 token 是受限模式時只有 contents: read，讀 comment
@@ -140,13 +139,9 @@ jobs:
       # 呼叫同一支腳本，這裡是伺服器端兜底）。來源：LS-53／LS-56 兩個 agent 共用 scratchpad/pr-body.md 撞檔，
       # LS-53 的 gh pr edit 把 LS-56 的 body 貼上 PR #78——暫存檔命名規約在 repo 外無法機械驗，驗它要防的結果。
       # 同 LS-50 只在工作分支 head 執行：promote／back-merge 的 head 是保護分支，沒有「本票」可比。
-      # LS-140：同一支腳本再對全 body 逐行驗「申報可驗證」——含 LS-96／入池／待辦池 的行必帶 ≥8 位 hex comment id、含
-      # 「已修」的行必帶 7–40 位 hex SHA；`--verify` 反查：SHA 須 `git cat-file -e` 且為 HEAD（PR merge ref）祖先（fetch-depth 0
-      # 已含 PR 全部 commit）；comment id 以 LINEAR_API_KEY 列 LS-96 全部 comment 做前綴比對（`comment(id:)` 不吃 8 位前綴）。
-      # secrets.LINEAR_API_KEY 已設（2026-09-04 起）；缺席／失效時 pr-body-check `--verify` 回 exit 3 →
-      # 這一步紅 → rules 紅（fail-closed，LS-256 minor `b979335c`：orchestrator 裁定接受 fail-closed，
-      # 「secret 已在、失效即該紅」）。LS-260 改本註解：此前寫的「repo 尚未設此 secret」是 2026-09-03 的
-      # 狀態，早已過期，照著讀會誤以為 Linear 反查在 CI 從來沒真的跑過。
+      # LS-140：同一支腳本再對全 body 逐行驗「申報可驗證」——含「已修」的行必帶 7–40 位 hex SHA；`--verify` 反查：
+      # SHA 須 `git cat-file -e` 且為 HEAD（PR merge ref）祖先（fetch-depth 0 已含 PR 全部 commit）。
+      # LS-513：待辦池申報與 Linear 反查已移除，這一步不再需要任何 secret。
       # LS-260（LS-96 池項 `c67b65ca` i3）：本步驟自己也補 `!cancelled()`——LS-256 只補了它**之後**的 14 步，
       # 這步仍被前三步（PR direction／branch naming／branch-ticket）連坐 skip。前三步是「PR 形狀本身」的
       # gate，紅了代表 PR 不該存在，維持連坐；但它們紅的時候「body 檔頭段／申報是否可驗證」仍然驗得動，
@@ -154,7 +149,6 @@ jobs:
       - name: PR body 檔頭段含本票票號＋申報可驗證（pr-body-check，LS-63／LS-140）
         if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')) }}
         env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # LS-316 merge-review R1 M1：--verify 的 design-ref 分支反查段要讀 PR head 的 .pen 快照；本 job 簽出的是
           # refs/pull/N/merge（合併 commit），同 LS-127 的 .pen 三支 gate 一樣要傳 PR head sha 避開 base 側並行變更混入。
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -205,12 +199,12 @@ jobs:
       # LS-95 merge-review R1 B2：tap-target-check.test.sh 原本只有腳本本體、沒有接進這裡——
       # COLLABORATION §7 宣稱「自測掛 CI rules job」但實際沒掛，兩條刻意寫的 mutation-style
       # 負控（多違規要全點名、失敗無標記不能誤判成通過）從未在 CI 執行過。
-      # LS-207（8af1c2bc）：前面的「PR body 檔頭段」步驟若因 Linear 反查逾時等原因紅，這支自測步驟預設會被
+      # LS-207（8af1c2bc）：前面的「PR body 檔頭段」步驟若紅，這支自測步驟預設會被
       # GitHub Actions 整支 skip（步驟預設只在前面全綠時跑），gate 自己的自測反而在 CI 從未執行過、只靠 reviewer 本機補。
       # R2（merge-review R1 fd783f6c I2）：用 `!cancelled()` 而非 `always()`——`always()` 連 job 被取消（例如撞
       # timeout-minutes）也會硬跑，等於逾時取消後還讓這步再跑一輪自測，浪費時間又不會有結果；`!cancelled()`
       # 涵蓋「前面步驟失敗但 job 沒被取消」這個真正要解的情境，job 被取消時就不跑。
-      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／brand-skill-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／background-bash-guard／large-file-read-guard／fork-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／linear-issue-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／handoff-evidence-check／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-dup-helper-check／pipefail-grep-q-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
+      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／brand-skill-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／large-file-read-guard／fork-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／handoff-evidence-check／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-dup-helper-check／pipefail-grep-q-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
         if: ${{ !cancelled() }}
         run: |
           # LS-54 N5：每支各收各的 rc、最後一起 exit——run: 預設 bash -e 會在第一支紅時
@@ -379,7 +373,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/gates/brand-skill-check.sh
 
-      # LS-87 R3 F2：agent 定義 tools: 白名單——qa／merge-reviewer「裁決必貼 status」靠 Bash、讀票寫 comment 靠 Linear 三支、
+      # LS-87 R3 F2：agent 定義 tools: 白名單——qa／merge-reviewer「裁決必貼 status」與讀票寫 comment（gh）都靠 Bash、
       # qa 視覺驗收對設計稿路徑靠 pencil get_app_state、ui-designer／visual-reviewer 靠 pencil execute；白名單是窮舉的，漏列即
       # 靜默不可執行（CI 四項全綠、下一次派工才發現）。驗 frontmatter tools: 含必要工具（整字比對；無 tools: 行＝繼承全部、放行）。
       - name: Agent 定義工具白名單（agent-tools-check，LS-87）
@@ -426,11 +420,8 @@ jobs:
       # 前者 stub open／pen 驗一致／不一致／Pen 未開／看門狗逾時／--status／參數與環境錯誤；後者用合成
       # backup／worktree fixture（$PEN_BACKUP_DIR 覆寫）驗合法落地／--expect-nodes 傳遞／backup 缺／meta 三鍵
       # 各一組即拒／壞 JSON／dry-run 零副作用／參數形狀，全程不碰真正的 ~/.pencil/backup 或 design/littlesprout.pen。
-      # LS-103：patrol-linear.sh（巡檢的 Linear 半段機械化：狀態對照／cycle 對帳／lane 補位候補／開票結構）
-      # 自測——PATH 前置假 curl 回固定 GraphQL JSON fixture，不打真 API；驗候補排序（priority→size→
-      # createdAt）、blockedBy 未解跳過、Canceled 視為已解、缺 size 列結構 (e)、cycle 外 active 票列 cycle
-      # 對帳 (a)、LS-96 永不列為候補、分頁、無 LINEAR_API_KEY 略過且不呼叫 curl。CI 本身沒有
-      # LINEAR_API_KEY，跑的是這支自測；真正打 Linear 只在本機有 .env 時發生。
+      # LS-513：ticket-query.sh（票狀態查詢：已關閉／lane 標籤／設計票在飛，讀 GitHub issue）自測——PATH 前置假 gh，
+      # 不打真 API；驗舊 Linear 票號不問 GitHub、PR 號碼不當票、有 worktree 才算在飛、gh 失敗 exit code。
       # LS-118：pen-open.sh 新增 `--force-reload`（不信任「目前已一致」、無條件併入既有清場流程，見該檔
       # 檔頭 LS-118 段）加兩組自測；pen-read.sh（`pen-open.sh <root> --force-reload` 的唯讀封裝，供
       # reviewer／QA 安全讀稿）自己的自測驗證正確轉呼叫並如實回傳結果。
@@ -444,15 +435,15 @@ jobs:
       # LS-141：cleanup-merged.test.sh 反轉 LS-86 R2 M3——只剩 gitignore 產物（Config/Secrets.xcconfig、
       # supabase/.temp/、supabase/tests/evidence/）→可清＋印審計清單、未追蹤非 ignored→略過且 --force 不放行；
       # Pen 開著該 worktree 的 .pen（PEN_BIN stub）→拒刪並印處置；尚未開工＋指名＋--force-unstarted 或
-      # stub Linear completed→可清、started／無 key→略過並提示、token 不進 curl argv、不帶票號的
+      # stub 票已關閉→可清、仍開著／查不到→略過並提示、不帶票號的
       # --force-unstarted exit 2。mutation：dirty 判定加回 --ignored=matching → 「只剩 ignored 可清」樣本紅。
       # LS-141 R2（merge-review R1 m1／m2／i2）：Pen 在跑但 --status 讀不到（pgrep stub）→保守拒刪、沒 pen CLI→清；
       # 探 Pen 期間注入 commit（pen stub PEN_STUB_COMMIT_IN，未開工＋旗標／已併入乾淨兩路徑）→重驗抓到拒刪、
-      # commit 仍在；同票多個未開工只查一次 Linear、查詢失敗提示。mutation：pen_guard 移回重驗之後／未開工重驗
+      # commit 仍在；同票多個未開工只查一次票狀態、查詢失敗提示。mutation：pen_guard 移回重驗之後／未開工重驗
       # 退回只看 dirty／Pen 讀不到一律放行 → 對應樣本紅。
       # LS-207（8af1c2bc）：同上——不因前面步驟（如 pr-body-check）紅而被 skip。R2（fd783f6c I2）：用 !cancelled()
       # 不用 always()，job 被取消（撞 timeout-minutes）時不必再硬跑一輪。
-      - name: Ops 腳本自測（patrol／patrol-filter／session-start／supabase-lock／simulator-lock／promote／post-status／pen-open／pen-read／pen-status／pen-land／pencil-mcp／patrol-linear／cleanup-merged／prod-purge-health／review-demo-seed／prod-storage-verify／prod-usage-health／prod-push-health／qa-e2e，LS-71／LS-70／LS-85／LS-87／LS-91／LS-103／LS-118／LS-180／LS-86／LS-207／LS-235／LS-240／LS-244／LS-399／LS-158／LS-308／LS-395）
+      - name: Ops 腳本自測（patrol／patrol-filter／session-start／supabase-lock／simulator-lock／promote／post-status／pen-open／pen-read／pen-status／pen-land／pencil-mcp／ticket-query／cleanup-merged／prod-purge-health／review-demo-seed／prod-storage-verify／prod-usage-health／prod-push-health／qa-e2e，LS-71／LS-70／LS-85／LS-87／LS-91／LS-103／LS-118／LS-180／LS-86／LS-207／LS-235／LS-240／LS-244／LS-399／LS-158／LS-308／LS-395）
         if: ${{ !cancelled() }}
         run: |
           rc=0
@@ -489,9 +480,7 @@ jobs:
           # LS-480：pen-*.sh --pen <path> 共用的 .pen 目標路徑解析／backup 路徑庫
           bash scripts/ops/lib/pen-path.test.sh || rc=1
           bash scripts/ops/pen-land.test.sh || rc=1
-          # LS-308 B1：Linear MCP token 過期時的 GraphQL 備援（本機假伺服器，不打正式 Linear API）
-          bash scripts/ops/linear-post.test.sh || rc=1
-          bash scripts/ops/patrol-linear.test.sh || rc=1
+          bash scripts/ops/ticket-query.test.sh || rc=1
           # LS-351 範圍 2：gate 30 天攔截盤點（stub gh＋合成 repo；含 mutation）
           bash scripts/ops/gate-usage-report.test.sh || rc=1
           bash scripts/ops/cleanup-merged.test.sh || rc=1

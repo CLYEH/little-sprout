@@ -2,7 +2,7 @@
 # Agent 定義工具白名單檢查（LS-87 R3 F2）。
 #
 # 前饋：.claude/agents/*.md 的 frontmatter `tools:` 是**窮舉**白名單——列了就只有那些工具。qa／merge-reviewer 的「裁決必貼
-# commit status」靠 Bash 跑 scripts/ops/post-status.sh、讀票寫 comment 靠三支 Linear 工具；qa 視覺驗收對設計稿路徑靠
+# commit status」靠 Bash 跑 scripts/ops/post-status.sh、讀票寫 comment 靠 Bash 跑 `gh issue view`／`gh issue comment`（LS-513 起票在 GitHub Issues）；qa 視覺驗收對設計稿路徑靠
 # mcp__pencil__get_app_state（LS-376 起 qa 不再持有 execute／read_skill／browser——稿面截圖交 visual-reviewer，見下方
 # FORBIDDEN_RULES 段）；ui-designer／visual-reviewer
 # 操作／截圖 .pen 也靠 mcp__pencil__execute。白名單漏列任何一支，該規約就靜默不可執行（CI 四項全綠、下一次派工才發現——
@@ -41,24 +41,22 @@ fi
 # LS-91：qa 補釘 mcp__pencil__execute——qa.md 視覺驗收唯讀截圖靠它（get_app_state 對路徑後以 execute 的
 # TakeScreenshot／Get 取圖），先前規則表只釘了 get_app_state，漏了實際取圖要用的工具。**LS-376 撤銷**：qa 改為
 # 不得含 execute（見 FORBIDDEN_RULES），必要工具只留 get_app_state。
-# LS-157：dead-code-sweeper 補 save_comment——巡檢結果改由 sweeper 直貼票（此前缺該工具、orchestrator 一日代貼三次）。
 # LS-209 merge-review R1 M2：ios-dev 自本票起有顯式 tools: 白名單（見上方 FORBIDDEN_RULES 段），這裡不能再留空——
 # 空必要工具清單會讓「tools: 含必要工具（）」這種空括號訊息看起來像沒在驗；「無 tools: 行＝放行」這條路徑改由
 # agent-tools-check.test.sh 的合成 fixture（ui-designer／visual-reviewer 仍無 tools: 行）覆蓋，不需要 ios-dev 陪測。
 # LS-475：android-dev（Android 前置 A2，lane:android）與 ios-dev 同一組必要工具（mobile-mcp 原生支援 adb，白名單另含全套 mobile-mcp 但
 # 這裡只釘 ios-dev 同款的最小必要集）；定義檔 .claude/agents/android-dev.md。
-LINEAR3="mcp__linear__get_issue mcp__linear__list_comments mcp__linear__save_comment"
-RULES="merge-reviewer|Bash ${LINEAR3}
-qa|Bash ${LINEAR3} mcp__pencil__get_app_state
-dead-code-sweeper|Bash ${LINEAR3}
+RULES="merge-reviewer|Bash
+qa|Bash mcp__pencil__get_app_state
+dead-code-sweeper|Bash
 ui-designer|mcp__pencil__execute
 visual-reviewer|mcp__pencil__execute
-ios-dev|Bash Read Edit Write Grep Glob Agent ${LINEAR3}
-android-dev|Bash Read Edit Write Grep Glob Agent ${LINEAR3}
-Explore|Bash Read Grep Glob mcp__linear__get_issue mcp__linear__list_comments"
+ios-dev|Bash Read Edit Write Grep Glob Agent
+android-dev|Bash Read Edit Write Grep Glob Agent
+Explore|Bash Read Grep Glob"
 
 # 正文必含字樣規則表（LS-170）：<agent>|<字樣>——規約段落被刪即紅。先給空值、再由標記區塊填入：自測的 mutation 負控用 awk 整段
-# 拿掉標記區塊（留下空表）驗「拿掉規則後負樣本變綠」，證明紅是這條規則造成的（同 linear-issue-check.test.sh 慣例）。
+# 拿掉標記區塊（留下空表）驗「拿掉規則後負樣本變綠」，證明紅是這條規則造成的。
 # ios-dev／merge-reviewer／qa：互動式本機驗證（模擬器對本機 Supabase 容器的多步驟操作）前必 `supabase-lock.sh --hold`——qa 的同段
 # 自 LS-159 起就在但當時沒有 gate，R2 (a) 一併釘住（三份同一條規則）。
 # LS-158：qa 多步驟驗收優先 `scripts/ops/qa-e2e.sh`（mobile-mcp 降為截圖／單步輔助）——qa.md 那段被刪即紅。
@@ -71,7 +69,7 @@ Explore|Bash Read Grep Glob mcp__linear__get_issue mcp__linear__list_comments"
 # LS-183：ios-dev／merge-reviewer／qa 正文須含「本機容器操作同樣要在 lock 內」（docker exec 進 supabase_*／psql 54322／
 # supabase functions serve 等同樣要包 wrapper 或在自己 --hold 的 worktree 內——PreToolUse H3b 是機械層，這句是前饋；被刪即紅）。
 # LS-184：ios-dev／merge-reviewer／qa 正文的 `--hold` 寫法固定為 `cd <worktree> && bash scripts/ops/supabase-lock.sh --hold` 同一命令鏈——
-# agent 的 Bash 工具在 run_in_background／timeout 背景化後 cwd 會重設回主 checkout，`cd` 與 `--hold` 分兩條命令就把持有者記成主 checkout
+# agent 的 Bash 工具每次呼叫（含背景化之後）cwd 會重設回主 checkout，`cd` 與 `--hold` 分兩條命令就把持有者記成主 checkout
 # （LS-175／LS-179 QA 三次，LS-96 `8fcc81c5`）；`supabase-lock.sh --hold` 自 LS-184 起在主 checkout 直接 exit 2 是機械層，這句是前饋；
 # 被改回裸 `--hold` 即紅（舊字樣 `supabase-lock.sh --hold` 仍在不救）。
 # LS-186：ios-dev 正文的 PR body 驗證句固定為 CI 的完整旗標 `pr-body-check.sh <f> --branch <分支> --verify`——LS-185 實作者本機不帶
@@ -80,8 +78,6 @@ Explore|Bash Read Grep Glob mcp__linear__get_issue mcp__linear__list_comments"
 # LS-207：ios-dev／merge-reviewer 正文須含「DB 測試 handoff 必附通道」（LS-204 merge-review R1 B1 的教訓：run.sh 已印連線
 # 通道，handoff／verdict 沒抄那一行就看不出量的是哪條，那句被刪即紅）與「iOS 26.2+ sheet 內 UITest 座標斷言用相對參照、
 # 可點元件 minHeight ≥48」（LS-167／16e6b7f9：sheet 內容 ≈0.96 縮放，絕對座標與貼著 44pt 下限的高度會跌破，那句被刪即紅）。
-# LS-207（a7b0f49e）：ios-dev／qa／merge-reviewer 正文須含「等長命令一律前景 Bash 帶 timeout」——git push／xcodebuild／run.sh
-# 這類長命令背景化後結果只在通知裡、沒人 Read 就等於沒驗過（LS-191 當晚背景 push 沒人回頭看輸出），那句被刪即紅。
 # LS-207（c18ef27f）：qa／merge-reviewer 正文須含「用 simctl ui 改過字級／外觀的 handoff 必列已復原」——simulator-lock.sh
 # --udid 會自動調整並復原，但手動跑過或復原失敗時 handoff／verdict 要講清楚，那句被刪即紅。
 # LS-207 R3（merge-review R2 b907173c N1）：上一條只釘句子本身、不釘實際數值——R2 把 simulator-lock.sh 的目標值從 medium
@@ -90,12 +86,9 @@ Explore|Bash Read Grep Glob mcp__linear__get_issue mcp__linear__list_comments"
 # LS-209（範圍 5，LS-96 池項 c2bb8763）：每條規則現在是三欄 `<agent>|<字樣>|<提示>`——舊版第三欄固定接死「LS-170：
 # 互動式本機驗證先 hold 的規約段被刪或未寫」，規則表從 2 條長到 25+ 條後，對 `content_size` 這類完全無關 LS-170 的
 # 新規則會誤導排查方向。提示欄各自講各自的來源票號與規約，缺漏訊息（見檔尾）印這一欄、不再固定尾巴。
-# LS-215：ios-dev／qa／merge-reviewer 正文須含新 PreToolUse gate 名稱——「不使用背景 Bash」規約落地後仍三起
-# agent 停在等背景通知（LS-210／LS-190 R2／LS-193），升機械 gate；正文那句被刪即紅（gate 本身仍會擋，這裡驗的是
-# 前饋文字沒有跟程式碼脫鉤）。
 # LS-299（源自 LS-96 池項 26bbff68）：ios-dev／qa／merge-reviewer 正文須含 `scripts/ops/ci-wait.sh`——等 CI
-# 改一律前景分段輪詢這支腳本，取代 `gh run watch`（撞 Bash 工具 600s 上限被系統移背景後停下等通知，09-15
-# 三次事故：LS-286／287／295）；那句被刪即紅。
+# 用這支腳本分段輪詢，取代 `gh run watch`（撞 Bash 工具 600s 上限被截斷，09-15 三次事故：LS-286／287／295）；
+# 那句被刪即紅。
 # LS-300（LS-96 池項 3aa46c78）：ios-dev／merge-reviewer 正文各補一句——LS-125／126 QA 視覺 FAIL 四項全是
 # 「稿有、實作漏」（推入式畫面隱藏 Tab Bar、Tab-root 只用自訂標題、失敗文案分支），設計稿 Notes 板有寫、
 # ios-dev 沒逐條對、merge-reviewer 沒查。ios-dev：實作新畫面必逐條對 Notes「畫面級屬性」並在 handoff 勾選——
@@ -121,13 +114,13 @@ Explore|Bash Read Grep Glob mcp__linear__get_issue mcp__linear__list_comments"
 # （設計票在飛時；pen-read.sh 本身也已機械拒跑，見 scripts/ops/pen-read.sh 檔頭 LS-398 段）；那句被刪即紅。
 # LS-352：ios-dev 正文須含 handoff 自檢段標題「## 自檢（依 docs/REVIEW-RUBRIC.md）」（交件前自跑四維度 rubric，逐條附證據；
 # 段落本身由 handoff-evidence-check.sh --require-selfcheck 驗）；那句被刪即紅。
-# LS-352：merge-reviewer 正文須含「自檢已宣告通過的項只抽驗、不重寫」（同句含 informational 只有 P1／P2 記 LS-494 池、P3 不入池、不得要求本 PR 修）；
+# LS-352：merge-reviewer 正文須含「自檢已宣告通過的項只抽驗、不重寫」（同句含 informational 只有 P1／P2 另開票追蹤、P3 不開票、不得要求本 PR 修）；
 # 那句被刪即紅。
 BODY_RULES=
 # LS-254：五份（ios-dev／ui-designer／visual-reviewer／merge-reviewer／qa）正文須含「禁派 fork」——fork 繼承整份派工單、會把它當
 # 自己的任務平行執行（LS-234 R7 同一 .pen／branch 雙寫；LS-188／LS-192 越權改檔，三起皆為 worker 自己派的 fork）；PreToolUse
 # `scripts/hooks/fork-guard.sh` 是機械層（只擋非主 session 的 `subagent_type: fork`），這句是前饋（含「任何子 agent 不得寫檔／
-# commit／改 PR／貼 Linear」的規約層，機械層擋不到）；被刪即紅。LS-256（LS-96 池項 a7e9e910 i1）：第六份 dead-code-sweeper 補釘
+# commit／改 PR／在票上留言」的規約層，機械層擋不到）；被刪即紅。LS-256（LS-96 池項 a7e9e910 i1）：第六份 dead-code-sweeper 補釘
 # （LS-254 票文只列五份，sweeper 是六份定義中唯一未釘的；tools 無 Agent，與 merge-reviewer／qa 同型）。
 # LS-270（LS-96 池項 `d4c1add5`(c)）：merge-reviewer 正文須含「shell 自測在 ubuntu:24.04 通道跑 ≥10 次」——BSD-GNU 差異
 # 有一整類是機率性的（LS-267 R2 B1：`pipefail` 下的 `grep -q` 管線在 ubuntu 20 次紅 14 次、macOS 永遠綠），跑 1 次很可能
@@ -184,9 +177,6 @@ ios-dev|DB 測試 handoff 必附通道|LS-204：handoff 的「已驗證」欄必
 merge-reviewer|DB 測試 handoff 必附通道|LS-204：實作者 handoff 沒抄連線通道就先問清楚再採信結果
 ios-dev|sheet 內 UITest 座標斷言用相對參照、可點元件 minHeight ≥48|LS-167：iOS 26.2+ sheet 內容套 ≈0.96 縮放，絕對座標與貼著 44pt 下限的高度會跌破
 merge-reviewer|sheet 內 UITest 座標斷言用相對參照、可點元件 minHeight ≥48|LS-167：審 UITest 看到絕對座標或無緩衝的點擊高度要列 finding
-ios-dev|等長命令一律前景 Bash 帶 timeout|LS-191：git push／xcodebuild／run.sh 等長命令背景化後沒人回頭看輸出，一律前景帶 timeout
-qa|等長命令一律前景 Bash 帶 timeout|LS-191：長命令背景化後沒人回頭看輸出，一律前景帶 timeout
-merge-reviewer|等長命令一律前景 Bash 帶 timeout|LS-191：長命令背景化後沒人回頭看輸出，一律前景帶 timeout
 qa|用 \`simctl ui\` 改過字級／外觀的 handoff 必列已復原|LS-207：simulator-lock.sh 取鎖會自動改字級／外觀並於釋放時復原，手動改過或復原失敗要在 handoff／verdict 寫明
 merge-reviewer|用 \`simctl ui\` 改過字級／外觀的 handoff 必列已復原|LS-207：simulator-lock.sh 取鎖會自動改字級／外觀並於釋放時復原，手動改過或復原失敗要在 handoff／verdict 寫明
 qa|content_size／appearance 改成 large|LS-207 R3：定義文字須同步程式碼實際數值（large，不是 R2 之前的 medium）
@@ -197,17 +187,11 @@ merge-reviewer|handoff 申報的 mutation 一律自己重放，對不上列 majo
 ios-dev|「已驗證」逐項對應派工單／票文編號，並寫「怎麼驗」|LS-211：handoff「已驗證」每一列項須對應驗收條件／範圍編號，並附測試名（可 git grep 驗存在）或路徑或指令（LS-96 池項 1ff7b8d8：驗收項與證據未一對一）
 qa|「已驗證」逐項對應派工單／票文編號，並寫「怎麼驗」|LS-211：裁決 comment 每一列項須對應驗收條件／範圍編號，並附測試名或路徑或指令
 merge-reviewer|「已驗證」逐項對應派工單／票文編號，並寫「怎麼驗」|LS-211：verdict／finding 引用的實作者 handoff 每一列項須對應驗收條件／範圍編號，並附測試名或路徑或指令
-ios-dev|background-bash-guard.sh|LS-215：正文須引用新 PreToolUse gate 名稱，機械擋 run_in_background:true 與「背景化再等」命令文字慣用形狀
-qa|background-bash-guard.sh|LS-215：正文須引用新 PreToolUse gate 名稱，機械擋 run_in_background:true 與「背景化再等」命令文字慣用形狀
-merge-reviewer|background-bash-guard.sh|LS-215：正文須引用新 PreToolUse gate 名稱，機械擋 run_in_background:true 與「背景化再等」命令文字慣用形狀
 qa|bash scripts/gates/handoff-evidence-check.sh <暫存檔>|LS-211：貼 comment 前先跑 handoff-evidence-check.sh，附輸出
 merge-reviewer|bash scripts/gates/handoff-evidence-check.sh <暫存檔>|LS-211：貼 comment 前先跑 handoff-evidence-check.sh，附輸出
 qa|紅則逐條說明是誤判或補證據|LS-211 R2（merge-review R1 F3）：不要求一定要綠，紅時逐條交代誤判或補證據，不得為了討好工具改寫正確敘述
 merge-reviewer|紅則逐條說明是誤判或補證據|LS-211 R2（merge-review R1 F3）：不要求一定要綠，紅時逐條交代誤判或補證據，不得為了討好工具改寫正確敘述
 ios-dev|新增登入後全屏 gate 必同 PR 更新 QADriver|LS-232：RootView 新增登入後全屏 gate 必同 PR 用 // QA-GATE 標記＋更新 QADriver 的 // QA-GATE-HANDLED 標記，qa-driver-gate-check 機械擋（LS-190／LS-217 兩次事故）
-ios-dev|不得依賴截斷後的自動背景化|LS-236：xcodebuild 一律前景、Bash timeout 600000（工具上限），預期超過 10 分鐘的測試以 -only-testing 分段跑；工具 timeout 截斷後子行程不會被殺掉，殘留會與下一輪 xcodebuild 搶模擬器（LS-166／LS-217），scripts/gates/stale-xcodebuild-check.sh 機械擋殘留
-merge-reviewer|不得依賴截斷後的自動背景化|LS-236：審 PR 時同樣須留意 xcodebuild 一律前景、timeout 600000，那句被刪即紅
-qa|不得依賴截斷後的自動背景化|LS-236：驗收時同樣須留意 xcodebuild 一律前景、timeout 600000，那句被刪即紅
 ios-dev|禁派 fork|LS-254：fork 繼承整份派工單、會把它當自己的任務平行執行；研究只派 Explore 唯讀，PreToolUse fork-guard.sh 機械擋非主 session 的 subagent_type: fork
 ui-designer|禁派 fork|LS-254：fork 繼承整份派工單、會把它當自己的任務平行執行（LS-234 R7 同一 .pen／branch 雙寫）；研究只派 Explore 唯讀，PreToolUse fork-guard.sh 機械擋
 visual-reviewer|禁派 fork|LS-254：fork 繼承整份派工單、會把它當自己的任務平行執行；研究只派 Explore 唯讀，PreToolUse fork-guard.sh 機械擋
@@ -221,20 +205,14 @@ visual-reviewer|一次 execute 只回一段|LS-377 R2（merge-review M1）：同
 merge-reviewer|shell 自測在 ubuntu:24.04 通道跑 ≥10 次|LS-270（LS-96 池項 d4c1add5(c)）：BSD-GNU 差異有一整類是機率性的（pipefail 下的 grep -q 管線在 ubuntu 20 次紅 14 次、macOS 永遠綠），macOS 跑一次綠不算驗過，重放要在 ubuntu:24.04 容器跑 ≥10 次並記錄紅幾次
 merge-reviewer|UITest mutation 重放要看失敗點／時間軸是否隨 mutation 改變|LS-270（LS-96 池項 3e9347c4(5)）：xcodebuild 可能沒把改動編進 UITest bundle，只看 exit code 會把舊 bundle 的紅／假綠當成重放結果，要比對 xcresult 的失敗方法／行號／時間軸有沒有跟著 mutation 移動
 merge-reviewer|macOS 沒有 timeout 指令|LS-270（LS-96 池項 8a946ea2(3)）：timeout 600 xcodebuild … 在 macOS exit 127＝整個測試沒跑過，卻容易被讀成「跑完沒事」（LS-266 R2 實例）；改用 gtimeout（先 command -v 確認）或 XCTest 看門狗
-ios-dev|scripts/ops/ci-wait.sh|LS-299：等 CI 一律前景分段輪詢 ci-wait.sh（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
-qa|scripts/ops/ci-wait.sh|LS-299：等 CI 一律前景分段輪詢 ci-wait.sh（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
-merge-reviewer|scripts/ops/ci-wait.sh|LS-299：等 CI 一律前景分段輪詢 ci-wait.sh（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
+ios-dev|scripts/ops/ci-wait.sh|LS-299：等 CI 用 ci-wait.sh 分段輪詢（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
+qa|scripts/ops/ci-wait.sh|LS-299：等 CI 用 ci-wait.sh 分段輪詢（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
+merge-reviewer|scripts/ops/ci-wait.sh|LS-299：等 CI 用 ci-wait.sh 分段輪詢（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
 ios-dev|實作新畫面必逐條對 Notes「畫面級屬性」並在 handoff 勾選|LS-300：LS-125／126 QA 視覺 FAIL 四項全是「稿有、實作漏」，設計稿 Notes 板有寫、ios-dev 沒逐條對；handoff 用 handoff_evidence_check.py 認的「畫面級屬性（逐條勾選）」子段
 merge-reviewer|對 handoff 勾選表抽兩列重放|LS-300：不只信 ios-dev「已勾選」的申報，抽兩列對照設計稿 Notes「畫面級屬性」段與實際實作重放核對
 ios-dev|bash scripts/ops/push-gate-wait.sh --ticket LS-<n>|LS-358（取代 LS-306 A2／LS-357 進度句與 LS-322／LS-341 手寫等待迴圈）：push 前一律用 push-gate-wait.sh 暖快取／分段等待（exit 3 再呼叫），那句被刪即紅
-ui-designer|scripts/ops/ci-wait.sh|LS-306 B1：等 CI 一律前景 ci-wait.sh（exit 3 就再跑一次），禁 gh run watch、禁 run_in_background，那句被刪即紅
-visual-reviewer|scripts/ops/ci-wait.sh|LS-306 B1：等 CI 一律前景 ci-wait.sh（exit 3 就再跑一次），禁 gh run watch、禁 run_in_background，那句被刪即紅
-ios-dev|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
-qa|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
-merge-reviewer|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
-dead-code-sweeper|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
-ui-designer|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
-visual-reviewer|並在 handoff 註明走備援|LS-308：mcp__linear__* 失敗（token 過期／斷線）時改用 bash scripts/ops/linear-post.sh get|comment|state 備援，那句被刪即紅
+ui-designer|scripts/ops/ci-wait.sh|LS-306 B1：等 CI 用 ci-wait.sh（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
+visual-reviewer|scripts/ops/ci-wait.sh|LS-306 B1：等 CI 用 ci-wait.sh（exit 3 就再跑一次），取代 gh run watch，那句被刪即紅
 ui-designer|instance 內覆寫的子節點不可直接|LS-327（LS-96 池項 dfff5ab3）：instance 巢狀 descendants 覆寫路徑對 Export／TakeScreenshot 子節點 id 會回元件預設值，一律整板截圖再依 Get 絕對座標裁切（LS-321 R3 designer 實測），那句被刪即紅
 visual-reviewer|instance 內覆寫的子節點不可直接|LS-327（LS-96 池項 dfff5ab3）：同上，審查時也要留意 instance 覆寫路徑的截圖陷阱，那句被刪即紅
 ios-dev|--confirm 回 exit 0 才前景|LS-358（取代 LS-333「先前景跑 push-gate.sh 建快取、快取命中後再 git push」）：快取命中確認後才 git push，pre-push hook 只重放快取、SSH 不閒置（LS-313），那句被刪即紅
@@ -243,7 +221,7 @@ qa|WDA 會與新 scene 競態、app 被背景化|LS-333（池項 5ec3954d①，�
 qa|鍵盤彈出時會攔截下層按鈕的點擊|LS-333（池項 5ec3954d①，來源 LS-315 QA 實測）：鍵盤顯示中先收鍵盤再點下方按鈕，不要對著被蓋住的區域直接點，那句被刪即紅
 merge-reviewer|四維度檢查項的單一來源是 \`docs/REVIEW-RUBRIC.md\`|LS-352：四維度檢查項（含 LS-333 的分頁過濾游標句 R1.5）移到 docs/REVIEW-RUBRIC.md 單一來源，merge-reviewer.md 只引用、不抄；引用句被刪即紅（rubric 內容本身由 handoff-evidence-check.test.sh 對真檔斷言）
 ios-dev|## 自檢（依 docs/REVIEW-RUBRIC.md）|LS-352：handoff 必含 rubric 自檢段，逐條對 docs/REVIEW-RUBRIC.md 每個 R<n>.<m> 寫通過／不適用／已知未處理＋證據，handoff-evidence-check.sh --require-selfcheck 機械驗；那句被刪即紅
-merge-reviewer|自檢已宣告通過的項只抽驗、不重寫|LS-352：ios-dev 自檢段宣告通過的項只抽驗、不從頭重審；informational 只有 P1／P2 記 LS-494 池、P3 不入池、不得要求本 PR 修，那句被刪即紅
+merge-reviewer|自檢已宣告通過的項只抽驗、不重寫|LS-352：ios-dev 自檢段宣告通過的項只抽驗、不從頭重審；informational 只有 P1／P2 另開票追蹤、P3 不開票、不得要求本 PR 修，那句被刪即紅
 qa|字級矩陣至少含 xSmall、預設、AX3|LS-346（來源 LS-343 verdict b975e587）：只驗預設與放大會漏掉「比預設小」那端的回歸（LS-343 時間軸 Header 在 390pt 只有 Small／XS 字級破版，與範圍 4 的機型寬度問題是兩件事），那句被刪即紅
 qa|只比 \`design/evidence/\`／visual-reviewer 匯出的 PNG，不跑 pen-read.sh|LS-398（來源 LS-376 R1 m1）：pen-read.sh＝pen-open --force-reload，qa 跑它會把 qa-test 的 .pen 載成 Pen active（LS-349 設計票在飛時 Pen 跑到 qa-test 的根因）；設計票在飛時 qa 對稿只比 VR 匯出 PNG、不跑 pen-read.sh，那句被刪即紅
 merge-reviewer|UI 斷言前必有等待；消失用 waitForNonExistence|LS-458（池 P1 e0f65a8f／f608d582／def25a8f）：慢 runner 下 UITest 斷言前沒等就緒、消失斷言寫成 XCTAssertFalse(waitForExistence) 同型 6 例，每例耗一輪 rerun 17–25 分；uitest-wait-check.sh 只抓兩型靜態形狀，tap 前等 isHittable／split view 就緒靠 reviewer 人工核對，那句被刪即紅
@@ -326,11 +304,10 @@ FORBIDDEN_RULES="ios-dev|mcp__pencil__"
 # 同一列可列多個字首（空白分隔）。另起一行 `+=` 而非改寫上一行：⑮ 的 mutation 靠整行比對清空 ios-dev 那列，
 # LS-376 的 mutation 靠拿掉這一行，兩者各自獨立。
 PEN_WRITE="mcp__pencil__execute mcp__pencil__read_skill mcp__pencil__browser"; FORBIDDEN_RULES+=$'\n'"qa|${PEN_WRITE}"$'\n'"merge-reviewer|${PEN_WRITE}"$'\n'"dead-code-sweeper|${PEN_WRITE}"
-# LS-420：專案層 Explore（覆蓋內建、釘 haiku）必須唯讀——不得持有寫檔／派子 agent／Pencil 工具，Linear 只准讀（RULES 要求
-# get_issue／list_comments，merge-review R1 M1：orchestrator 常派 Explore 讀整串 comment）、任何 mcp__linear__save_* 即紅；沒有 tools: 行同樣違規。
+# LS-420：專案層 Explore（覆蓋內建）必須唯讀——不得持有寫檔／派子 agent／Pencil 工具；沒有 tools: 行同樣違規。
 # LS-475：android-dev 同 ios-dev 不得碰 Pencil MCP（實作票不得動 Pen，LS-209）；另起一行 `+=`，不動上面 ios-dev 那列（⑮ mutation 靠整行比對）。
 FORBIDDEN_RULES+=$'\n'"android-dev|mcp__pencil__"
-FORBIDDEN_RULES+=$'\n'"Explore|Edit Write NotebookEdit Agent mcp__pencil__ mcp__linear__save_ mcp__linear__create_ mcp__linear__delete_ mcp__linear__update_"
+FORBIDDEN_RULES+=$'\n'"Explore|Edit Write NotebookEdit Agent mcp__pencil__"
 fn=0
 while IFS='|' read -r agent forbid; do
   [ -n "$agent" ] || continue
@@ -355,18 +332,18 @@ done <<FORBID_EOF
 $FORBIDDEN_RULES
 FORBID_EOF
 
-# frontmatter model: 期望值（LS-400）：COLLABORATION §1 表的 model 政策——ios-dev／qa 走 `sonnet` 別名（LS-421 起 dead-code-sweeper 試點改 `haiku`；非 UI 票的 qa 覆寫 haiku 是派工時 Agent 工具的 model 參數，不改定義檔，此表不管）
-# （Claude Code ≥2.1.284＝Sonnet 5.5，跟 CLI 升級；使用者 09-29 裁）、ui-designer／merge-reviewer／visual-reviewer 留 `opus`。
-# 政策寫在文件沒有 gate，誰順手把 qa 改回 opus（或把 VR 降 sonnet）CI 不會知道——這裡把八份定義檔的 model: 值釘住（LS-475 加 android-dev＝sonnet；LS-420 加 Explore＝haiku：專案層覆蓋內建 Explore，`haiku` 別名 ≥2.1.293＝Haiku 5.5）。
-# 沒有 model: 行＝繼承派工 session 的模型（Fable 5.1），同樣違規。改政策時同步改這張表與 §1；要釘死版本改全 ID 時也要改這裡。
+# frontmatter model: 期望值（LS-400；LS-513 改表）：COLLABORATION §1 表的 model 政策——實作／驗收／搜尋／死碼巡檢走 `sonnet` 別名、
+# 設計與兩支 reviewer 走 `opus` 別名（別名跟 CLI 升級，目前解析到 5.6 世代）；不再有釘 haiku 的 agent。
+# 政策寫在文件沒有 gate，誰順手改掉某支的 model CI 不會知道——這裡把八份定義檔的 model: 值釘住。
+# 沒有 model: 行＝繼承派工 session 的模型，同樣違規。改政策時同步改這張表與 §1；要釘死版本改全 ID 時也要改這裡。
 # 別名實際解析到哪個模型 CI 驗不了（那是 agent-model-check.sh 從 transcript 事後查的事）。
 MODEL_RULES="ios-dev|sonnet
 android-dev|sonnet
 qa|sonnet
-dead-code-sweeper|haiku
+dead-code-sweeper|sonnet
 ui-designer|opus
 merge-reviewer|opus
-Explore|haiku
+Explore|sonnet
 visual-reviewer|opus"
 while IFS='|' read -r agent want_model; do
   [ -n "$agent" ] || continue
@@ -402,7 +379,7 @@ while IFS='|' read -r agent literal rest; do
   [ -n "$agent" ] || continue
   m=$((m + 1))
   # LS-341 R2 m1：`rest` 是第三個 `|` 之後「整段原文」（3 個 read 目標變數、最後一個吸收剩餘全部，含內部任何
-  # `|`）——LS-308 六條規則的 hint 本身就含字面 `|`（`linear-post.sh get|comment|state`），若改成 4 個 read 目標
+  # `|`）——hint 本身可能含字面 `|`（例如 `get|comment|state` 這種命令寫法），若改成 4 個 read 目標
   # 變數（agent／literal／hint／multi）會在 hint 內第一個 `|` 就被切斷，`hint` 只剩前半、`multi` 吃掉後半（含
   # 「comment|state 備援…」），印出的提示因此斷在一段不存在的命令、誤導修的人（判斷方向仍 fail-closed：含 `|`
   # 的殘段不可能等於 `multi`，不影響紅綠，但誤導文字本身是問題）。改成只在 `rest` 結尾比對字面 `|multi` 尾綴——

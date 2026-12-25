@@ -18,10 +18,10 @@
 # ⑦-⑭ 各自用獨立的迷你合成 repo（同攻擊腳本 scratchpad LS-86-attack2.sh／LS-86-attack3.sh 的
 # 重現手法）逐條驗證 merge-review R1 的 B1／M1／M2／m1／M3／M4-a／M4-b／m3。
 # ⑪ 自 LS-141 起反轉 M3：只剩 ignored 產物 → 可清＋審計清單；⑰ Pen 開著 → 拒刪；⑱ 尚未開工＋指名＋
-# （--force-unstarted 或 stub Linear completed）→ 可清；⑲（R2）探 Pen 期間落下 commit → 重驗抓到、拒刪。
+# （--force-unstarted 或 stub 票已關閉）→ 可清；⑲（R2）探 Pen 期間落下 commit → 重驗抓到、拒刪。
 # pen CLI 用 PEN_BIN 指到 stub（pen-open.sh 認得的覆寫點，同 pen-open.test.sh）、pgrep 用 PATH 前置 stub
-# （R2 m1 的「Pen 在不在跑」判別，不能讓本機真 Pen 決定結果）；Linear 用 PATH 前置的假 curl（同
-# patrol-linear.test.sh）；LINEAR_API_KEY 一開始 unset，只在 ⑱ 個別案例以 env 帶入 stub token。
+# （R2 m1 的「Pen 在不在跑」判別，不能讓本機真 Pen 決定結果）；票狀態用同一支 gh stub 的 `issue view`
+# 分支（依 TICKET_STUB_TYPE 回應），只在 ⑱ 個別案例以 env 帶入。
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -54,6 +54,17 @@ no_remote()  { git -C "$1" ls-remote --exit-code "$2" "refs/heads/$3" >/dev/null
 mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/bash
+# LS-513：`gh issue view <n> …`（ticket-query.sh --closed 打的那一通）依 TICKET_STUB_TYPE 回應，argv 記到 GH_ISSUE_LOG
+if [ "${1:-} ${2:-}" = "issue view" ]; then
+  printf '%s\n' "$*" >> "${GH_ISSUE_LOG:-/dev/null}"
+  case "${TICKET_STUB_TYPE:-}" in
+    completed) printf 'https://github.com/o/r/issues/%s\tCLOSED\tCOMPLETED\t\n' "$3" ;;
+    canceled)  printf 'https://github.com/o/r/issues/%s\tCLOSED\tNOT_PLANNED\t\n' "$3" ;;
+    open)      printf 'https://github.com/o/r/issues/%s\tOPEN\t\t\n' "$3" ;;
+    *) echo "HTTP 502: stub gh：TICKET_STUB_TYPE 未設" >&2; exit 1 ;;
+  esac
+  exit 0
+fi
 for b in ${GH_STUB_PR_OPEN:-}; do printf '%s\n' "$b"; done
 EOF
 chmod +x "$work/bin/gh"
@@ -160,22 +171,7 @@ EOF
 chmod +x "$work/bin/pgrep"
 unset PEN_STUB_RUNNING
 
-# ---- stub curl（LS-141）：模擬 cleanup-merged.sh linear_state 打的 Linear GraphQL。argv 記到 CURL_STUB_LOG（驗
-#      token 只走 -K - 的 stdin config、不進 argv）；stdin 丟棄；依 LINEAR_STUB_TYPE 回固定 JSON，未設回 GraphQL error。
-cat > "$work/bin/curl" <<'EOF'
-#!/bin/bash
-printf '%s\n' "$*" >> "${CURL_STUB_LOG:-/dev/null}"
-cat >/dev/null
-id=$(printf '%s' "$*" | grep -oE 'LS-[0-9]+' | head -1)
-case "${LINEAR_STUB_TYPE:-}" in
-  completed) printf '{"data":{"issue":{"identifier":"%s","state":{"name":"Done","type":"completed"}}}}\n' "$id" ;;
-  canceled)  printf '{"data":{"issue":{"identifier":"%s","state":{"name":"Canceled","type":"canceled"}}}}\n' "$id" ;;
-  started)   printf '{"data":{"issue":{"identifier":"%s","state":{"name":"In Progress","type":"started"}}}}\n' "$id" ;;
-  *) echo '{"errors":[{"message":"stub curl：LINEAR_STUB_TYPE 未設"}]}' ;;
-esac
-EOF
-chmod +x "$work/bin/curl"
-unset LINEAR_API_KEY LINEAR_STUB_TYPE
+unset TICKET_STUB_TYPE
 
 # ---- 合成 repo ----
 remote="$work/remote.git"; g init -q --bare -b main "$remote"
@@ -605,8 +601,8 @@ gone_wt "$wt914" '⑰ Pen 開的是別的路徑 → LS-914-pen worktree 正常�
 no_branch "$p/repo" LS-914-pen '⑰ LS-914-pen 本機分支已刪'
 
 # ---- ⑱ LS-141（LS-96 b410b190）：尚未開工（tip＝base、從未有自己的 commit）的 worktree——預設仍略過（⑤ LS-13
-#        已驗 --all 不清）；指名單票時：無 key 無旗標 → 略過並提示；--force-unstarted → 清；stub Linear 回
-#        completed → 清（token 只走 stdin，不進 curl argv）；回 started → 略過並提示；--force-unstarted 不帶票號 →
+#        已驗 --all 不清）；指名單票時：查不到票狀態又無旗標 → 略過並提示；--force-unstarted → 清；stub 票已關閉
+#        → 清；票仍開著 → 略過並提示；--force-unstarted 不帶票號 →
 #        exit 2；dry-run 零副作用；有未追蹤檔仍是 dirty，旗標不繞過 ----
 u=$work/unstarted; mkdir -p "$u"
 g init -q --bare -b main "$u/remote.git"
@@ -619,26 +615,25 @@ for b in LS-910-flag LS-911-done LS-912-active LS-913-dry; do
   g -C "$u/repo" worktree add -q -b "$b" "$uwts/$b" origin/development
 done
 out18a="$(bash "$cleanup" --apply --repo "$u/repo" LS-910 2>&1)"; rc18a=$?
-rc_is '⑱ 無 key 無旗標 exit 0' 0 "$rc18a" "$out18a"
-has   '⑱ 無 key 無旗標 → 略過並提示 --force-unstarted' "$out18a" '無 LINEAR_API_KEY 查不到 Linear 狀態；票已 Canceled／Done 請加 --force-unstarted'
-exists_wt "$uwts/LS-910-flag" '⑱ 無 key 無旗標 → worktree 仍在'
+rc_is '⑱ 查不到票狀態、無旗標 exit 0' 0 "$rc18a" "$out18a"
+has   '⑱ 查不到票狀態、無旗標 → 略過並提示 --force-unstarted' "$out18a" '票狀態查不到（沒有 gh 或查詢失敗）；票已關閉請加 --force-unstarted'
+exists_wt "$uwts/LS-910-flag" '⑱ 查不到票狀態、無旗標 → worktree 仍在'
 out18b="$(bash "$cleanup" --apply --force-unstarted --repo "$u/repo" LS-910 2>&1)"; rc18b=$?
 rc_is '⑱ --force-unstarted exit 0' 0 "$rc18b" "$out18b"
 has   '⑱ --force-unstarted 標示理由' "$out18b" '尚未開工；--force-unstarted'
 gone_wt "$uwts/LS-910-flag" '⑱ --force-unstarted → LS-910-flag worktree 已移除'
 no_branch "$u/repo" LS-910-flag '⑱ --force-unstarted → LS-910-flag 本機分支已刪'
-out18c="$(LINEAR_API_KEY=lin_api_stubtoken LINEAR_STUB_TYPE=completed CURL_STUB_LOG="$u/curl.log" bash "$cleanup" --apply --repo "$u/repo" LS-911 2>&1)"; rc18c=$?
-rc_is '⑱ Linear completed exit 0' 0 "$rc18c" "$out18c"
-has   '⑱ Linear completed 標示理由' "$out18c" 'Linear LS-911 狀態 Done／completed'
-gone_wt "$uwts/LS-911-done" '⑱ Linear completed → LS-911-done worktree 已移除'
-no_branch "$u/repo" LS-911-done '⑱ Linear completed → LS-911-done 本機分支已刪'
-grep -q 'LS-911' "$u/curl.log" && echo "✓ ⑱ stub curl 收到 LS-911 查詢" || { echo "✗ ⑱ stub curl 未收到 LS-911 查詢" >&2; fail=1; }
-grep -q 'lin_api_stubtoken' "$u/curl.log" && { echo "✗ ⑱ token 出現在 curl argv（應只走 -K - stdin）" >&2; fail=1; } || echo "✓ ⑱ token 不進 curl argv"
-out18d="$(LINEAR_API_KEY=lin_api_stubtoken LINEAR_STUB_TYPE=started bash "$cleanup" --apply --repo "$u/repo" LS-912 2>&1)"; rc18d=$?
-rc_is '⑱ Linear started exit 0' 0 "$rc18d" "$out18d"
-has   '⑱ Linear started → 略過並提示' "$out18d" 'In Progress／started，非 completed／canceled'
-exists_wt "$uwts/LS-912-active" '⑱ Linear started → LS-912-active worktree 仍在'
-has_branch "$u/repo" LS-912-active '⑱ Linear started → LS-912-active 本機分支仍在'
+out18c="$(TICKET_STUB_TYPE=completed GH_ISSUE_LOG="$u/gh-issue.log" bash "$cleanup" --apply --repo "$u/repo" LS-911 2>&1)"; rc18c=$?
+rc_is '⑱ 票已關閉 exit 0' 0 "$rc18c" "$out18c"
+has   '⑱ 票已關閉 標示理由' "$out18c" '票 LS-911 狀態 Done／completed'
+gone_wt "$uwts/LS-911-done" '⑱ 票已關閉 → LS-911-done worktree 已移除'
+no_branch "$u/repo" LS-911-done '⑱ 票已關閉 → LS-911-done 本機分支已刪'
+grep -q 'issue view 911' "$u/gh-issue.log" && echo "✓ ⑱ stub gh 收到 911 的 issue 查詢" || { echo "✗ ⑱ stub gh 未收到 911 的 issue 查詢" >&2; fail=1; }
+out18d="$(TICKET_STUB_TYPE=open bash "$cleanup" --apply --repo "$u/repo" LS-912 2>&1)"; rc18d=$?
+rc_is '⑱ 票仍開著 exit 0' 0 "$rc18d" "$out18d"
+has   '⑱ 票仍開著 → 略過並提示' "$out18d" '票 LS-912 未關閉，或該號不是 GitHub issue（舊 Linear 票）；確定要清請加 --force-unstarted'
+exists_wt "$uwts/LS-912-active" '⑱ 票仍開著 → LS-912-active worktree 仍在'
+has_branch "$u/repo" LS-912-active '⑱ 票仍開著 → LS-912-active 本機分支仍在'
 out18e="$(bash "$cleanup" --apply --all --force-unstarted --repo "$u/repo" 2>&1)"; rc18e=$?
 rc_is '⑱ --force-unstarted 不帶票號 → exit 2' 2 "$rc18e" "$out18e"
 exists_wt "$uwts/LS-912-active" '⑱ 被拒時未動任何 worktree'
@@ -651,19 +646,19 @@ out18g="$(bash "$cleanup" --apply --force-unstarted --repo "$u/repo" LS-913 2>&1
 rc_is '⑱ 尚未開工但有未追蹤檔＋旗標 exit 0' 0 "$rc18g" "$out18g"
 has   '⑱ 旗標不繞過 dirty 判定' "$out18g" '?? note.txt'
 exists_wt "$uwts/LS-913-dry" '⑱ 有未追蹤檔 → 旗標也不清'
-# R2 i2（merge-review R1）：有 key 但 Linear 回 GraphQL error（stub 未設 LINEAR_STUB_TYPE）→ 「Linear 查詢失敗」提示、不清
-out18h="$(LINEAR_API_KEY=lin_api_stubtoken bash "$cleanup" --apply --repo "$u/repo" LS-912 2>&1)"; rc18h=$?
-rc_is '⑱ R2 i2 Linear 查詢失敗 exit 0' 0 "$rc18h" "$out18h"
-has   '⑱ R2 i2 Linear 查詢失敗 → 提示' "$out18h" '（Linear 查詢失敗；票已 Canceled／Done 請加 --force-unstarted）'
-exists_wt "$uwts/LS-912-active" '⑱ R2 i2 Linear 查詢失敗 → worktree 仍在'
-# R2 i2：同票命中兩個未開工 worktree → Linear 只查一次（stub curl 只被呼叫 1 次）、兩個都清
+# R2 i2（merge-review R1）：gh 回錯（stub 未設 TICKET_STUB_TYPE）→ 「票狀態查不到」提示、不清
+out18h="$(bash "$cleanup" --apply --repo "$u/repo" LS-912 2>&1)"; rc18h=$?
+rc_is '⑱ R2 i2 票狀態查詢失敗 exit 0' 0 "$rc18h" "$out18h"
+has   '⑱ R2 i2 票狀態查詢失敗 → 提示' "$out18h" '（票狀態查不到（沒有 gh 或查詢失敗）；票已關閉請加 --force-unstarted）'
+exists_wt "$uwts/LS-912-active" '⑱ R2 i2 票狀態查詢失敗 → worktree 仍在'
+# R2 i2：同票命中兩個未開工 worktree → 票狀態只查一次（stub gh 的 issue view 只被呼叫 1 次）、兩個都清
 for b in LS-921-a LS-921-b; do g -C "$u/repo" worktree add -q -b "$b" "$uwts/$b" origin/development; done
-out18i="$(LINEAR_API_KEY=lin_api_stubtoken LINEAR_STUB_TYPE=completed CURL_STUB_LOG="$u/curl2.log" bash "$cleanup" --apply --repo "$u/repo" LS-921 2>&1)"; rc18i=$?
+out18i="$(TICKET_STUB_TYPE=completed GH_ISSUE_LOG="$u/gh-issue2.log" bash "$cleanup" --apply --repo "$u/repo" LS-921 2>&1)"; rc18i=$?
 rc_is '⑱ R2 i2 同票兩個未開工 exit 0' 0 "$rc18i" "$out18i"
 gone_wt "$uwts/LS-921-a" '⑱ R2 i2 LS-921-a 已移除'
 gone_wt "$uwts/LS-921-b" '⑱ R2 i2 LS-921-b 已移除'
-n_curl=$(grep -c . "$u/curl2.log" 2>/dev/null || true); n_curl=${n_curl:-0}
-[ "$n_curl" -eq 1 ] && echo "✓ ⑱ R2 i2 Linear 只查一次（curl 呼叫 ${n_curl} 次）" || { echo "✗ ⑱ R2 i2 Linear 應只查一次（curl 呼叫 ${n_curl} 次）" >&2; fail=1; }
+n_gh=$(grep -c . "$u/gh-issue2.log" 2>/dev/null || true); n_gh=${n_gh:-0}
+[ "$n_gh" -eq 1 ] && echo "✓ ⑱ R2 i2 票狀態只查一次（gh issue view 呼叫 ${n_gh} 次）" || { echo "✗ ⑱ R2 i2 票狀態應只查一次（gh issue view 呼叫 ${n_gh} 次）" >&2; fail=1; }
 
 # ---- ⑲ LS-141 R2 m2（merge-review R1 實跑重現的資料遺失路徑）：探 Pen 那幾秒（pen CLI 最多 8 秒）有人在該
 #        worktree 落下第一個 commit——用 pen stub 的 PEN_STUB_COMMIT_IN 在 pen-open.sh --status 呼叫期間注入
