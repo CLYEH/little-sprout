@@ -43,7 +43,6 @@ object SproutSpacing {
     val md = 10.dp
     val lg = 12.dp
     val xl = 16.dp
-    val xxl = 24.dp
 }
 
 /** 圓角：卡片 16、按鈕與輸入框 12。 */

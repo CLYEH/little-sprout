@@ -49,7 +49,6 @@ fun SproutSecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    @DrawableRes icon: Int? = null,
 ) {
     val colors = SproutTheme.colors
     Button(
@@ -59,7 +58,7 @@ fun SproutSecondaryButton(
         colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.primaryInk),
         border = BorderStroke(1.dp, colors.controlOutline),
         contentPadding = ButtonPadding,
-    ) { ButtonLabel(text, icon, iconSize = 20.dp) }
+    ) { ButtonLabel(text, icon = null, iconSize = 20.dp) }
 }
 
 /** 文字按鈕（`cmp/Button Text / *`）：只有玫瑰字（可帶圖示），沒有底色與外框。 */
