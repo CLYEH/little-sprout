@@ -122,14 +122,19 @@ ts, path, model, effort, source, cli_version = best
 print("agent：%s（來源：%s）" % (agent, source))
 print("model：%s" % model)
 print("effort：%s" % effort)
-# LS-400：別名解析依「正在跑的 session」的 Claude Code 版本，不是磁碟上 `claude --version` 那份（自動更新後兩者會不同；
-# 2.1.284 起 sonnet 別名才指 claude-sonnet-5-5）。transcript 每行的 version 欄就是該 session 的版本，一併印出。
+# LS-400：別名解析依「正在跑的 session」的 Claude Code 版本，不是磁碟上 `claude --version` 那份（自動更新後兩者會不同）。
+# transcript 每行的 version 欄就是該 session 的版本，一併印出。
 print("Claude Code 版本（該 session）：%s" % cli_version)
-if model == "claude-sonnet-5":
-    print("⚠ sonnet 別名解析到 Sonnet 5——該 session 的 Claude Code < 2.1.284；/exit 重開 session（磁碟版本已更新也一樣）再派（LS-400）")
-# LS-421：haiku 別名 2.1.293 起才指 claude-haiku-5-5；舊 CLI 會落到 Haiku 4.5（無 effort 檔位、行為不同），同樣要重開 session
-if model.startswith("claude-haiku-") and model != "claude-haiku-5-5":
-    print("⚠ haiku 別名解析到 %s 而不是 Haiku 5.5——該 session 的 Claude Code < 2.1.293；/exit 重開 session（磁碟版本已更新也一樣）再派（LS-421）" % model)
+# LS-513（2026-12-25 政策）：opus／sonnet 的 agent 以 5.6 世代為準（Claude Code 2.1.358 實測別名已指到 5.6）。
+# 別名仍落在 5.5 或更舊時要看得到——舊 session 會靜默退回舊模型，而 effort／派工寫法都是照政策版本配的。
+m56 = re.match(r"claude-(sonnet|opus)-(\d+)(?:-(\d+))?", model)
+if m56 and (int(m56.group(2)), int(m56.group(3) or 0)) < (5, 6):
+    print("⚠ %s 別名解析到 %s 而不是 5.6——該 session 的 Claude Code 尚未把別名指到 5.6；/exit 重開 session（磁碟版本已更新也一樣）再派，"
+          "或派工時以 Agent 工具的 model 參數指定" % (m56.group(1), model))
+# LS-513：subagent 不再用 haiku（八份定義檔都是 sonnet／opus）；還看到 haiku＝主 checkout 的定義檔沒更新，或派工帶了 model 覆寫
+if model.startswith("claude-haiku-"):
+    print("⚠ 解析到 %s——政策是 subagent 一律 sonnet／opus：先確認主 checkout 已 git pull 到新定義檔（定義讀自主 checkout），"
+          "並檢查派工有沒有帶 model 覆寫" % model)
 print("時間：%s" % ts)
 print("檔案：%s" % path)
 PY

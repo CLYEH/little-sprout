@@ -1,16 +1,16 @@
 #!/bin/bash
-# 裁決貼 commit status（LS-87）：merge-reviewer／qa 的裁決除了寫 Linear comment，必須以 GitHub commit status 綁到被審的 SHA——
+# 裁決貼 commit status（LS-87）：merge-reviewer／qa 的裁決除了寫在票上的 comment，必須以 GitHub commit status 綁到被審的 SHA——
 # 分支保護把 `merge-review` 列為 required check（scripts/ops/protection-apply.sh），promote.sh 對 `merge-review`／`qa` 查同一 SHA
 # 的 status；沒貼＝PR 併不進去、晉升推不上去。status 綁 SHA 不隨分支走：head 再 push 就要重審重貼（「審完 head 又改」被機械擋住）。
 # 這是 `gh api repos/{owner}/{repo}/statuses/<sha>` 的薄封裝：參數驗證（fail closed）＋POST＋回讀核對。
 #
-# 用法：post-status.sh <sha> <merge-review|qa> <success|failure|pending> "<description>" [--url <linear comment url>] [--expect <sha>]
+# 用法：post-status.sh <sha> <merge-review|qa> <success|failure|pending> "<description>" [--url <comment url>] [--expect <sha>]
 #   sha          完整 40 位 SHA——merge-reviewer：orchestrator 派工給的 PR head（`git rev-parse <head>`，你實際 diff 的那個）；
 #                qa：`git rev-parse HEAD`（＝origin/test）。不收短 SHA，貼錯 SHA 等於沒貼
 #   context      merge-review（merge-reviewer：APPROVE→success、REQUEST_CHANGES→failure）
 #                qa（qa agent：PASS→success、FAIL→failure、BLOCKED→failure 且 description 以「BLOCKED:」開頭寫缺什麼）
-#   description  必填、≤140 字（GitHub 上限）；帶輪次與 Linear comment id（例：`APPROVE R2 · linear:<comment id>`）讓 status 追得回記錄
-#   --url        target_url（Linear comment／issue 連結；http(s) 開頭）
+#   description  必填、≤140 字（GitHub 上限）；帶輪次與票上的 comment id（例：`APPROVE R2 · comment:<comment id>`）讓 status 追得回記錄
+#   --url        target_url（票上 comment／issue 的連結；http(s) 開頭）
 #   --expect     當下 head（`gh pr view <n> --json headRefOid -q .headRefOid`）：與 <sha> 不同＝審查期間 head 已前進 → exit 2 不貼
 #                （R2 M1：<sha> 是你審的、--expect 是現在的；gh pr view 只用來比對，不拿它當貼的對象——否則會對沒審過的新 head 貼 success）
 # 誰貼：feature／fix／hotfix PR 的 head 由 merge-reviewer 貼；promote／back-merge 的 SHA（PR merge commit，沒人審過那個 SHA 本身）
@@ -67,7 +67,7 @@ case "$state" in
 esac
 case "$desc" in
   *[![:space:]]*) ;;
-  *) echo "✗ post-status：description 不得為空——寫輪次與 Linear comment id（例：APPROVE R2 · linear:<id>）" >&2; exit 2 ;;
+  *) echo "✗ post-status：description 不得為空——寫輪次與票上的 comment id（例：APPROVE R2 · comment:<id>）" >&2; exit 2 ;;
 esac
 # ${#desc} 在 UTF-8 locale 數字元、C locale 數 bytes（只會更嚴，fail closed）；GitHub 對 description 的上限是 140 字元
 [ "${#desc}" -le 140 ] || { echo "✗ post-status：description ${#desc} 字超過 GitHub 上限 140——精簡到輪次＋comment id" >&2; exit 2; }

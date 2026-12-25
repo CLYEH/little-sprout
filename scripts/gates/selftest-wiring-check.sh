@@ -77,7 +77,7 @@ fi
 # 就列出來提醒（不擋 push／CI）。判準：`grep -lE '^(has|expect)\(\)'`（跟票文盤點用的 git grep 同一個
 # 正則）命中，且檔內完全沒有出現 `selftest-helpers.sh` 字樣（沒 source 就不可能出現這個字樣）。
 # 本票換過的六支（agent-tools-check／ci-wait／design-notes-check／handoff-evidence-check／
-# patrol-linear／pipefail-grep-q-check）已 source，必為 0；其餘 50 支列 LS-96 池、後續分批清倉。
+# pipefail-grep-q-check 等）已 source，必為 0；其餘 50 支列 LS-96 池、後續分批清倉。
 unwired=$(
   grep -E '\.test\.sh$' "${work}/repo.txt" | while IFS= read -r f; do
     grep -qE '^(has|expect)\(\)' "${root}/${f}" 2>/dev/null || continue

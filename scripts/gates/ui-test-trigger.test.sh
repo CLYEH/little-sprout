@@ -7,7 +7,7 @@
 #
 # 「前饋必有反饋」對這支腳本也適用：mutation 負控用 UI-TEST-TRIGGER-RULE 標記把判定退回 LS-95 舊規則
 # （只認 Features/／DesignSystem/），樣本 ①／② 必須改判略過——證明 ①／② 確實釘住「LittleSprout/**/*.swift」與
-# 「LittleSproutUITests/**」這兩條判定，不是湊巧綠（同 linear-issue-check.test.sh 的 build_mutant 慣例）。
+# 「LittleSproutUITests/**」這兩條判定，不是湊巧綠（build_mutant 慣例）。
 # merge-review R1（R2 補）：㉑ rename 搬出 app target／㉒ 非 ASCII 檔名／㉓ --files 給目錄，＋ diff 行三支 mutant
 # （三點→兩點／拿掉 --no-renames／拿掉 quotePath=false）各自必須翻掉 ⑱／㉑／㉒；fixture 內容改互異（F1 根因）。
 set -uo pipefail

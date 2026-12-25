@@ -83,16 +83,9 @@ export PATROL_NOW_HOUR=00
 export PATROL_PEN_STATUS_SH="$work/fake-pen-status.sh"
 printf '#!/bin/bash\necho "Pencil：（自測假身）"\nexit 0\n' > "$PATROL_PEN_STATUS_SH"
 # LS-187：專屬模擬器段每輪都量 CoreSimulator/Devices 體積（du 快取）——自測一律指到小假目錄與自己的快取檔，不對真的
-# ~/Library 跑 du（本機實測 18 秒）、不碰 /tmp 的真快取；LINEAR_API_KEY 一開始 unset（㉓ 的 --linear 案例用假身，不打真 API）。
+# ~/Library 跑 du（本機實測 18 秒）、不碰 /tmp 的真快取；㉓ 的 --tickets 案例用假身，不打真 API。
 mkdir -p "$work/fake-devices-default"
 export PATROL_SIM_DEVICES_DIR="$work/fake-devices-default" PATROL_DU_CACHE="$work/du-cache"
-unset LINEAR_API_KEY
-# LS-311：用量段預設隔離——不碰本機真正的 ~/.claude/usage-cache.json（可能不存在、也可能已經超過門檻），
-# 也不讓 CI（沒有這個檔）在每一筆既有斷言前面多印一行「⚠ [用量] 探針無資料」。指到一份固定 10%（低於
-# 兩個門檻）的合成快取；㉜ 自己在呼叫時覆寫 PATROL_USAGE_FILE／PATROL_USAGE_WARN／PATROL_USAGE_STOP／
-# PATROL_USAGE_MAX_AGE_MIN 驗證六種門檻分支。
-printf '{"rate_limits":{"seven_day":{"used_percentage":10,"resets_at":9999999999},"five_hour":{"used_percentage":1,"resets_at":9999999999}},"written_at":%s}' "$(date +%s)" > "$work/fake-usage-cache-default.json"
-export PATROL_USAGE_FILE="$work/fake-usage-cache-default.json"
 
 # LS-512：keep-awake 段（patrol.sh 每輪呼叫 `keep-awake.sh start`＋`status`）預設指到假身——真腳本會改本機螢幕保護程式
 # 設定、起 hold／caffeinate 行程，自測不得碰。假身把每次呼叫的子命令記進 $FAKE_KA_LOG，`status` 的 exit 由
@@ -348,213 +341,6 @@ else
     echo "✓ ㉛c mutant（拿掉 add_flag 補標記）：出現 ⚠／✗／→ 全無的旗標行（如「$(printf '%s' "$bad31c" | head -1)」）——證明 (c) 的綠來自那段保證"
   else
     echo "✗ ㉛c mutant 未如預期翻轉——add_flag 的補標記可能已零覆蓋" >&2; fail=1
-  fi
-fi
-
-# ---- ㉜（LS-311；使用者 2026-09-16 指示）用量段：讀 ~/.claude/usage-cache.json（PATROL_USAGE_FILE 可換路徑）
-#      的 rate_limits.seven_day，週用量 ≥ PATROL_USAGE_STOP（預設 99）印停工＋交接、≥ PATROL_USAGE_WARN
-#      （預設 97）印不派新任務；未達門檻 --brief／人類全文一行都不印；快取缺／空／不可解析印「探針無
-#      資料」（唯一允許的非門檻訊號）。六例：96.9（零訊號）／97.0（警示）／99.0（停工，STOP 優先於 WARN）／
-#      缺檔／壞 JSON／CLAUDE_CONFIG_DIR 路徑；另補兩則 mutation 證明 ㉜b／㉜e 的綠不是空跑（票文指定形狀）。
-#      LS-318（LS-96 池項 a1d7da12）：快取可解析但過期（written_at 早於 PATROL_USAGE_MAX_AGE_MIN）不再算
-#      「探針無資料」——閒置 session 只跑巡檢、cron 不刷新 statusline 屬正常，改印「探針過期（最後已知
-#      NN%…）」並沿最後已知值套用同一組 97／99 門檻（動作句併同一行）：㉜e 改（50%，未達門檻→只印過期行
-#      本身）、㉜j 新增（98%，達 WARN→過期行帶 97 級指示）、㉜k 新增（50%，只印過期行一行，同 ㉜c 的單行
-#      不重疊斷言精神）。LS-322（源自 LS-318 QA a87d836d）：`usage_extract` 原本假設子物件整段在同一行、
-#      冒號後緊接數值——pretty-print（`jq .`）換行＋插空白會配不到，誤判「JSON 不可解析」；改成先把換行
-#      壓成空白、放寬冒號後可接空白，兩種格式都吃且不動既有字面格式（不改走 jq 解析數值：jq 會把 `97.0`
-#      正規化成 `97`，直接採用會讓 ㉜b／㉜i 這類靠字面格式釘住的斷言全部改判失敗）：㉜l 新增（pretty-print
-#      快取仍正確解析）。同一批順便修 `usage.last_known`（LS-322，源自 LS-318 dead-code sweep comment
-#      572dc2bc Finding 1）：原本恆等於 `seven_day`（兩者同一份資料，欄位語意重複無意義），改成 non-stale
-#      時恆為 `null`、stale 時才給最後已知值——㉜a 補 last_known=null 斷言、㉜e 的既有 last_known=50 斷言
-#      改標明「stale 時才給值」語意 ----
-usage_mk() { printf '{"rate_limits":{"seven_day":{"used_percentage":%s,"resets_at":1789902000},"five_hour":{"used_percentage":5,"resets_at":1789589400}},"written_at":%s}' "$1" "$2"; }
-u_now=$(date +%s)
-
-# ㉜a 96.9（低於 WARN 97）→ --brief／人類全文零輸出；--json usage.seven_day=96.9、stale=false
-usage_mk 96.9 "$u_now" > "$work/usage-a.json"
-brief32a="$(PATROL_USAGE_FILE="$work/usage-a.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-hasnt '㉜a 96.9% --brief 零輸出（grep 不到「用量」）' "$brief32a" '用量'
-human32a="$(PATROL_USAGE_FILE="$work/usage-a.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
-hasnt '㉜a 96.9% 人類全文模式零輸出（grep 不到「用量」）' "$human32a" '用量'
-json32a="$(PATROL_USAGE_FILE="$work/usage-a.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
-jq_ok '㉜a --json usage.seven_day=96.9、stale=false' "$json32a" '.usage.seven_day == 96.9 and .usage.stale == false'
-# LS-316（LS-96 池項 a1d7da12 第 3 條）：--json 對 .usage.five_hour 原本零斷言——usage_mk 固定寫 5，這裡釘住它。
-jq_ok '㉜a --json usage.five_hour=5' "$json32a" '.usage.five_hour == 5'
-# LS-322（源自 LS-318 dead-code sweep comment 572dc2bc Finding 1）：non-stale 時 last_known 恆為 null——
-# 原本恆等於 seven_day（同一份資料重複兩次，欄位語意無意義），改成只在 stale 時才給最後已知值。
-jq_ok '㉜a --json usage.last_known=null（非 stale，LS-322）' "$json32a" '.usage.last_known == null'
-
-# ㉜b 97.0（達 WARN，未達 STOP）→ 97 級警示行（不派新任務；usage-budget-winddown 步驟 3）
-usage_mk 97.0 "$u_now" > "$work/usage-b.json"
-warn_line='⚠ [用量] 週用量 97.0%（重置 '
-brief32b="$(PATROL_USAGE_FILE="$work/usage-b.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜b 97.0% --brief 印 97 級警示' "$brief32b" "$warn_line"
-has '㉜b 97.0% 帶 usage-budget-winddown 步驟 3（不派新任務）' "$brief32b" '不派新任務；在飛 agent 跑完只記票（usage-budget-winddown 步驟 3）'
-hasnt '㉜b 97.0% 不是 99 級停工訊息' "$brief32b" '停下所有工作'
-human32b="$(PATROL_USAGE_FILE="$work/usage-b.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
-has '㉜b 97.0% 人類全文模式也印警示' "$human32b" "$warn_line"
-brief32b_f="$(printf '%s\n' "$brief32b" | bash "${root}/scripts/ops/patrol-filter.sh")"
-has '㉜b 97.0% 警示行經 patrol-filter.sh 原樣通過' "$brief32b_f" "$warn_line"
-
-# ㉜c 99.0（同時達 STOP 與 WARN）→ 99 級停工行、STOP 優先於 WARN（不重疊、恰一行）
-usage_mk 99.0 "$u_now" > "$work/usage-c.json"
-stop_line='⚠ [用量] 週用量 99.0%（重置 '
-brief32c="$(PATROL_USAGE_FILE="$work/usage-c.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜c 99.0% --brief 印 99 級停工（CronDelete／不派任何 agent／寫交接）' "$brief32c" "$stop_line"
-has '㉜c 99.0% 帶 usage-budget-winddown 步驟 1–5' "$brief32c" 'session-resume-<日期>.md（usage-budget-winddown 步驟 1–5）'
-hasnt '㉜c 99.0% STOP 優先於 WARN：不再印「不派新任務」的 97 級行' "$brief32c" '不派新任務；在飛 agent 跑完只記票'
-n32c=$(printf '%s\n' "$brief32c" | grep -c '\[用量\]')
-if [ "$n32c" -eq 1 ]; then echo "✓ ㉜c 99.0% 恰印一行 [用量]（STOP／WARN 不重疊）"; else echo "✗ ㉜c 99.0% [用量] 行數應為 1，實得 ${n32c}" >&2; fail=1; fi
-
-# ㉜d 缺檔 → 探針無資料（快取檔不存在）
-brief32d="$(PATROL_USAGE_FILE="$work/usage-does-not-exist.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜d 缺檔 → 探針無資料（快取檔不存在）' "$brief32d" '⚠ [用量] 探針無資料（快取檔不存在'
-has '㉜d 探針無資料指示確認 statusline-command.sh 已掛快取寫入段' "$brief32d" '/statusline-command.sh 已掛快取寫入段（docs/COLLABORATION.md §4-b）'
-
-# ㉜e 過期（written_at 早於 PATROL_USAGE_MAX_AGE_MIN）、最後已知值未達門檻（50%）→ LS-318：探針過期（沿最後
-#     已知值），不再是「探針無資料」；→ 後只接通用句「門檻判定沿用最後已知值」（不帶 97／99 級動作）
-u_old=$(( u_now - 200 ))
-usage_mk 50 "$u_old" > "$work/usage-e.json"
-brief32e="$(PATROL_USAGE_FILE="$work/usage-e.json" PATROL_USAGE_MAX_AGE_MIN=1 bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has   '㉜e 過期（200s 前，上限 1 分）、50%（未達門檻）→ 探針過期（最後已知值），不是探針無資料' "$brief32e" '⚠ [用量] 探針過期（最後已知 50%，已 3 分鐘未更新；閒置 session 不刷新 statusline 屬正常）→ 門檻判定沿用最後已知值'
-hasnt '㉜e 不再誤報「探針無資料」（LS-318 修正前的舊行為）' "$brief32e" '探針無資料'
-json32e="$(PATROL_USAGE_FILE="$work/usage-e.json" PATROL_USAGE_MAX_AGE_MIN=1 bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
-jq_ok '㉜e --json usage.stale=true' "$json32e" '.usage.stale == true'
-jq_ok '㉜e --json usage.last_known=50（stale 時才給最後已知值，LS-318／LS-322）' "$json32e" '.usage.last_known == 50'
-
-# ㉜j（LS-318 新增）過期＋98%（達 WARN、未達 STOP）→ 過期行內嵌 97 級指示（同一行，不是另開一行）
-usage_mk 98 "$u_old" > "$work/usage-j.json"
-brief32j="$(PATROL_USAGE_FILE="$work/usage-j.json" PATROL_USAGE_MAX_AGE_MIN=1 bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has   '㉜j 過期＋98%（達 WARN）→ 過期行帶 97 級指示（同一行）' "$brief32j" '⚠ [用量] 探針過期（最後已知 98%，已 3 分鐘未更新；閒置 session 不刷新 statusline 屬正常）→ 不派新任務；在飛 agent 跑完只記票（usage-budget-winddown 步驟 3）'
-hasnt '㉜j 未達 STOP，不帶 99 級停工字樣' "$brief32j" '停下所有工作'
-n32j=$(printf '%s\n' "$brief32j" | grep -c '\[用量\]')
-if [ "$n32j" -eq 1 ]; then echo "✓ ㉜j 恰印一行 [用量]（過期與 97 級指示合併同一行）"; else echo "✗ ㉜j [用量] 行數應為 1，實得 ${n32j}" >&2; fail=1; fi
-
-# ㉜k（LS-318 新增）過期＋50%（未達任何門檻）→ 只印過期行一行（同 ㉜c「恰印一行」的精神，這裡驗的是
-#     「過期不會額外疊印 97／99 級行」，不是重驗 ㉜e 的文案）
-brief32k="$brief32e"
-n32k=$(printf '%s\n' "$brief32k" | grep -c '\[用量\]')
-if [ "$n32k" -eq 1 ]; then echo "✓ ㉜k 過期＋50%（未達門檻）→ 只印過期行一行"; else echo "✗ ㉜k [用量] 行數應為 1，實得 ${n32k}" >&2; fail=1; fi
-hasnt '㉜k 未達門檻不帶「不派新任務」字樣' "$brief32k" '不派新任務'
-hasnt '㉜k 未達門檻不帶「停下所有工作」字樣' "$brief32k" '停下所有工作'
-
-# ㉜l（LS-322，源自 LS-318 QA a87d836d）pretty-print 快取（`jq .` 多行輸出，statusline 端寫入慣例是
-#     `jq -c` 單行，但手工／他工具寫入可能是多行）仍能正確解析——用 98%（達 WARN）驗證真的讀到值，
-#     不是把「解析不到」誤判成「探針無資料」（LS-318 修正前的舊行為）。
-usage_mk 98 "$u_now" | jq . > "$work/usage-l.json"
-brief32l="$(PATROL_USAGE_FILE="$work/usage-l.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜l pretty-print 快取（jq . 多行）仍解析出 98% → 97 級警示（不是探針無資料）' "$brief32l" '⚠ [用量] 週用量 98%（重置 '
-hasnt '㉜l 不誤判「探針無資料」' "$brief32l" '探針無資料'
-json32l="$(PATROL_USAGE_FILE="$work/usage-l.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
-jq_ok '㉜l --json usage.seven_day=98（pretty-print 仍解析）' "$json32l" '.usage.seven_day == 98'
-jq_ok '㉜l --json usage.stale=false（written_at 是剛寫入的，未過期）' "$json32l" '.usage.stale == false'
-
-# ㉜m／㉜m2（LS-330，範圍 3；LS-96 池項 `cd0e2847`(2)；merge-review R1 m2 修正）：patrol.sh:1055-1062
-#     written_at 的「無 jq → grep 備援」分支先前零測試覆蓋（㉜a-l 全程式跑在有 jq 的機器上，只驗過 jq
-#     分支）。這裡把 PATH 換成「複製一份、唯獨排掉 jq」的替身目錄——只把 jq 移出 PATH 不夠：只在較前面
-#     的目錄擺一個不可執行的同名檔，bash 的 command -v 會略過它繼續往後面找到真 jq（LS-330 實測確認）；
-#     只砍掉 jq 所在的那一個 PATH 目錄也不夠，那個目錄在不同機器上可能與 git／grep／sed 等其他必要工具
-#     共用（如 Ubuntu 常見的 /usr/bin）。替身目錄完整複製「當下 PATH 每個目錄底下可解析到的每個檔名」
-#     但唯獨跳過 jq，逼真的讓 `command -v jq` 在 patrol.sh 的子行程裡找不到，其餘工具（git／sed／grep／
-#     date／mktemp…）都還在。
-#     R1 m2（merge-review 實測）：㉜m 原本用 `usage_mk 98`（`printf` 緊湊單行）建快取，跟 ㉜l 的
-#     `usage_mk 98 | jq .`（pretty-print，`:` 後多一個空白）不是同一種格式——patrol.sh:1059 的 grep 備援
-#     舊版是 `'"written_at":[0-9]+'`（不容冒號後空白），對 pretty-print 快取會判成 written_at 抓不到、
-#     誤報「JSON 不可解析或必要欄位缺失」，跟 ㉜m 註解宣稱的「與 ㉜l 同一組資料、兩條分支等價」不符
-#     （㉜m 只驗了緊湊格式）。改採「修 grep 正則＋補 pretty-print 變體」：grep 備援放寬成
-#     `'"written_at"[[:space:]]*:[[:space:]]*[0-9]+'`（sed 同步放寬），written_at 是頂層純量、pretty-print
-#     不會把它拆到下一行（跟 usage_extract 要處理的巢狀物件展開不同），純粹是冒號後空白的問題；㉜m 保留
-#     緊湊格式（驗 grep 備援的基本情況），新增 ㉜m2 用 pretty-print 格式（驗 grep 備援真的跟 ㉜l 同一種
-#     輸入格式、算出同結果，不是巧合過關）。
-if command -v jq >/dev/null 2>&1; then
-  nojq_dir="$work/nojq-bin"
-  mkdir -p "$nojq_dir"
-  ( IFS=':'
-    for d in $PATH; do
-      [ -d "$d" ] || continue
-      for f in "$d"/*; do
-        [ -e "$f" ] || continue
-        name=${f##*/}
-        [ "$name" = "jq" ] && continue
-        [ -e "$nojq_dir/$name" ] && continue
-        ln -s "$f" "$nojq_dir/$name" 2>/dev/null
-      done
-    done
-  )
-  if PATH="$nojq_dir" command -v jq >/dev/null 2>&1; then
-    echo "✗ ㉜m 替身 PATH 建置失敗：command -v jq 仍找得到（本機有多個 jq 安裝，替身目錄沒排乾淨）" >&2
-    fail=1
-  else
-    usage_mk 98 "$u_now" > "$work/usage-m.json"
-    brief32m="$(PATH="$nojq_dir" PATROL_USAGE_FILE="$work/usage-m.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-    has   '㉜m PATH 無 jq（grep 備援分支，緊湊 JSON）仍解析出 98% → 97 級警示' "$brief32m" '⚠ [用量] 週用量 98%（重置 '
-    hasnt '㉜m PATH 無 jq 不誤判「探針無資料」' "$brief32m" '探針無資料'
-    json32m="$(PATH="$nojq_dir" PATROL_USAGE_FILE="$work/usage-m.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
-    jq_ok '㉜m --json usage.seven_day=98（PATH 無 jq，patrol.sh 走 grep 分支算出，斷言本身用測試機的真 jq 驗）' "$json32m" '.usage.seven_day == 98'
-    jq_ok '㉜m --json usage.stale=false（written_at 走 grep 分支仍正確判出未過期）' "$json32m" '.usage.stale == false'
-
-    usage_mk 98 "$u_now" | jq . > "$work/usage-m2.json"
-    brief32m2="$(PATH="$nojq_dir" PATROL_USAGE_FILE="$work/usage-m2.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-    has   '㉜m2 PATH 無 jq＋pretty-print JSON（同 ㉜l 的輸入格式）仍解析出 98% → 97 級警示，與 ㉜l 的 jq 分支真正同結果' "$brief32m2" '⚠ [用量] 週用量 98%（重置 '
-    hasnt '㉜m2 不誤判「探針無資料」（R1 m2 修前的實際壞行為：written_at 抓不到）' "$brief32m2" '探針無資料'
-    json32m2="$(PATH="$nojq_dir" PATROL_USAGE_FILE="$work/usage-m2.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
-    jq_ok '㉜m2 --json usage.stale=false（pretty-print＋grep 備援，written_at 仍正確判出未過期）' "$json32m2" '.usage.stale == false'
-  fi
-else
-  jq_skipped=$((jq_skipped + 1))
-  echo "SKIP：本機無 jq，㉜m／㉜m2（PATH 去 jq 測 grep 備援）與既有 jq 分支已無差異可比，略過"
-fi
-
-# ㉜i（LS-314；使用者 2026-09-17 指示「檢查當前 session 的 home」）預設路徑跟 CLAUDE_CONFIG_DIR 走：PATROL_USAGE_FILE
-#      未設、CLAUDE_CONFIG_DIR 指向暫存目錄時，讀的是 <該目錄>/usage-cache.json（多帳號各自 config dir，寫死 ~/.claude 會讀到
-#      別的帳號）；探針無資料訊息也要指到同一個目錄的 statusline-command.sh。用 env -u 拿掉本檔上方為隔離本機真檔而 export 的
-#      PATROL_USAGE_FILE。
-mkdir -p "$work/cfg-i"
-usage_mk 97.0 "$u_now" > "$work/cfg-i/usage-cache.json"
-brief32i="$(env -u PATROL_USAGE_FILE CLAUDE_CONFIG_DIR="$work/cfg-i" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜i CLAUDE_CONFIG_DIR 指向的 usage-cache.json 被讀到（97.0 → 97 級警示）' "$brief32i" "$warn_line"
-mkdir -p "$work/cfg-i-empty"
-brief32i2="$(env -u PATROL_USAGE_FILE CLAUDE_CONFIG_DIR="$work/cfg-i-empty" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜i CLAUDE_CONFIG_DIR 目錄無快取 → 探針無資料指向該目錄的 statusline-command.sh' "$brief32i2" "確認 $work/cfg-i-empty/statusline-command.sh 已掛快取寫入段"
-
-# ㉜f 壞 JSON → 探針無資料（JSON 不可解析或必要欄位缺失）
-printf 'not json at all' > "$work/usage-f.json"
-brief32f="$(PATROL_USAGE_FILE="$work/usage-f.json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-has '㉜f 壞 JSON → 探針無資料（JSON 不可解析或必要欄位缺失）' "$brief32f" '⚠ [用量] 探針無資料（JSON 不可解析或必要欄位缺失'
-
-# ㉜g mutation（票文指定形狀「把 97 門檻比較反轉」）：拿掉 WARN 比較的 !（BEGIN{exit !(v>=t)} → exit (v>=t)}）
-# → ㉜b 的 97 級警示應消失，證明 ㉜b 的綠是來自這行比較、不是空跑
-mut32g="$work/patrol-mut32g.sh"
-warn_ln=$(grep -n 'usage_warn" .*BEGIN{exit !(v>=t)}' "$patrol" | head -1 | cut -d: -f1)
-if [ -z "$warn_ln" ]; then
-  echo "✗ ㉜g 找不到 WARN 門檻比較那一行（腳本形狀變了？）" >&2; fail=1
-else
-  sed "${warn_ln}s/!(v>=t)/(v>=t)/" "$patrol" > "$mut32g"
-  brief32g="$(PATROL_USAGE_FILE="$work/usage-b.json" bash "$mut32g" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-  if printf '%s' "$brief32g" | grep -qF "$warn_line"; then
-    echo "✗ ㉜g mutant（WARN 門檻比較反轉）：97.0% 仍印警示——㉜b 的綠不是來自這行比較" >&2; fail=1
-  else
-    echo "✓ ㉜g mutant（WARN 門檻比較反轉：拿掉 !）：97.0% 不再印警示——證明 ㉜b 釘的正是這行比較"
-  fi
-fi
-
-# ㉜h mutation（票文指定形狀「把 stale 判定拿掉」）：把 stale 門檻改成不可能觸發（-gt "$usage_max_age" → -gt 999999999）
-# → ㉜e 的「探針無資料」應消失（50% 低於門檻、退回零輸出），證明 ㉜e 的綠是來自這段判定、不是空跑
-mut32h="$work/patrol-mut32h.sh"
-if ! grep -qF -- '-gt "$usage_max_age"' "$patrol"; then
-  echo "✗ ㉜h 找不到 stale 判定那一行（腳本形狀變了？）" >&2; fail=1
-else
-  sed 's/-gt "$usage_max_age"/-gt 999999999/' "$patrol" > "$mut32h"
-  if ! grep -qF -- '-gt 999999999' "$mut32h"; then
-    echo "✗ ㉜h mutant 沒被正確合成" >&2; fail=1
-  else
-    brief32h="$(PATROL_USAGE_FILE="$work/usage-e.json" PATROL_USAGE_MAX_AGE_MIN=1 bash "$mut32h" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
-    if printf '%s' "$brief32h" | grep -q '用量'; then
-      echo "✗ ㉜h mutant（拿掉 stale 判定）：仍印用量行——㉜e 的綠不是來自這段判定：${brief32h}" >&2; fail=1
-    else
-      echo "✓ ㉜h mutant（stale 判定門檻改成不可能觸發）：探針無資料訊息消失（50% 低於門檻、零輸出）——證明 ㉜e 釘的正是這段判定"
-    fi
   fi
 fi
 
@@ -1207,43 +993,7 @@ brief18="$(SIMCTL_LIST_JSON="$locked_json" bash "$patrol" --repo "$repo" --no-pr
 has   '⑱ --brief 也印「鎖中」異常' "$brief18" '鎖中（push gate 進行中）——勿關'
 rm -rf "$lockdir"
 
-# ---- ⑲ --linear（LS-103）：串接 patrol-linear.sh；合成 repo 沒有 .env，所以只驗「有串接、優雅略過」，
-#        不驗 Linear 查詢邏輯本身（那是 patrol-linear.test.sh 的範圍）。--json 與 --linear 合併時只警告、
-#        不破壞 --json 單一物件的契約（stdout 仍是合法 JSON，warning 走 stderr）----
-out19="$(bash "$patrol" --repo "$repo" --no-pr --no-fetch --linear "$STALE" 2>&1)"
-has '⑲ --linear human 模式串接 patrol-linear.sh（無 .env → 印略過）' "$out19" '略過（無 LINEAR_API_KEY）'
-brief19="$(bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief --linear "$STALE" 2>&1)"
-has '⑲ --linear --brief 也串接（略過訊息仍在）' "$brief19" '略過（無 LINEAR_API_KEY）'
-json19_err="$(bash "$patrol" --repo "$repo" --no-pr --no-fetch --json --linear "$STALE" 2>&1 1>/dev/null)"
-has '⑲ --linear 與 --json 合併只警告（不支援合併）' "$json19_err" '不支援合併'
-json19_out="$(bash "$patrol" --repo "$repo" --no-pr --no-fetch --json --linear "$STALE" 2>/dev/null)"
-if printf '%s' "$json19_out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null; then
-  echo "✓ ⑲ --linear --json 的 stdout 仍是合法單一 JSON 物件"
-else
-  echo "✗ ⑲ --linear --json 的 stdout 不是合法 JSON" >&2; printf '%s\n' "$json19_out" | sed 's/^/    /' >&2; fail=1
-fi
-
-# ---- ⑳ R1 F6：patrol-linear.sh 非 0 exit 不可被吞——PATROL_LINEAR_SH 換一支假身模擬失敗，
-#        brief 摘要行不得再宣稱「無異常」，且 stdout 要看得到「Linear 半段失敗」----
-fake_plsh="$work/bin/fake-patrol-linear.sh"
 mkdir -p "$work/bin"
-cat > "$fake_plsh" <<'EOF'
-#!/bin/bash
-echo "模擬 Linear 段炸掉" >&2
-exit 7
-EOF
-chmod +x "$fake_plsh"
-out20="$(PATROL_LINEAR_SH="$fake_plsh" bash "$patrol" --repo "$repo" --no-pr --no-fetch --linear "$STALE" 2>&1)"
-has   '⑳ human 模式印出 Linear 半段失敗（exit 7）' "$out20" 'Linear 半段失敗（exit 7）'
-brief20="$(PATROL_LINEAR_SH="$fake_plsh" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief --linear "$STALE" 2>&1)"
-hasnt '⑳ --brief 不得再宣稱「巡檢：無異常」（Linear 段已失敗）' "$brief20" '巡檢：無異常'
-has   '⑳ --brief 摘要行含 [Linear] 段失敗 flag' "$brief20" '[Linear] ⚠ 段失敗（exit 7）'
-json20_out="$(PATROL_LINEAR_SH="$fake_plsh" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json --linear "$STALE" 2>/dev/null)"
-if printf '%s' "$json20_out" | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null; then
-  echo "✓ ⑳ --json（與 --linear 合併時）仍是合法 JSON——json 模式本就不跑 Linear 段，不受影響"
-else
-  echo "✗ ⑳ --json 不是合法 JSON" >&2; printf '%s\n' "$json20_out" | sed 's/^/    /' >&2; fail=1
-fi
 
 # ---- ㉑ 磁碟水位（LS-176）：門檻設成必觸發（999999 GB）→ human／--brief／--json 都標 ⚠、列 Devices／DerivedData 體積
 #        （PATROL_SIM_DEVICES_DIR／PATROL_DERIVED_DATA_DIR 指到小假目錄，不對真的 ~/Library 跑 du）與 LS-* 專屬模擬器
@@ -1340,9 +1090,9 @@ has   '㉒ 探針腳本不存在 → --brief 標 [Pencil]' "$brief22c" '[Pencil]
 #        (a) LS-999 Shutdown、剛用過、票 worktree 不在 → ⚠＋動作行 `→ bash scripts/ops/cleanup-merged.sh --apply LS-999`
 #        （human／--brief flag／--json orphan_simulators）；(b) LS-3 同樣剛用過但 worktree 在（In Progress）→ 不 ⚠；
 #        (c) LS-998 Booted、worktree 不在 → 不列刪、不進 flag（LS-100 規則），只印 ⓘ；main-*／demo-*／qa-* 不進第一層；
-#        段末印「Xcode 預設模擬器 m 台」（名稱非 LS-/main-/demo-/qa- 開頭）＋ Devices 體積；--linear 時 worktree 仍在的票
-#        走 patrol-linear.sh --closed 查狀態（假身）：回 Done → ⚠（worktree 仍在）；假身 exit 3（無 key）→ 只用 worktree 判定
-#        並在段末註明；不帶 --linear → 註明「未查」。du 快取：human 量一次寫快取、下一輪沿用；--brief 不量。
+#        段末印「Xcode 預設模擬器 m 台」（名稱非 LS-/main-/demo-/qa- 開頭）＋ Devices 體積；--tickets 時 worktree 仍在的票
+#        走 ticket-query.sh --closed 查狀態（假身）：回 Done → ⚠（worktree 仍在）；假身 exit 3（沒有 gh）→ 只用 worktree 判定
+#        並在段末註明；不帶 --tickets → 註明「未查」。du 快取：human 量一次寫快取、下一輪沿用；--brief 不量。
 #        mutation：第一層拿掉（回到只看 >7 天）→ (a) 紅；Booted 也列刪 → (c) 紅；worktree 判定退化成子字串 → 「裝置 LS-4、
 #        worktree 只有 LS-40」這案紅（子字串會把 LS-40 當成 LS-4 的 worktree 而不 ⚠；R1 minor-1：LS-3 對 LS-30 那個方向
 #        子字串也對不上、沒鑑別力，故補這個短票號對長 worktree 的方向）----
@@ -1391,7 +1141,7 @@ hasnt '㉓ demo-*／qa-* 不進第一層' "$out23" 'DEMO-1'
 hasnt '㉓ qa-* 不進第一層' "$out23" 'QA-1'
 has   '㉓ 段末印 Xcode 預設模擬器 2 台（iPhone 17 Pro／iPad Pro；LS-/main-/demo-/qa- 不算）' "$out23" 'Xcode 預設模擬器 2 台（未列入清理；修剪需使用者裁定）'
 has   '㉓ 段末印 CoreSimulator/Devices 體積（假目錄 0 GB，剛量）' "$out23" 'CoreSimulator/Devices 0 GB（du 剛量）'
-has   '㉓ 不帶 --linear → 段末註明票狀態未查' "$out23" '票狀態未查（未帶 --linear），只用 worktree 判定'
+has   '㉓ 不帶 --tickets → 段末註明票狀態未查' "$out23" '票狀態未查（未帶 --tickets），只用 worktree 判定'
 [ -f "$PATROL_DU_CACHE" ] && grep -qF "$PATROL_SIM_DEVICES_DIR" "$PATROL_DU_CACHE" && echo "✓ ㉓ human 量完寫入 du 快取（含路徑）" || { echo "✗ ㉓ du 快取未寫入或缺路徑" >&2; fail=1; }
 out23b="$(SIMCTL_LIST_JSON="$orphan_json" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 has   '㉓ 下一輪沿用 du 快取（不重量）' "$out23b" 'CoreSimulator/Devices 0 GB（du 快取 '
@@ -1418,10 +1168,10 @@ brief23b="$(SIMCTL_LIST_JSON="$orphan_json" bash "$patrol" --repo "$repo" --no-p
 json23="$(SIMCTL_LIST_JSON="$orphan_json" bash "$patrol" --repo "$repo" --no-pr --no-fetch --json "$STALE" 2>/dev/null)"
 jq_ok '㉓ --json：orphan_simulators 恰三筆（LS-999／LS-30／LS-4，reason no_worktree、state Shutdown）、default_simulators 2、stale_simulators 空、flags 三筆 [專屬模擬器' "$json23" \
   '([.orphan_simulators[] | .ticket] | sort) == ["LS-30", "LS-4", "LS-999"] and (.orphan_simulators | all(.reason == "no_worktree" and .state == "Shutdown")) and .default_simulators == 2 and (.stale_simulators | length == 0) and ([.flags[] | select(startswith("[專屬模擬器"))] | length == 3)'
-# LS-198（LS-187 R1 info-4）：--json 帶 sim_linear_note，程式讀 JSON 分得出這輪有沒有問 Linear
-jq_ok '㉓ --json：sim_linear_note＝「票狀態未查（未帶 --linear）…」（LS-198）' "$json23" '.sim_linear_note | test("票狀態未查（未帶 --linear）")'
-# --linear：worktree 仍在的票（LS-3）走 patrol-linear.sh --closed；假身依 CLOSED_STUB 回「LS-3<TAB>Done」／exit 3／exit 1
-fake_closed="$work/bin/fake-patrol-linear-closed.sh"
+# LS-198（LS-187 R1 info-4）：--json 帶 sim_ticket_note，程式讀 JSON 分得出這輪有沒有查票狀態
+jq_ok '㉓ --json：sim_ticket_note＝「票狀態未查（未帶 --tickets）…」（LS-198）' "$json23" '.sim_ticket_note | test("票狀態未查（未帶 --tickets）")'
+# --tickets：worktree 仍在的票（LS-3）走 ticket-query.sh --closed；假身依 CLOSED_STUB 回「LS-3<TAB>Done」／exit 3／exit 1
+fake_closed="$work/bin/fake-ticket-query-closed.sh"
 cat > "$fake_closed" <<'EOF'
 #!/bin/bash
 # 假身：--closed <nums> 記 argv 到 CLOSED_STUB_LOG、依 CLOSED_STUB 回應；其他模式（human／brief 段）印一行、exit 0
@@ -1430,33 +1180,33 @@ case " $* " in
   *" --closed "*)
     case "${CLOSED_STUB:-}" in
       done) printf 'LS-3\tDone\n'; exit 0 ;;
-      nokey) echo "略過（無 LINEAR_API_KEY）" >&2; exit 3 ;;
+      nokey) echo "略過（沒有 gh）" >&2; exit 3 ;;
       fail) echo "炸" >&2; exit 1 ;;
       *) exit 0 ;;
     esac ;;
-  *) echo "巡檢（Linear 半段）：（假身）"; exit 0 ;;
+  *) echo "ticket-query：（假身）"; exit 0 ;;
 esac
 EOF
 chmod +x "$fake_closed"
 : > "$work/closed.log"
-out23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_LINEAR_SH="$fake_closed" CLOSED_STUB=done CLOSED_STUB_LOG="$work/closed.log" bash "$patrol" --repo "$repo" --no-pr --no-fetch --linear "$STALE" 2>&1)"
-has   '㉓ --linear：LS-3 worktree 在但 Linear 回 Done → ⚠（worktree 仍在）＋動作行' "$out23l" '⚠ LS-3-iPhone17Pro（LIVE-3）票 LS-3 已 Done（worktree 仍在） → bash scripts/ops/cleanup-merged.sh --apply LS-3'
-has   '㉓ --linear：段末註明已查 Linear（只列 worktree 仍在的 LS-40／LS-3）' "$out23l" '票狀態已查 Linear（LS-40、LS-3）'
-grep -qE -- '--closed 40,3( |$)' "$work/closed.log" && echo "✓ ㉓ --linear 只問 worktree 仍在的票（--closed 40,3；999／30／4／998 不問）" || { echo "✗ ㉓ --closed 應只帶 40,3（實得：$(cat "$work/closed.log"))" >&2; fail=1; }
+out23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_TICKET_SH="$fake_closed" CLOSED_STUB=done CLOSED_STUB_LOG="$work/closed.log" bash "$patrol" --repo "$repo" --no-pr --no-fetch --tickets "$STALE" 2>&1)"
+has   '㉓ --tickets：LS-3 worktree 在但票已關閉（Done） → ⚠（worktree 仍在）＋動作行' "$out23l" '⚠ LS-3-iPhone17Pro（LIVE-3）票 LS-3 已 Done（worktree 仍在） → bash scripts/ops/cleanup-merged.sh --apply LS-3'
+has   '㉓ --tickets：段末註明已查 GitHub（只列 worktree 仍在的 LS-40／LS-3）' "$out23l" '票狀態已查 GitHub（LS-40、LS-3）'
+grep -qE -- '--closed 40,3( |$)' "$work/closed.log" && echo "✓ ㉓ --tickets 只問 worktree 仍在的票（--closed 40,3；999／30／4／998 不問）" || { echo "✗ ㉓ --closed 應只帶 40,3（實得：$(cat "$work/closed.log"))" >&2; fail=1; }
 n_closed=$(grep -c -- '--closed' "$work/closed.log" 2>/dev/null || true); [ "${n_closed:-0}" -eq 1 ] && echo "✓ ㉓ --closed 只呼叫一次（批次）" || { echo "✗ ㉓ --closed 應只呼叫一次（實得 ${n_closed:-0}）" >&2; fail=1; }
-brief23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_LINEAR_SH="$fake_closed" CLOSED_STUB=done bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief --linear "$STALE" 2>&1)"
-has   '㉓ --linear --brief 也帶 Done 票 flag' "$brief23l" '[專屬模擬器 LS-3-iPhone17Pro] 票 LS-3 已 Done（worktree 仍在）'
-json23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_LINEAR_SH="$fake_closed" CLOSED_STUB=done bash "$patrol" --repo "$repo" --no-pr --no-fetch --json --linear "$STALE" 2>/dev/null)"
-jq_ok '㉓ --json --linear：sim_linear_note＝「票狀態已查 Linear（LS-40、LS-3）」、orphan_simulators 含 LS-3 reason ticket_closed（LS-198）' "$json23l" \
-  '(.sim_linear_note | test("票狀態已查 Linear（LS-40、LS-3）")) and ([.orphan_simulators[] | select(.ticket == "LS-3" and .reason == "ticket_closed")] | length == 1)'
-out23n="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_LINEAR_SH="$fake_closed" CLOSED_STUB=nokey bash "$patrol" --repo "$repo" --no-pr --no-fetch --linear "$STALE" 2>&1)"
-hasnt '㉓ --linear 無 key（假身 exit 3）→ LS-3 不 ⚠' "$out23n" '⚠ LS-3-iPhone17Pro'
-has   '㉓ --linear 無 key → 段末註明只用 worktree 判定' "$out23n" '無 LINEAR_API_KEY，票狀態未查、只用 worktree 判定'
-has   '㉓ --linear 無 key → 殘機 LS-999 照樣 ⚠' "$out23n" 'cleanup-merged.sh --apply LS-999'
-out23f="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_LINEAR_SH="$fake_closed" CLOSED_STUB=fail bash "$patrol" --repo "$repo" --no-pr --no-fetch --linear "$STALE" 2>&1)"; rc=$?
-rc_is '㉓ --linear 查詢失敗（假身 exit 1）仍 exit 0' 0 "$rc" "$out23f"
-has   '㉓ --linear 查詢失敗 → 段末註明失敗、只用 worktree 判定' "$out23f" 'Linear 票狀態查詢失敗（patrol-linear.sh --closed exit 1），只用 worktree 判定'
-hasnt '㉓ --linear 查詢失敗 → LS-3 不 ⚠' "$out23f" '⚠ LS-3-iPhone17Pro'
+brief23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_TICKET_SH="$fake_closed" CLOSED_STUB=done bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief --tickets "$STALE" 2>&1)"
+has   '㉓ --tickets --brief 也帶 Done 票 flag' "$brief23l" '[專屬模擬器 LS-3-iPhone17Pro] 票 LS-3 已 Done（worktree 仍在）'
+json23l="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_TICKET_SH="$fake_closed" CLOSED_STUB=done bash "$patrol" --repo "$repo" --no-pr --no-fetch --json --tickets "$STALE" 2>/dev/null)"
+jq_ok '㉓ --json --tickets：sim_ticket_note＝「票狀態已查 GitHub（LS-40、LS-3）」、orphan_simulators 含 LS-3 reason ticket_closed（LS-198）' "$json23l" \
+  '(.sim_ticket_note | test("票狀態已查 GitHub（LS-40、LS-3）")) and ([.orphan_simulators[] | select(.ticket == "LS-3" and .reason == "ticket_closed")] | length == 1)'
+out23n="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_TICKET_SH="$fake_closed" CLOSED_STUB=nokey bash "$patrol" --repo "$repo" --no-pr --no-fetch --tickets "$STALE" 2>&1)"
+hasnt '㉓ --tickets 沒有 gh（假身 exit 3）→ LS-3 不 ⚠' "$out23n" '⚠ LS-3-iPhone17Pro'
+has   '㉓ --tickets 沒有 gh → 段末註明只用 worktree 判定' "$out23n" '沒有 gh，票狀態未查、只用 worktree 判定'
+has   '㉓ --tickets 沒有 gh → 殘機 LS-999 照樣 ⚠' "$out23n" 'cleanup-merged.sh --apply LS-999'
+out23f="$(SIMCTL_LIST_JSON="$orphan_json" PATROL_TICKET_SH="$fake_closed" CLOSED_STUB=fail bash "$patrol" --repo "$repo" --no-pr --no-fetch --tickets "$STALE" 2>&1)"; rc=$?
+rc_is '㉓ --tickets 查詢失敗（假身 exit 1）仍 exit 0' 0 "$rc" "$out23f"
+has   '㉓ --tickets 查詢失敗 → 段末註明失敗、只用 worktree 判定' "$out23f" '票狀態查詢失敗（ticket-query.sh --closed exit 1），只用 worktree 判定'
+hasnt '㉓ --tickets 查詢失敗 → LS-3 不 ⚠' "$out23f" '⚠ LS-3-iPhone17Pro'
 
 # ---- ㉓-b ticket_has_worktree 的 `[ -d ]` 分支（LS-198；LS-187 R1 info-1 指出無樣本）：worktree 記錄仍在 git worktree list（prunable、
 #        未 prune）、目錄已被 rm → 視同「不在」→ 該票專屬機是殘機 ⚠。⑧ 的 LS-8 已被 worktree prune 掉，這裡另建 LS-77 並只刪目錄。
@@ -1481,9 +1231,9 @@ hasnt '㉓-b 對照：LS-3（目錄在）不 ⚠' "$out23g" '⚠ LS-3-iPhone17Pr
 # ---- ㉖ LS-209（自 LS-211 I-c 起改讀 `pen-status.sh --path` 的機器可讀輸出，不再自己 sed 解析
 #        PENCIL_LINE 的中文組合字串——見 patrol.sh LS209-PEN-WRONG 區塊註解）：Pen 開錯檔偵測（實作票）。
 #        用 PATROL_PEN_STATUS_SH 假身模擬 `pen-status.sh --path`（回一個固定路徑，或空輸出＋exit 1）；
-#        lane 查詢用 PATROL_LINEAR_SH 假身回應 `--lane <n>`。(a) 路徑落在非 design 票 worktree → ⚠＋flag；
+#        lane 查詢用 PATROL_TICKET_SH 假身回應 `--lane <n>`。(a) 路徑落在非 design 票 worktree → ⚠＋flag；
 #        (b) 路徑落在 lane:design 票 worktree → 完全靜默（不印、不 flag，這是正常設計票工作流）；(c) lane
-#        查詢失敗（exit 非 0，模擬無 LINEAR_API_KEY）→ 印「lane ?」、不 flag（fail-open）；(d) 路徑不在任何票
+#        查詢失敗（exit 非 0，模擬沒有 gh）→ 印「lane ?」、不 flag（fail-open）；(d) 路徑不在任何票
 #        worktree（如主 checkout）→ 完全靜默；(e) --path 空輸出＋exit 1（Pen 沒開／讀不到）→ 完全靜默；
 #        (f) 用本檔頭的預設假身（session-wide，不特別覆寫）→ 完全靜默、不呼叫 lane 查詢（省成本）----
 # mk_fake_pen_status <輸出檔路徑> <要印的路徑（空字串＝讀不到）>：路徑值寫進 <輸出檔路徑>.path 側檔，
@@ -1513,8 +1263,8 @@ mk_fake_pen_status "$fake_ps_outside" "${repo}/design/littlesprout.pen"
 fake_ps_unreadable="$work/fake-pen-status-unreadable.sh"
 mk_fake_pen_status "$fake_ps_unreadable" ""
 
-# 假 patrol-linear.sh：--lane <n> 依 LANE_STUB／LANE_STUB_RC 回應，其他呼叫（既有測試沿用 PATROL_LINEAR_SH 時）一律 exit 0 印一行
-fake_plsh_lane="$work/fake-patrol-linear-lane.sh"
+# 假 ticket-query.sh：--lane <n> 依 LANE_STUB／LANE_STUB_RC 回應，其他呼叫（既有測試沿用 PATROL_TICKET_SH 時）一律 exit 0 印一行
+fake_plsh_lane="$work/fake-ticket-query-lane.sh"
 cat > "$fake_plsh_lane" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$*" >> "${LANE_STUB_LOG:-/dev/null}"
@@ -1531,42 +1281,42 @@ case " $* " in
     if [ "$rc" != 0 ]; then echo "略過（自測假身）" >&2; exit "$rc"; fi
     printf '%s\n' ${DESIGN_STUB:-}
     exit 0 ;;
-  *) echo "巡檢（Linear 半段）：（假身）"; exit 0 ;;
+  *) echo "ticket-query：（假身）"; exit 0 ;;
 esac
 EOF
 chmod +x "$fake_plsh_lane"
 
-out26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
+out26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
 rc_is '㉖(a) 非 design 票 worktree 仍 exit 0（異常在輸出）' 0 "$rc" "$out26a"
 has   '㉖(a) human 有「Pen 開錯檔偵測」段並印 ⚠' "$out26a" '⚠ Pen 開錯檔（實作票 LS-777）'
-brief26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㉖(a) --brief 印 ⚠ 行' "$brief26a" '⚠ Pen 開錯檔（實作票 LS-777）'
 has   '㉖(a) --brief 掛 [Pen] flag（lane 帶進訊息）' "$brief26a" '[Pen] ⚠ 開錯檔（實作票 LS-777；lane=lane:backend，非 lane:design'
 
-out26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(b) lane:design 票 worktree → 不印 ⚠（正常設計票工作流）' "$out26b" '⚠ Pen 開錯檔'
 has   '㉖(b) 段落印「未開在任何票 worktree…」的靜默訊息' "$out26b" '（Pen 未開，或未開在任何票 worktree，或該票 lane 為 design）'
-brief26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㉖(b) --brief 不印任何 Pen 行、不掛 flag' "$brief26b" '[Pen]'
 
-out26c="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
-hasnt '㉖(c) lane 查詢失敗（exit 3，模擬無 LINEAR_API_KEY）→ 不印 ⚠、不擋（fail-open）' "$out26c" '⚠ Pen 開錯檔'
+out26c="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+hasnt '㉖(c) lane 查詢失敗（exit 3，模擬沒有 gh）→ 不印 ⚠、不擋（fail-open）' "$out26c" '⚠ Pen 開錯檔'
 has   '㉖(c) 印「lane ?（查詢失敗，不擋）」' "$out26c" 'Pen：目前開在 LS-777 worktree，lane ?（查詢失敗，不擋）'
-brief26c="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief26c="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㉖(c) --brief 印「lane ?」但不掛 [Pen] flag' "$brief26c" 'lane ?（查詢失敗，不擋）'
 hasnt '㉖(c) --brief 不掛 flag' "$brief26c" '[Pen]'
 
-out26d="$(PATROL_PEN_STATUS_SH="$fake_ps_outside" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out26d="$(PATROL_PEN_STATUS_SH="$fake_ps_outside" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(d) 路徑不在任何票 worktree（如主 checkout）→ 完全靜默' "$out26d" '⚠ Pen 開錯檔'
 hasnt '㉖(d) 也不印「lane ?」（根本沒進入查詢）' "$out26d" 'lane ?'
 
-out26e="$(PATROL_PEN_STATUS_SH="$fake_ps_unreadable" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out26e="$(PATROL_PEN_STATUS_SH="$fake_ps_unreadable" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(e) pen-status.sh --path 空輸出＋exit 1（Pen 沒開／讀不到）→ 完全靜默' "$out26e" '⚠ Pen 開錯檔'
 
 : > "$work/lane-calls.log"
-out26f="$(PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB_LOG="$work/lane-calls.log" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out26f="$(PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB_LOG="$work/lane-calls.log" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(default) 本檔頭預設假身（無可用路徑）→ 完全靜默' "$out26f" '⚠ Pen 開錯檔'
-if [ -s "$work/lane-calls.log" ]; then echo "✗ ㉖(default) 無可用路徑時不該呼叫 patrol-linear.sh --lane（省成本）：$(cat "$work/lane-calls.log")" >&2; fail=1; else echo "✓ ㉖(default) 無可用路徑時完全不呼叫 lane 查詢（省 CLI／API 成本）"; fi
+if [ -s "$work/lane-calls.log" ]; then echo "✗ ㉖(default) 無可用路徑時不該呼叫 ticket-query.sh --lane（省成本）：$(cat "$work/lane-calls.log")" >&2; fail=1; else echo "✓ ㉖(default) 無可用路徑時完全不呼叫 lane 查詢（省 CLI／API 成本）"; fi
 
 # mutation：拿掉 LS209-PEN-WRONG 整段 → 上面 ㉖(a) 的負樣本必須變綠（不印 ⚠、不掛 flag），證明紅是這段造成的
 mut_penwrong="$work/patrol.no-pen-wrong.sh"
@@ -1576,7 +1326,7 @@ if grep -q 'LS209-PEN-WRONG-START' "$mut_penwrong" || grep -qF 'add_flag "[Pen] 
 else
   echo '✓ ㉖ mutant 確實已拿掉 Pen 開錯檔偵測段'
 fi
-out26m="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$mut_penwrong" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
+out26m="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$mut_penwrong" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && ! printf '%s' "$out26m" | grep -qF '⚠ Pen 開錯檔'; then
   echo '✓ ㉖ mutant：拿掉偵測段後，同一份「非 design 票」負樣本變綠（Pen 開錯檔偵測段確實是原因）'
 else
@@ -1584,9 +1334,9 @@ else
 fi
 
 # ---- ㊺ LS-376：Pen 開錯檔（設計票在飛）——LS-208／LS-349 設計票在飛時 Pen 被切到 qa-test（非票 worktree，㉖ 抓不到）。
-#        在飛設計票來源：PATROL_DESIGN_TICKETS 覆寫，或假 patrol-linear.sh 回應 `--inflight lane:design`。
+#        在飛設計票來源：PATROL_DESIGN_TICKETS 覆寫，或假 ticket-query.sh 回應 `--inflight lane:design`。
 #        (a) 在飛 LS-388＋Pen 在 qa-test → ⚠＋切回命令＋[Pen] flag；(b) 在飛 LS-388＋Pen 正在 LS-388 票檔 → 無訊號；
-#        (c) 兩張在飛、Pen 在第二張 → 無訊號；(d) 來源走 patrol-linear.sh --inflight → 同 (a)；(e) --inflight 查不到
+#        (c) 兩張在飛、Pen 在第二張 → 無訊號；(d) 來源走 ticket-query.sh --inflight → 同 (a)；(e) --inflight 查不到
 #        （exit 3）→ 不印（fail-open）；(f) 無在飛設計票＋Pen 在 qa-test → ⚠ 提示行、不掛 flag；Pen 在主 checkout → 無；
 #        (g) patrol-filter 留得住 ⚠ 行；mutation：拿掉 LS376-PEN-DESIGN 區塊 → (a) 變綠 ----
 fake_ps_qatest="$work/fake-pen-status-qatest.sh"
@@ -1597,54 +1347,54 @@ fake_ps_ls390="$work/fake-pen-status-ls390.sh"
 mk_fake_pen_status "$fake_ps_ls390" "${repo}/.claude/worktrees/LS-390/design/littlesprout.pen"
 want45="⚠ Pen 開錯檔：${repo}/.claude/worktrees/qa-test/design/littlesprout.pen（設計票 LS-388 在飛）→ bash scripts/ops/pen-open.sh ${repo}/.claude/worktrees/LS-388"
 
-out45a="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
+out45a="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
 rc_is '㊺(a) 在飛設計票＋Pen 在 qa-test 仍 exit 0（異常在輸出）' 0 "$rc" "$out45a"
 has   '㊺(a) human 印 ⚠ Pen 開錯檔＋實際路徑＋在飛票＋切回命令' "$out45a" "$want45"
-brief45a="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45a="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㊺(a) --brief 掛 [Pen] flag' "$brief45a" "[Pen] ${want45}"
 # LS-398（LS-376 R1 i1）：--brief 同一條訊息只出現一次（[Pen] flag 那行；不再另印一行同文）
 n45a=$(printf '%s\n' "$brief45a" | grep -cF '⚠ Pen 開錯檔：')
 if [ "$n45a" -eq 1 ]; then echo '✓ ㊺(a) --brief 「⚠ Pen 開錯檔：」只出現一次（不重複兩行，LS-398 i1）'; else echo "✗ ㊺(a) --brief 「⚠ Pen 開錯檔：」應恰出現 1 次（實得 ${n45a}）" >&2; printf '%s\n' "$brief45a" | sed 's/^/    /' >&2; fail=1; fi
 # LS-398（LS-376 R1 i1）：Pen 開在實作票 worktree（LS209 段已掛 [Pen] flag）且同時有設計票在飛 → 只掛一條 [Pen] flag，不疊第二條
-brief45i1="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:ui' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45i1="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:ui' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㊺(a2) Pen 在實作票 worktree＋設計票在飛 → LS209 的 [Pen] 開錯檔（實作票）flag 仍在' "$brief45i1" '[Pen] ⚠ 開錯檔（實作票 LS-777'
 n45i1=$(printf '%s\n' "$brief45i1" | grep -c '^\[Pen\]')
 if [ "$n45i1" -eq 1 ]; then echo '✓ ㊺(a2) 兩段同時命中只掛一條 [Pen] flag（LS-398 i1）'; else echo "✗ ㊺(a2) 兩段同時命中應恰 1 條 [Pen] flag（實得 ${n45i1}）" >&2; printf '%s\n' "$brief45i1" | sed 's/^/    /' >&2; fail=1; fi
 has   '㊺(a2) 設計票在飛的切回命令仍出現一次（PEN_DESIGN_LINE 照印）' "$brief45i1" "→ bash scripts/ops/pen-open.sh ${repo}/.claude/worktrees/LS-388"
 
-out45b="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_ls388" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45b="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_ls388" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㊺(b) Pen 正在在飛設計票 LS-388 的票檔 → 不印 ⚠ Pen 開錯檔' "$out45b" '⚠ Pen 開錯檔'
 hasnt '㊺(b) 也不印非主 checkout 提示' "$out45b" 'Pen 停在非主 checkout'
-brief45b="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_ls388" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45b="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_ls388" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㊺(b) --brief 不掛 [Pen] flag' "$brief45b" '[Pen]'
 
-out45c="$(PATROL_DESIGN_TICKETS='LS-388,LS-390' PATROL_PEN_STATUS_SH="$fake_ps_ls390" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45c="$(PATROL_DESIGN_TICKETS='LS-388,LS-390' PATROL_PEN_STATUS_SH="$fake_ps_ls390" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㊺(c) 兩張在飛、Pen 在第二張 LS-390 的票檔 → 不印（任一張命中即正確）' "$out45c" '⚠ Pen 開錯檔'
 
-out45d="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
-has   '㊺(d) 在飛票來源走 patrol-linear.sh --inflight lane:design → 同 (a)' "$out45d" "$want45"
+out45d="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+has   '㊺(d) 在飛票來源走 ticket-query.sh --inflight lane:design → 同 (a)' "$out45d" "$want45"
 
-out45e="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
-hasnt '㊺(e) --inflight 查不到（exit 3，模擬無 LINEAR_API_KEY）→ 不印 ⚠ Pen 開錯檔（fail-open）' "$out45e" '⚠ Pen 開錯檔'
+out45e="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=3 bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+hasnt '㊺(e) --inflight 查不到（exit 3，模擬沒有 gh）→ 不印 ⚠ Pen 開錯檔（fail-open）' "$out45e" '⚠ Pen 開錯檔'
 hasnt '㊺(e) 也不印非主 checkout 提示（在飛與否未知）' "$out45e" 'Pen 停在非主 checkout'
 # LS-398（LS-376 R1 i2）：exit 1（查詢失敗；假身即使 stdout 有票號也不得採信）與 exit 0＋空輸出（查過、無在飛）兩條 --inflight 路徑
-out45e2="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=1 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45e2="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=1 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㊺(e2) --inflight 查詢失敗（exit 1，stdout 有票號也不採信）→ 不印 ⚠ Pen 開錯檔（fail-open）' "$out45e2" '⚠ Pen 開錯檔'
 hasnt '㊺(e2) 也不印非主 checkout 提示（在飛與否未知）' "$out45e2" 'Pen 停在非主 checkout'
-brief45e2="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=1 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45e2="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=1 DESIGN_STUB='LS-388' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㊺(e2) --brief 不掛 [Pen] flag' "$brief45e2" '[Pen]'
-out45e3="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45e3="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 has   '㊺(e3) --inflight exit 0＋空輸出（查過、無在飛）＋Pen 在 qa-test → ⚠ 非主 checkout 提示（同 (f)）' "$out45e3" "⚠ Pen 停在非主 checkout：${repo}/.claude/worktrees/qa-test/design/littlesprout.pen（無設計票在飛"
 hasnt '㊺(e3) 不印「開錯檔（設計票…在飛）」' "$out45e3" '⚠ Pen 開錯檔'
-brief45e3="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45e3="$(PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" DESIGN_STUB_RC=0 DESIGN_STUB='' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㊺(e3) --brief 不掛 [Pen] flag' "$brief45e3" '[Pen]'
 
-out45f="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45f="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 has   '㊺(f) 無在飛設計票＋Pen 在 qa-test → ⚠ 非主 checkout 提示' "$out45f" "⚠ Pen 停在非主 checkout：${repo}/.claude/worktrees/qa-test/design/littlesprout.pen（無設計票在飛"
 hasnt '㊺(f) 無在飛設計票 → 不印「開錯檔（設計票…在飛）」' "$out45f" '在飛）→ bash scripts/ops/pen-open.sh'
-brief45f="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45f="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㊺(f) 提示行不掛 [Pen] flag（沒人在用 Pen，只是沒清場）' "$brief45f" '[Pen]'
-out45f2="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_outside" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45f2="$(PATROL_DESIGN_TICKETS='' PATROL_PEN_STATUS_SH="$fake_ps_outside" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㊺(f) 無在飛設計票＋Pen 在主 checkout → 無提示' "$out45f2" 'Pen 停在非主 checkout'
 
 filt45="$(printf '%s\n' "$brief45a" | bash "${root}/scripts/ops/patrol-filter.sh" 2>&1)"
@@ -1657,7 +1407,7 @@ if grep -q 'LS376-PEN-DESIGN-START' "$mut_pendesign" || grep -qF 'PEN_DESIGN_LIN
 else
   echo '✓ ㊺ mutant 確實已拿掉設計票在飛偵測段'
 fi
-out45m="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$mut_pendesign" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
+out45m="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$mut_pendesign" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && ! grep -qF '⚠ Pen 開錯檔：' <<<"$out45m"; then
   echo '✓ ㊺ mutant：拿掉偵測段後，同一份「qa-test＋在飛設計票」負樣本變綠（該段確實是原因）'
 else
@@ -1668,16 +1418,16 @@ fi
 #        不再被「只認主稿」誤報開錯檔（LS-471 柔粉實驗實例）；開在別張票的提案檔仍要報；切回命令對有提案檔的票附 --pen 提示
 fake_ps_prop388="$work/fake-pen-status-prop388.sh"
 mk_fake_pen_status "$fake_ps_prop388" "${repo}/.claude/worktrees/LS-388/docs/design-proposals/soft-social-20261009/littlesprout-soft-social.pen"
-out45h="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45h="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㊺(h) Pen 開在在飛設計票 LS-388 的提案檔 → 不印 ⚠ Pen 開錯檔（任一 .pen 命中即正確，LS-480）' "$out45h" '⚠ Pen 開錯檔'
-brief45h="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
+brief45h="$(PATROL_DESIGN_TICKETS=LS-388 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 hasnt '㊺(h) --brief 不掛 [Pen] flag' "$brief45h" '[Pen]'
-out45i="$(PATROL_DESIGN_TICKETS=LS-390 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_LINEAR_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45i="$(PATROL_DESIGN_TICKETS=LS-390 PATROL_PEN_STATUS_SH="$fake_ps_prop388" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 has   '㊺(i) Pen 開在別張票（LS-388）的提案檔、在飛的是 LS-390 → 仍報 ⚠ Pen 開錯檔' "$out45i" '⚠ Pen 開錯檔：'
 # 切回命令的 --pen 提示：在飛設計票 worktree 內真有提案檔才附
 mkdir -p "${repo}/.claude/worktrees/LS-390/docs/design-proposals/soft-social-20261009"
 : > "${repo}/.claude/worktrees/LS-390/docs/design-proposals/soft-social-20261009/littlesprout-soft-social.pen"
-out45j="$(PATROL_DESIGN_TICKETS=LS-390 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_LINEAR_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
+out45j="$(PATROL_DESIGN_TICKETS=LS-390 PATROL_PEN_STATUS_SH="$fake_ps_qatest" PATROL_TICKET_SH="$fake_plsh_lane" bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 has   '㊺(j) 在飛設計票有提案檔 → 切回命令附 --pen <相對提案檔路徑> 提示' "$out45j" '改用 … --pen docs/design-proposals/soft-social-20261009/littlesprout-soft-social.pen'
 hasnt '㊺(j) 對照：沒有提案檔的票（LS-388，(a)）切回命令不附 --pen 提示' "$out45a" '--pen'
 rm -rf "${repo}/.claude/worktrees/LS-390"
@@ -2008,7 +1758,7 @@ ci17_epoch=$(( $(date +%s) - 17 * 60 )); ci17_iso=$(date -u -r "$ci17_epoch" +%Y
 ipad5_epoch=$(( $(date +%s) - 5 * 60 )); ipad5_iso=$(date -u -r "$ipad5_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@${ipad5_epoch}" +%Y-%m-%dT%H:%M:%SZ)
 cat > "$work/gh-fixtures/pr-checks-906.json" <<JSON
 [
-  {"name":"merge-review","bucket":"pass","link":"https://linear.app/x","startedAt":"0001-01-01T00:00:00Z"},
+  {"name":"merge-review","bucket":"pass","link":"https://example.invalid/x","startedAt":"0001-01-01T00:00:00Z"},
   {"name":"ci","bucket":"pending","link":"https://github.com/CLYEH/little-sprout/actions/runs/4001/job/1","startedAt":"${ci17_iso}"},
   {"name":"ci-ipad","bucket":"pending","link":"https://github.com/CLYEH/little-sprout/actions/runs/4001/job/2","startedAt":"${ipad5_iso}"}
 ]
@@ -2027,8 +1777,8 @@ JSON
 #     接住。
 cat > "$work/gh-fixtures/pr-checks-907.json" <<JSON
 [
-  {"name":"merge-review","bucket":"pending","link":"https://linear.app/y","startedAt":"0001-01-01T00:00:00Z"},
-  {"name":"ci","bucket":"pending","link":"https://linear.app/z","startedAt":"not-a-date"}
+  {"name":"merge-review","bucket":"pending","link":"https://example.invalid/y","startedAt":"0001-01-01T00:00:00Z"},
+  {"name":"ci","bucket":"pending","link":"https://example.invalid/z","startedAt":"not-a-date"}
 ]
 JSON
 

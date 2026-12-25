@@ -37,6 +37,10 @@ reset() {
   f="$proj/s1/subagents/agent-old.jsonl"
   { user "old"; turn z1 claude-opus-5 1000000; } > "$f"
   python3 -c 'import os,sys,time; t=time.time()-30*86400; os.utime(sys.argv[1],(t,t))' "$f"
+  # LS-513：5.6 世代與 Fable 5.2——過期檔（只在 --days 60 的 ⑤ 才納入），不動上面 ①② 的合計
+  f="$proj/s1/subagents/agent-new56.jsonl"
+  { user "x"; turn n1 claude-fable-5-2 1000000; turn n2 claude-opus-5-6 1000000; turn n3 claude-sonnet-5-6 0 10000000; turn n4 claude-sonnet-5-5 0 10000000; } > "$f"
+  python3 -c 'import os,sys,time; t=time.time()-30*86400; os.utime(sys.argv[1],(t,t))' "$f"
 }
 
 run() { out="$(cd "$root" && CLAUDE_CONFIG_DIR="$cfg" python3 "${SCRIPT:-$script}" "$@" 2>&1)"; rc=$?; }
@@ -57,7 +61,13 @@ expect_has "$(line main)" ' 100.00' '② 主 session 記 main'
 expect_has "$out" 'subagent:?' '② 認不出的 subagent 記 subagent:?'
 
 run --days 60
-expect_has "$out" 'files=5 days=60' '③ --days 60 納入過期檔'
+expect_has "$out" 'files=6 days=60' '③ --days 60 納入過期檔'
+# ⑤ LS-513：新模型各以自己的牌價計——Fable 5.2 不得記 0（那是 orchestrator 自己的花費）、Opus 5.6 不得落到 opus-5 的 $25
+expect_has "$(line claude-fable-5-2)" ' 40.00' '⑤ fable-5-2 output 1M＝$40（表上沒有會記 0）'
+expect_has "$(line claude-opus-5-6)" ' 20.00' '⑤ opus-5-6 output 1M＝$20（非 opus-5 的 $25）'
+expect_has "$(line claude-sonnet-5-6)" ' 1.00' '⑤ sonnet-5-6 cache read 10M＝$1（輸入價的 5%）'
+expect_has "$(line claude-sonnet-5-5)" ' 1.00' '⑤ sonnet-5-5 cache read 10M＝$1（原表 0.2 會算成 $2）'
+expect_not_has "$out" '估值記 0：claude-fable-5-2' '⑤ fable-5-2 不在「牌價表無此 model」名單'
 
 rm -rf "$cfg"; run
 expect_exit 1 "$rc" '④ 專案目錄不存在 → exit 1'

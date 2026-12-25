@@ -113,7 +113,7 @@ for name in $REQUIRED_STATUSES; do
   if [ -z "$line" ]; then
     case "$name" in
       merge-review) echo "  status merge-review: 缺（這個 SHA 沒有 merge-review status——origin/${from} tip 是 PR merge commit、merge-reviewer 貼的是 PR head；orchestrator 依 docs/COLLABORATION.md §2 核對後貼：bash scripts/ops/post-status.sh ${from_sha} merge-review success 'promote: no content diff（PR #<n> head <sha7>）'）" ;;
-      qa) echo "  status qa: 缺（這個 SHA 沒有 qa status——qa agent 在 test 驗收 PASS 後才貼：bash scripts/ops/post-status.sh ${from_sha} qa success 'PASS R<n> · linear:<comment id>'；test 又前進就要重驗重貼，§1。orchestrator 不得代貼）" ;;
+      qa) echo "  status qa: 缺（這個 SHA 沒有 qa status——qa agent 在 test 驗收 PASS 後才貼：bash scripts/ops/post-status.sh ${from_sha} qa success 'PASS R<n> · comment:<comment id>'；test 又前進就要重驗重貼，§1。orchestrator 不得代貼）" ;;
     esac
     bad=1; continue
   fi

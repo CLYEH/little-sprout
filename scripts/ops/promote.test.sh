@@ -73,7 +73,7 @@ statuses() {
   for spec in "$@"; do
     c=${spec%%:*}; d=${spec#*:}; st=${d%%:*}
     case "$d" in *:*) d=${d#*:} ;; *) d="${c} ${st}" ;; esac
-    items="${items:+${items},}{\"context\":\"${c}\",\"state\":\"${st}\",\"description\":\"${d}\",\"target_url\":\"https://linear/${c}\"}"
+    items="${items:+${items},}{\"context\":\"${c}\",\"state\":\"${st}\",\"description\":\"${d}\",\"target_url\":\"https://example.invalid/${c}\"}"
   done
   printf '{"state":"%s","total_count":%s,"statuses":[%s]}' "$([ $# -eq 0 ] && echo pending || echo success)" "$#" "$items" > "$GH_STUB_STATUS_JSON"
 }
@@ -313,10 +313,10 @@ statuses qa:success                       # merge-review 缺、qa 有 → 仍拒
 reset_logs
 expect 1 '⑯ test→main merge-review 缺（qa 有）→ exit 1' 'status merge-review: 缺' test main
 no_push '⑯ merge-review 缺不推'
-statuses merge-review:success "qa:success:PASS R2 · linear:abc"
+statuses merge-review:success "qa:success:PASS R2 · comment:abc"
 reset_logs
 expect 0 '⑯ merge-review＋qa success → exit 0' '已晉升 main' test main
-has   '⑯ 印 qa description' "$out" 'PASS R2 · linear:abc'
+has   '⑯ 印 qa description' "$out" 'PASS R2 · comment:abc'
 has   '⑯ 查的是 origin/test 的 combined status' "$(cat "$GH_STUB_LOG")" "commits/${dev2}/status"
 is    '⑯ remote main 前進到 dev2' "$(rsha main)" "$dev2"
 

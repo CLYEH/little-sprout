@@ -28,12 +28,15 @@ import sys
 import time
 from collections import defaultdict
 
-# 牌價表（2026-09-23 查；$／百萬 token：input, output, cache read, cache write 5m＝input×1.25）
+# 牌價表（2026-09-23 查、2026-12-25 補 Fable 5.2／Opus 5.6／Sonnet 5.6；$／百萬 token：input, output, cache read, cache write 5m＝input×1.25）
 PRICES = {
+    "claude-fable-5-2": (8, 40, 0.2, 10),  # orchestrator；表上沒有這列時它不是任何一列的前綴、整個被記成 0 元
     "claude-fable-5-1": (10, 50, 0.25, 12.5),  # cache read $0.25（官方 pricing 頁 09-29；LS-400 R1 i7 原寫 1.0 高估 4 倍）
     "claude-opus-5": (5, 25, 0.5, 6.25),
     "claude-opus-5-5": (4, 20, 0.2, 5),  # 排在 opus-5 之後：對表靠最長前綴、不靠順序
-    "claude-sonnet-5-5": (2, 10, 0.2, 2.5),  # 09-28 上線，牌價同 Sonnet 5；對表靠最長前綴
+    "claude-opus-5-6": (4, 20, 0.2, 5),  # 沒有這列會以最長前綴落到 opus-5，高估 25%
+    "claude-sonnet-5-5": (2, 10, 0.1, 2.5),  # cache read 是輸入價的 5%＝$0.10（原寫 0.2）
+    "claude-sonnet-5-6": (2, 10, 0.1, 2.5),
     "claude-sonnet-5": (2, 10, 0.2, 2.5),
     "claude-haiku-4-5": (1, 5, 0.1, 1.25),
     # Haiku 5.5（10-07 上線，LS-420）：牌價以 prompt 100K token 分段——≤100K 0.10／0.50／cache read 0.01／5m write 0.125，
@@ -41,7 +44,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
 }
 KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-KNOWN = r"(ios-dev|merge-reviewer|visual-reviewer|ui-designer|dead-code-sweeper|Explore|\bqa\b)"  # LS-420 sweep：Explore 否則落 subagent:?
+KNOWN = r"(ios-dev|android-dev|merge-reviewer|visual-reviewer|ui-designer|dead-code-sweeper|Explore|\bqa\b)"  # LS-420 sweep：Explore 否則落 subagent:?
 
 
 def project_dir():

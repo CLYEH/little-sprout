@@ -15,7 +15,7 @@
 #       - 失敗印 `✗ <tag>：…` 到 stderr 並 return 2（呼叫端 `|| exit 2`）。
 #   pen_backup_path <abs-pen-path> [<backup-dir>]
 #       印 autosave backup 路徑：`<backup-dir 預設 $PEN_BACKUP_DIR 或 ~/.pencil/backup>/<sha1("file://<abs>")>`
-#       （算法同 pen-land.sh 檔頭；patrol_linear.py design_forced_full 的 Python 側同公式）。
+#       （算法同 pen-land.sh 檔頭）。
 #
 # 自測：scripts/ops/lib/pen-path.test.sh。
 pen_resolve_path() {
