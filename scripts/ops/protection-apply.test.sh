@@ -1,6 +1,6 @@
 #!/bin/bash
-# protection-apply.sh 的自測（LS-478 新增；此前沒有自測）。假 gh（PATH shim）回罐頭 protection JSON，只跑 --dry-run，
-# 不連 GitHub、不改任何設定。涵蓋 LS-478 範圍 6 的清單變更：
+# protection-apply.sh 的自測（LS-478 新增；此前沒有自測）。假 gh（PATH shim）回罐頭 protection JSON，不連 GitHub、不改任何設定
+#（①–⑥ 只跑 --dry-run；⑧ 的套用是打到假 gh 的 state 檔）。涵蓋 LS-478 範圍 6 的清單變更與 LS-682 的 bootstrap（⑧）：
 #   - test／main 的 request 含 android-lint／android-unit@15368，且「現況已等於目標」判定認得完整十一個 context；
 #   - development 的 patch request 把 android-lint／android-unit 加進去（其餘 check 照 before、ci-ui-* 由 DEV_ADD 重建），
 #     且重跑冪等（before 已含它們時不重複、不遺失）；
@@ -96,6 +96,60 @@ for j in android-lint android-unit; do
   else ok "⑦ ${j} 無 job 層 if（永遠建立 check-run）"; fi
 done
 [ ! -e "$work/WRITE" ] && ok '⑥ 全程 --dry-run：沒有任何寫入呼叫' || bad '⑥ 出現寫入呼叫'
+
+
+# ---- ⑧ LS-682 bootstrap：GET 404「Branch not protected」→ 整份 PUT＋回讀驗證。假 gh 以 state 檔記住 PUT 的內容 ----
+bin2="$work/bin2"; mkdir -p "$bin2"
+cat > "$bin2/gh" <<'STUB'
+#!/bin/bash
+# state 檔不存在＝分支沒有保護；PUT 把 request 轉成 GET 的形狀存起來；DROP_PR=1 模擬 GitHub 沒把 require PR 套上
+st="$FAKE_WORK/state.json"
+case "$*" in
+  *collaborators*) exit 0 ;;
+  *"-X PUT"*)
+    echo "$*" >> "$FAKE_WORK/PUTS"
+    jq '{required_status_checks, restrictions, required_pull_request_reviews: (if env.DROP_PR == "1" then null else .required_pull_request_reviews end)}
+        + ({enforce_admins, required_linear_history, allow_force_pushes, allow_deletions} | map_values({enabled: .}))' "${!#}" > "$st" ;;
+  *"-X "*) echo "不該有 PUT 以外的寫入：$*" >> "$FAKE_WORK/WRITE2"; exit 1 ;;
+  *) if [ -f "$st" ]; then cat "$st"
+     else printf '{"message":"%s","status":"%s"}' "${ERR_MSG:-Branch not protected}" "${ERR_STATUS:-404}"; echo "gh: HTTP ${ERR_STATUS:-404}" >&2; exit 1; fi ;;
+esac
+STUB
+chmod +x "$bin2/gh"
+boot() {   # boot <腳本> <branch> [--dry-run] → 輸出；清 state
+  local s=$1; shift
+  rm -f "$work/state.json" "$work/PUTS"
+  ( cd "$repo" && PATH="$bin2:$PATH" bash "$s" "$@" --out "$work/boot-$1" 2>&1 )
+}
+for b in development test main; do
+  out=$(boot "$script" "$b"); rc=$?
+  if [ "$rc" -eq 0 ] && has "$out" '已套用並回讀一致' && [ "$(wc -l < "$work/PUTS" | tr -d ' ')" = 1 ]; then ok "⑧ ${b} 沒有保護 → PUT 一次、回讀一致、exit 0"
+  else bad "⑧ ${b} bootstrap 失敗（exit ${rc}）"; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
+  want_pr=null; [ "$b" = development ] && want_pr=0
+  got_pr=$(jq -r '.required_pull_request_reviews.required_approving_review_count' "$work/state.json")
+  got_n=$(jq -r '[.required_status_checks.checks[].context] | length' "$work/state.json")
+  if [ "$got_pr" = "$want_pr" ] && [ "$got_n" = 11 ]; then ok "⑧ ${b} require PR 核准數＝${want_pr}、十一個 context"; else bad "⑧ ${b} 內容不符（核准數 ${got_pr}、context ${got_n}）"; fi
+done
+# bootstrap 之後再跑一次 development：走平常的 PATCH 路徑、判定已等於目標（兩條路徑的目標狀態一致）
+boot "$script" development >/dev/null
+out=$( cd "$repo" && PATH="$bin2:$PATH" bash "$script" development --dry-run --out "$work/boot-again" 2>&1 )
+if has "$out" '現況已等於目標' && has "$out" 'request: PATCH'; then ok '⑧ bootstrap 後重跑 development → 走 PATCH、已等於目標'; else bad '⑧ bootstrap 後重跑應冪等'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
+out=$(boot "$script" development --dry-run); rc=$?
+if [ "$rc" -eq 0 ] && [ ! -e "$work/PUTS" ] && has "$out" 'bootstrap'; then ok '⑧ --dry-run 只印 request、不 PUT'; else bad "⑧ --dry-run 不該寫入（exit ${rc}）"; fi
+for e in '404|Branch not found' '404|Not Found' '403|Resource not accessible' '502|Branch not protected'; do
+  rc=0; ERR_STATUS=${e%%|*} ERR_MSG=${e#*|} boot "$script" development >/dev/null || rc=$?
+  if [ "$rc" -eq 2 ] && [ ! -e "$work/PUTS" ]; then ok "⑧ GET 失敗「${e}」→ exit 2、不 PUT"; else bad "⑧ 「${e}」不該 bootstrap（exit ${rc}）"; fi
+done
+rc=0; DROP_PR=1 boot "$script" development >/dev/null || rc=$?
+if [ "$rc" -eq 1 ]; then ok '⑧ PUT 後 require PR 沒套上 → 回讀驗證 exit 1'; else bad "⑧ 回讀不符應 exit 1（實得 ${rc}）"; fi
+# mutation：腳本放在 repo 外也能跑（只靠 cwd 的 repo）
+sed 's/ and \.message == "Branch not protected"//' "$script" > "$work/mut1.sh"
+rc=0; ERR_MSG='Branch not found' boot "$work/mut1.sh" development >/dev/null || rc=$?
+if ! cmp -s "$script" "$work/mut1.sh" && [ -e "$work/PUTS" ]; then ok '⑧ M1 拿掉訊息比對 → 分支不存在也去 PUT（負樣本確由該比對擋下）'; else bad '⑧ M1 mutant 應 PUT'; fi
+sed "s/^  if \[ \"\$branch\" = development \]; then pr_ok=.*/  :/" "$script" > "$work/mut2.sh"
+rc=0; boot "$work/mut2.sh" development >/dev/null || rc=$?
+if ! cmp -s "$script" "$work/mut2.sh" && [ "$rc" -eq 1 ]; then ok '⑧ M2 驗證不分 development → 回讀不符（驗證確實看 require PR）'; else bad "⑧ M2 mutant 應 exit 1（實得 ${rc}）"; fi
+[ ! -e "$work/WRITE2" ] && ok '⑧ bootstrap 全程沒有 PUT 以外的寫入' || bad '⑧ 出現 PUT 以外的寫入'
 
 [ "$fail" -eq 0 ] || { echo "✗ protection-apply.test.sh：有失敗" >&2; exit 1; }
 echo "✓ protection-apply.test.sh：${n} 項通過"
