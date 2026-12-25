@@ -283,8 +283,7 @@ struct AlbumDetailView: View {
             .padding(.top, AlbumPhotoGridLayout.photoPaddingTop)
             .padding(.horizontal, AlbumPhotoGridLayout.photoPaddingHorizontal)
             .padding(.bottom, AlbumPhotoGridLayout.photoPaddingBottom)
-            .background(Color.lsPrintPaper)
-            .overlay(PhotoCornerOverlay(size: 26))
+            .lsCardShell()
             .frame(maxWidth: width)
             .accessibilityHidden(true)
     }

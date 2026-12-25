@@ -231,13 +231,9 @@ struct ChildrenManagementView: View {
 }
 
 /// 09 空狀態的沖印品母題（LS-67 R2 `UhhwS` F8/I7：空清單卡改換成空白沖印品，不再用
-/// image-off／相機圓形 icon）——白邊＋角托＋壓印行單一空白，同 `CreateFamilyView
+/// image-off／相機圓形 icon）——白邊＋壓印行單一空白，同 `CreateFamilyView
 /// .FamilyPreviewCard` 的 `content:" "` 慣例，撐住行高，不因為沒有內容而讓卡片高度塌縮。
 private struct EmptyChildrenCard: View {
-    private static let mountPoolOpacity = PrintPhotoCard.MountPoolOpacity(
-        topLeading: 0.418, topTrailing: 0.271, bottomLeading: 0.32, bottomTrailing: 0.215
-    )
-
     var body: some View {
         VStack(spacing: 7) {
             Color.lsSurface2.frame(height: 175)
@@ -249,40 +245,9 @@ private struct EmptyChildrenCard: View {
         .padding(.top, AppSpacing.printEdge)
         .padding(.horizontal, AppSpacing.printEdge)
         .padding(.bottom, AppSpacing.printEdgeBottom)
-        .background(mountPoolGlow.clipped())
-        .background(Color.lsPrintPaper)
-        .overlay(PhotoCornerOverlay(size: 26))
+        .lsCardShell()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("目前沒有寶貝的檔案")
-    }
-
-    private var mountPoolGlow: some View {
-        GeometryReader { proxy in
-            let diameter: CGFloat = 156
-            ZStack {
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.topLeading).position(x: 0, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.topTrailing)
-                    .position(x: proxy.size.width, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.bottomLeading)
-                    .position(x: 0, y: proxy.size.height)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.bottomTrailing)
-                    .position(x: proxy.size.width, y: proxy.size.height)
-            }
-        }
-    }
-
-    private func glow(diameter: CGFloat, opacity: Double) -> some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [Color.lsMountPool.opacity(opacity), Color.lsMountPoolFade],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: diameter / 2
-                )
-            )
-            .frame(width: diameter, height: diameter)
-            .allowsHitTesting(false)
     }
 }
 

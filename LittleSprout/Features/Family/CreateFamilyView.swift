@@ -134,8 +134,7 @@ private struct FamilyPreviewCard: View {
         .padding(.top, AppSpacing.printEdge)
         .padding(.horizontal, AppSpacing.printEdge)
         .padding(.bottom, AppSpacing.printEdgeBottom)
-        .background(Color.lsPrintPaper)
-        .overlay(PhotoCornerOverlay(size: 26))
+        .lsCardShell()
         // 家庭名稱已經在上面的欄位輸入/顯示過一次；這張卡是純裝飾性的即時預覽，不重複唸給
         // VoiceOver 使用者聽。
         .accessibilityHidden(true)

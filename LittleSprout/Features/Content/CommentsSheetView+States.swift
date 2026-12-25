@@ -47,7 +47,7 @@ extension CommentsSheetView {
 
     private var skeletonRow: some View {
         HStack(alignment: .top, spacing: AppSpacing.group) {
-            RoundedRectangle(cornerRadius: 6).fill(Color.lsSurface2).frame(width: avatarSize, height: avatarSize)
+            Circle().fill(Color.lsSurface2).frame(width: avatarSize, height: avatarSize)
             VStack(alignment: .leading, spacing: AppSpacing.tight) {
                 RoundedRectangle(cornerRadius: 4).fill(Color.lsSurface2).frame(width: 96, height: 14)
                 RoundedRectangle(cornerRadius: 4).fill(Color.lsSurface2).frame(maxWidth: .infinity).frame(height: 17)

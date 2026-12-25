@@ -282,14 +282,10 @@ struct DiaryDatePickerSheet: View {
             } label: {
                 Text("完成")
                     .appFont(.body, weight: .bold)
-                    .foregroundStyle(Color.lsTextPrimary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, AppSpacing.controlPaddingCTA)
-                    .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                            .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-                    )
+                    .frame(minHeight: 48)
+                    .secondaryButtonSurface()
                     .contentShape(Rectangle())
             }
         }

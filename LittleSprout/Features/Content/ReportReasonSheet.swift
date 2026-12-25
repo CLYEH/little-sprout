@@ -113,13 +113,12 @@ struct ReportReasonSheet: View {
         Button(action: submitTapped) {
             HStack(spacing: AppSpacing.label) {
                 if isSubmitting {
-                    ProgressView().tint(Color.lsOnAccent)
+                    ProgressView().tint(Color.lsOnPrimary)
                 }
                 Text("送出").appFont(.body, weight: .bold)
             }
-            .foregroundStyle(Color.lsOnAccent)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+            .primaryButtonSurface()
         }
         .disabled(selectedReason == nil || isSubmitting)
         .opacity(selectedReason == nil ? 0.5 : 1)

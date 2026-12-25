@@ -47,7 +47,7 @@ struct ChildAvatarView: View {
 
     var body: some View {
         Circle()
-            .fill(isDimmed ? Color.lsSurface2 : Color.lsAccentSoft)
+            .fill(isDimmed ? Color.lsBorder : Color.lsAccentSoft)
             .frame(width: size, height: size)
             // LS-273：`AsyncImage` 刻意**不包在 `if let avatarURL` 裡**——`url` 參數本身吃
             // `URL?`，nil 時它就停在 `.empty` phase、由下面的 closure 畫縮寫，畫面結果與

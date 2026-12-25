@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// `CreateChildView`（LS-113 / 08）頭像欄的沖印品母題（`design/littlesprout.pen`
-/// `z4C4f`/`wrX2m`）：印相罩＋角托＋壓印行，相片區塊沒選圖時是「新增照片」佔位（相機圖示＋
+/// `z4C4f`/`wrX2m`）：白邊卡＋壓印行，相片區塊沒選圖時是「新增照片」佔位（相機圖示＋
 /// 文字），選了圖之後（LS-169：`pickedImage` 非 nil）顯示本地預覽——裁方成正方形是上傳前
 /// 才做的事（`AvatarImageProcessor`），這裡預覽用 `.scaledToFill()` + `.clipped()` 模擬
 /// 「選圖後大概會長怎樣」，不必等真正裁完。壓印行顯示即時姓名預覽（空欄位時退回單一空白，
@@ -17,13 +17,7 @@ import SwiftUI
 struct AvatarPrintCard: View {
     let name: String
     var photoHeight: CGFloat = 88
-    var cornerSize: CGFloat = PrintPhotoCardMetrics.cornerSize
     var pickedImage: UIImage?
-
-    /// LS-67 R3 F24：08/08c 染料池四角 opacity（TL.429 TR.275 BL.367 BR.245）。
-    private static let mountPoolOpacity = PrintPhotoCard.MountPoolOpacity(
-        topLeading: 0.429, topTrailing: 0.275, bottomLeading: 0.367, bottomTrailing: 0.245
-    )
 
     var body: some View {
         VStack(spacing: 7) {
@@ -33,9 +27,7 @@ struct AvatarPrintCard: View {
         .padding(.top, AppSpacing.printEdge)
         .padding(.horizontal, AppSpacing.printEdge)
         .padding(.bottom, AppSpacing.printEdgeBottom)
-        .background(mountPoolGlow.clipped())
-        .background(Color.lsPrintPaper)
-        .overlay(PhotoCornerOverlay(size: cornerSize))
+        .lsCardShell()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
@@ -79,36 +71,6 @@ struct AvatarPrintCard: View {
     private var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? " " : trimmed
-    }
-
-    private var mountPoolGlow: some View {
-        GeometryReader { proxy in
-            let diameter = PrintPhotoCardMetrics.mountPoolDiameter(cornerSize: cornerSize)
-            ZStack {
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.topLeading)
-                    .position(x: 0, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.topTrailing)
-                    .position(x: proxy.size.width, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.bottomLeading)
-                    .position(x: 0, y: proxy.size.height)
-                glow(diameter: diameter, opacity: Self.mountPoolOpacity.bottomTrailing)
-                    .position(x: proxy.size.width, y: proxy.size.height)
-            }
-        }
-    }
-
-    private func glow(diameter: CGFloat, opacity: Double) -> some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [Color.lsMountPool.opacity(opacity), Color.lsMountPoolFade],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: diameter / 2
-                )
-            )
-            .frame(width: diameter, height: diameter)
-            .allowsHitTesting(false)
     }
 }
 

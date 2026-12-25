@@ -86,7 +86,7 @@ struct WelcomeView: View {
 
     private var compactLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            printStageSection()
+            printStageSection
             VStack(alignment: .leading, spacing: 0) {
                 headSection
                 Spacer(minLength: 0)
@@ -106,9 +106,7 @@ struct WelcomeView: View {
 
     private var regularLayout: some View {
         HStack(alignment: .center, spacing: AppSpacing.section) {
-            // LS-98：01-iPad 稿面（`design/littlesprout.pen` frame `BDrtd`）的染料池四角光強度
-            // ＝ `PrintPhotoCard.MountPoolOpacity.iPad`（LS-17 sweeper F1：這組值原本零呼叫點）。
-            printStageSection(mountPoolOpacity: .iPad)
+            printStageSection
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: AppSpacing.section) {
                 headSection
@@ -129,18 +127,12 @@ struct WelcomeView: View {
 
     // MARK: - Sections
 
-    /// `mountPoolOpacity` 預設 `.welcome`（iPhone 01 板）；`.iPad` 是 `regularLayout` 專用
-    /// （LS-98），台紙壓邊 token（`$print-edge`／`$print-edge-bottom`）兩板同值 8pt，不受此
-    /// 參數影響。
-    private func printStageSection(
-        mountPoolOpacity: PrintPhotoCard.MountPoolOpacity = .welcome
-    ) -> some View {
+    private var printStageSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             if colorScheme == .dark {
                 wordmarkPaperStrip
             }
             PrintPhotoCard(
-                mountPoolOpacity: mountPoolOpacity,
                 imageName: "HeroGrandma",
                 accessibilityLabel: "祖母抱著嬰兒在晨光中的合照"
             )
@@ -161,7 +153,9 @@ struct WelcomeView: View {
         .padding(.horizontal, 4)
         .padding(.bottom, AppSpacing.label)
         .frame(maxWidth: .infinity)
-        .background(Color.lsPrintPaper)
+        .lsCardShell()
+        // 字標是黑色蠟筆字圖檔：深色模式下這條維持淺色，否則字看不見。
+        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder
@@ -229,7 +223,8 @@ struct WelcomeView: View {
                 isDimmed: authButtonsState.emailIsDimmed,
                 // LS-450（LS-449 C3b）：歡迎頁登入三鈕具名豁免——與 Apple／Google 鈕同為 lead medium。
                 labelToken: .lead,
-                labelWeight: .medium
+                labelWeight: .medium,
+                minHeight: 56
             ) {
                 path.append(.emailInput)
             }

@@ -32,7 +32,6 @@ struct PhotoCardView: View {
             ZStack(alignment: .topLeading) {
                 PrintPhotoCard(
                     photoHeight: Self.photoHeight,
-                    mountPoolOpacity: .card,
                     showsImprint: false,
                     remoteURL: content.signedURL,
                     accessibilityLabel: accessibilityLabel,
@@ -41,12 +40,11 @@ struct PhotoCardView: View {
                 if content.type == .video {
                     // 徽章貼著照片左下內緣、再空一個 `sp-label`（8）。LS-365：照片下方多了
                     // 高度隨字級／寶貝數變動的壓印行，不能再從卡片底部往上量——改用一個跟照片
-                    // 等高、從 `printEdge` 開始的框把徽章釘在照片本身的左下角。
+                    // 等高、從卡片頂端開始的框把徽章釘在照片本身的左下角。
                     videoBadge
-                        .padding(.leading, AppSpacing.printEdge + AppSpacing.label)
+                        .padding(.leading, AppSpacing.label)
                         .padding(.bottom, AppSpacing.label)
                         .frame(height: Self.photoHeight, alignment: .bottomLeading)
-                        .padding(.top, AppSpacing.printEdge)
                 }
             }
             // LS-216：`content.id`＝這則 media 的 id，剛好就是 `TimelineEntry.refId`

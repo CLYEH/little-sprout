@@ -229,7 +229,7 @@ extension FoodRecordSheet {
         }
     }
 
-    /// cmp/Button Secondary（`XggYA`）：無填色、`$control-line` 1.5pt、icon＋字 600 置中。
+    /// cmp/Button Secondary：`secondaryButtonSurface`、icon＋字 600 置中。
     func outlineButton(
         title: String, icon: String, verticalPadding: OutlinePadding, action: @escaping () -> Void
     ) -> some View {
@@ -241,14 +241,10 @@ extension FoodRecordSheet {
                 Image(systemName: icon).appIconFrame(.medium)
                 Text(title).appFont(.body, weight: .semibold)
             }
-            .foregroundStyle(Color.lsTextPrimary)
             .padding(.vertical, verticalPadding.value)
             .padding(.horizontal, AppSpacing.group)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
+            .secondaryButtonSurface()
             .contentShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
         }
         .buttonStyle(.plain)

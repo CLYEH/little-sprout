@@ -1,6 +1,7 @@
 import Foundation
 
-/// 設計語言 v3.3 的間距與尺寸 token（Tokens 板「④ 間距節奏」「⑤ 尺寸與圓角」）。
+/// 間距與尺寸 token。圓角、按鈕內距、卡片內距取自柔粉提案元件（LS-507：`KQFqi`／`dSNcO`）；其餘沿用
+/// 設計語言 v3.3（提案只給「常用間距 10–16」，`group`／`item` 落在範圍內；頁邊距等版面值待批 1 起）。
 ///
 /// 這些是版面間距／內距值，不隨 Dynamic Type 縮放——控制項的高度改由「內容高度 + 這些
 /// padding」自然推導（見 Handoff Notes「點擊目標」段），字級變大時控制項跟著長高，不需要
@@ -16,15 +17,22 @@ enum AppSpacing {
     static let controlPaddingNav: CGFloat = 9
     static let controlPaddingTap: CGFloat = 9.5
     static let controlPaddingMedium: CGFloat = 15.5
-    static let controlPaddingCTA: CGFloat = 17.5
+    /// `cmp/Button Primary`／`Secondary`（`KQFqi`／`o9DR9i` padding [10, 12]）。
+    static let controlPaddingCTA: CGFloat = 10
+    /// 同上的 AX 變體（`YWBav`／`lAKcR` padding [16, 20]）。
+    static let controlPaddingCTAAccessibility: CGFloat = 16
 
     static let insetCard: CGFloat = 20
+    /// `cmp/Card Post`（`dSNcO`）卡內文字的內距。
+    static let cardPadding: CGFloat = 12
     static let screenPad: CGFloat = 24
     static let screenPadLarge: CGFloat = 40
     static let cornerOut: CGFloat = 5
 
-    static let radiusMedium: CGFloat = 14
-    static let radiusLarge: CGFloat = 18
+    /// 按鈕與控制項（`cmp/Button *` cornerRadius 12）。
+    static let radiusMedium: CGFloat = 12
+    /// 卡片（`cmp/Card Post` cornerRadius 16）。
+    static let radiusLarge: CGFloat = 16
 
     static let printEdge: CGFloat = 8
     static let printEdgeBottom: CGFloat = 8

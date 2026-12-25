@@ -134,7 +134,7 @@ struct DeleteAccountDangerButton: View {
     }
 }
 
-/// 純文字按鈕（`cmp/Button Text`：無底無邊框，`$text-primary`）——「先不要，返回設定」
+/// 純文字按鈕（`cmp/Button Text`：無底無邊框，`$accent`）——「先不要，返回設定」
 /// 「返回設定」「取消」「聯絡我們」共用，同 `MustTransferOwnershipFirstView.footer` 的既有樣式。
 struct DeleteAccountTextButton: View {
     let label: String
@@ -152,7 +152,7 @@ struct DeleteAccountTextButton: View {
                 }
                 Text(label)
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsAccent)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
         }
@@ -160,7 +160,7 @@ struct DeleteAccountTextButton: View {
     }
 }
 
-/// 實心 accent 主鈕（`cmp/Button Primary`）——04g「回到登入畫面」、04h「重試」共用。
+/// 主鈕（`cmp/Button Primary`）——04g「回到登入畫面」、04h「重試」共用。
 struct DeleteAccountAccentButton: View {
     let icon: String
     let label: String
@@ -171,23 +171,20 @@ struct DeleteAccountAccentButton: View {
         Button(action: action) {
             HStack(spacing: AppSpacing.label) {
                 if isLoading {
-                    ProgressView().tint(Color.lsOnAccent)
+                    ProgressView().tint(Color.lsOnPrimary)
                 } else {
                     Image(systemName: icon).appIconFrame(.medium)
                 }
                 Text(label).appFont(.body, weight: .bold)
             }
-            .foregroundStyle(Color.lsOnAccent)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.lsAccent)
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+            .primaryButtonSurface()
         }
         .disabled(isLoading)
     }
 }
 
-/// 中性外框次要鈕（`cmp/Button Secondary`：`$control-line` 邊框，icon＋label `$text-primary`，
-/// 無底）——04b「我已完成轉移，重新檢查」專用。
+/// 次要鈕（`cmp/Button Secondary`）——04b「我已完成轉移，重新檢查」專用。
 struct DeleteAccountSecondaryButton: View {
     let icon: String
     let label: String
@@ -204,12 +201,8 @@ struct DeleteAccountSecondaryButton: View {
                 }
                 Text(label).appFont(.body, weight: .semibold)
             }
-            .foregroundStyle(Color.lsTextPrimary)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
+            .secondaryButtonSurface()
         }
         .disabled(isLoading)
     }

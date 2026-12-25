@@ -161,10 +161,10 @@ final class PhotoCardBabyCaptionUITests: XCTestCase {
         let app = launch(fixture: "album", size: Self.ax3)
         let card = app.descendants(matching: .any)["harness.albumCard"]
         XCTAssertTrue(card.waitForExistence(timeout: 10), "相簿卡沒渲染")
-        // 只量照片（printEdge 8＋184）與 VStack 間距 7 以下的文字區，扣掉底部 printEdgeBottom 8。
+        // 只量照片（184）與 VStack 間距 7 以下的文字區，扣掉底部 printEdgeBottom 8；左右避開卡底圓角。
         let frame = card.frame
         let textArea = CGRect(
-            x: frame.minX + 8, y: frame.minY + 199, width: frame.width - 16, height: frame.height - 207
+            x: frame.minX + 8, y: frame.minY + 191, width: frame.width - 16, height: frame.height - 199
         )
         let lines = try inkLines(of: textArea, in: app)
         attachScreenshot(app, name: "album-AX3")
@@ -260,11 +260,9 @@ struct InkLines {
 struct InkRaster {
     private let ink: [[Bool]]
     private let scale: CGFloat
-    /// 亮度低於此值才算墨：墨 #553040 ≈ 0.23，紙淺 #FBEBEC／深 #E8D9D4 ≥ 0.86。
-    private static let inkLuminance: Double = 0.45
-    /// 深色模式角落染料池（`$mount-pool` 深 #0D0609）會把紙壓暗到亮度 0.45 以下，但它是近中性
-    /// 灰（R−G ≤ 15）；墨 #553040 R−G＝37、主墨 #2B141C R−G＝23——再要求紅相才算墨。
-    private static let inkRedMinusGreen = 18
+    /// 墨＝與卡面（裁切範圍裡最多的亮度）的亮度差超過此值：淺色白卡上 `print-ink-secondary` #715C65 差約
+    /// 0.6；深色卡 #261D21 上 #CDB8C0 差約 0.6。
+    private static let inkContrast: Double = 0.25
 
     init?(cgImage: CGImage, scale: CGFloat, rect: CGRect) {
         let pixelRect = CGRect(
@@ -283,18 +281,24 @@ struct InkRaster {
             return true
         }
         guard drew else { return nil }
-        var ink = [[Bool]](repeating: [Bool](repeating: false, count: width), count: height)
-        for row in 0..<height {
-            for col in 0..<width {
-                let offset = (row * width + col) * 4
-                let luminance = (0.2126 * Double(buffer[offset]) + 0.7152 * Double(buffer[offset + 1])
-                    + 0.0722 * Double(buffer[offset + 2])) / 255
-                let redMinusGreen = Int(buffer[offset]) - Int(buffer[offset + 1])
-                ink[row][col] = luminance < Self.inkLuminance && redMinusGreen >= Self.inkRedMinusGreen
-            }
-        }
-        self.ink = ink
+        self.ink = Self.inkMask(buffer, width: width, height: height)
         self.scale = scale
+    }
+
+    private static func inkMask(_ buffer: [UInt8], width: Int, height: Int) -> [[Bool]] {
+        let luminances: [Double] = (0..<width * height).map { index -> Double in
+            let red = Double(buffer[index * 4])
+            let green = Double(buffer[index * 4 + 1])
+            let blue = Double(buffer[index * 4 + 2])
+            let weighted: Double = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            return weighted / 255
+        }
+        var histogram: [Int: Int] = [:]
+        for value in luminances { histogram[Int(value * 50), default: 0] += 1 }
+        let face = (Double(histogram.max { $0.value < $1.value }?.key ?? 0) + 0.5) / 50
+        return (0..<height).map { row in
+            (0..<width).map { col in abs(luminances[row * width + col] - face) > inkContrast }
+        }
     }
 
     /// 最左墨點離裁切範圍左緣（點）。

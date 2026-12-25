@@ -160,8 +160,6 @@ struct ForkView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PrintPhotoCard(
                     photoHeight: 200,
-                    cornerSize: PrintPhotoCardMetrics.cornerSize,
-                    mountPoolOpacity: .fork,
                     showsImprint: false,
                     imageName: "JoinParents",
                     accessibilityLabel: "家人在客廳裡團聚的合照"
@@ -190,17 +188,15 @@ struct ForkView: View {
     private var joinActionBar: some View {
         HStack(spacing: AppSpacing.label) {
             Text("輸入邀請碼")
-                .appFont(.body, weight: .bold)
+                .appFont(.body, weight: PrimaryButton.labelWeight)
             Image(systemName: "arrow.right")
                 .appIconFrame(.medium)
         }
-        .foregroundStyle(Color.lsOnAccent)
         .frame(maxWidth: .infinity)
         .padding(.vertical, AppSpacing.controlPaddingCTA)
-        // LS-462（LS-454 C1a #3）：卡底列補 `PrimaryButton.minHeight` 下限（稿 `h06TU` 高 60）；
-        // 整張卡是 Button，這裡不換元件。
+        // LS-462（LS-454 C1a #3）：卡底列補 `PrimaryButton.minHeight` 下限；整張卡是 Button，這裡不換元件。
         .frame(minHeight: PrimaryButton.minHeight)
-        .background(Color.lsAccent)
+        .primaryButtonSurface(Rectangle())
     }
 
     private var footerSection: some View {
@@ -255,8 +251,6 @@ struct ForkView: View {
         HStack(alignment: .center, spacing: AppSpacing.section) {
             PrintPhotoCard(
                 photoHeight: 484,
-                cornerSize: 40,
-                mountPoolOpacity: .forkIPad,
                 showsImprint: false,
                 imageName: "JoinParents",
                 accessibilityLabel: "家人在客廳裡團聚的合照"
