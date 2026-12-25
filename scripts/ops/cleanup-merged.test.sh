@@ -484,6 +484,82 @@ rc_is '⑪ 未追蹤非 ignored＋--force → exit 0' 0 "$rc11uf" "$out11uf"
 exists_wt "$wt908" '⑪ LS-908-untracked worktree 仍在（--force 不放行非白名單殘留）'
 has_branch "$m3/repo" LS-908-untracked '⑪ LS-908-untracked 本機分支仍在'
 
+# ---- ㉓ LS-682：worktree 的 .claude/evidence/** 不隨移除消失——先搬到主 checkout 的 .claude/evidence/<票號>/；搬不成就不移除 ----
+ev=$work/evidence; mkdir -p "$ev"
+g init -q --bare -b main "$ev/remote.git"; g init -q -b main "$ev/seed"
+printf '.claude/evidence/\n.claude/worktrees/\nSecrets.xcconfig\n' > "$ev/seed/.gitignore"
+g -C "$ev/seed" add -A; g -C "$ev/seed" commit -qm seed; g -C "$ev/seed" branch development
+g -C "$ev/seed" remote add origin "$ev/remote.git"; g -C "$ev/seed" push -q origin main development
+g clone -q "$ev/remote.git" "$ev/repo"; mkdir -p "$ev/repo/.claude/worktrees"
+main_ev="$ev/repo/.claude/evidence"
+ev_wt() {   # ev_wt <目錄名> <分支> [unstarted]：建 worktree；預設併入 development
+  local w="$ev/repo/.claude/worktrees/$1"
+  g -C "$ev/repo" worktree add -q -b "$2" "$w" origin/development
+  if [ "${3:-}" != unstarted ]; then
+    echo "$1" > "$w/$1.txt"; g -C "$w" add -A; gold -C "$w" commit -qm "feat: $1"; g -C "$w" push -q origin "$2"
+    g -C "$ev/seed" fetch -q origin; g -C "$ev/seed" checkout -q development
+    g -C "$ev/seed" merge -q --no-edit "origin/$2"; g -C "$ev/seed" push -q origin development; g -C "$ev/repo" fetch -q origin
+  fi
+  mkdir -p "$w/.claude/evidence/LS-${2#*LS-}" 2>/dev/null || true
+}
+same() { if [ "$(cat "$1" 2>/dev/null)" = "$2" ]; then echo "✓ $3"; else echo "✗ ${3}（${1} 內容不符或不存在）" >&2; fail=1; fi; }
+absent() { if [ ! -e "$1" ]; then echo "✓ $2"; else echo "✗ ${2}（${1} 不該存在）" >&2; fail=1; fi; }
+ev_wt LS-960 feature/LS-960-x; w960="$ev/repo/.claude/worktrees/LS-960"
+mkdir -p "$w960/.claude/evidence/LS-960/r1" "$w960/.claude/evidence/散落"
+echo shot1 > "$w960/.claude/evidence/LS-960/r1/a b.png"; echo loose > "$w960/.claude/evidence/散落/n.txt"; echo k > "$w960/Secrets.xcconfig"
+out23d="$(bash "$cleanup" --dry-run --repo "$ev/repo" LS-960 2>&1)"
+has   '㉓a dry-run 說明將搬 2 檔' "$out23d" '[dry-run] 證據 2 檔將搬到'
+absent "$main_ev" '㉓a dry-run 沒有複製任何檔'
+hasnt '㉓a 審計清單不再把證據列為丟棄' "$out23d" '      .claude/evidence/'
+has   '㉓a 其他 ignored 產物照列審計' "$out23d" '      Secrets.xcconfig'
+out23="$(bash "$cleanup" --apply --repo "$ev/repo" LS-960 2>&1)"; rc23=$?
+rc_is '㉓b apply exit 0' 0 "$rc23" "$out23"
+gone_wt "$w960" '㉓b worktree 已移除'
+same "$main_ev/LS-960/r1/a b.png" shot1 '㉓b 證據在主 checkout（路徑不疊兩層票號、檔名含空白照搬）'
+same "$main_ev/LS-960/散落/n.txt" loose '㉓b 沒放在票號目錄下的也搬進該票目錄'
+[ -z "$(git -C "$ev/repo" status --porcelain)" ] && echo "✓ ㉓b 主 checkout 沒有變 dirty" || { echo "✗ ㉓b 主 checkout 變 dirty" >&2; fail=1; }
+
+# ㉓c 目的地已有不同內容的同名檔 → 不覆寫、不移除；內容相同 → 照清
+ev_wt LS-961 feature/LS-961-x; w961="$ev/repo/.claude/worktrees/LS-961"
+mkdir -p "$w961/.claude/evidence/LS-961" "$main_ev/LS-961"; echo new > "$w961/.claude/evidence/LS-961/s.txt"; echo old > "$main_ev/LS-961/s.txt"
+out23c="$(bash "$cleanup" --apply --repo "$ev/repo" LS-961 2>&1)"; rc23c=$?
+rc_is '㉓c 衝突 exit 0（略過不是失敗）' 0 "$rc23c" "$out23c"
+exists_wt "$w961" '㉓c 證據搬不成 → worktree 保留'
+has_branch "$ev/repo" feature/LS-961-x '㉓c 分支也保留'
+has   '㉓c 印原因' "$out23c" '目的地已有不同內容的 s.txt'
+has   '㉓c 摘要計數' "$out23c" '證據搬不成 1'
+same "$main_ev/LS-961/s.txt" old '㉓c 主 checkout 既有證據沒被覆寫'
+echo new > "$main_ev/LS-961/s.txt"
+bash "$cleanup" --apply --repo "$ev/repo" LS-961 >/dev/null 2>&1
+gone_wt "$w961" '㉓c 內容相同 → 重跑即清掉'
+
+# ㉓d 目的地建不出來（同名的是檔案）→ 略過；㉓e 未開工路徑也搬；㉓f 目的地沒被 ignore → 略過
+ev_wt LS-962 feature/LS-962-x; w962="$ev/repo/.claude/worktrees/LS-962"
+mkdir -p "$w962/.claude/evidence/LS-962"; echo x > "$w962/.claude/evidence/LS-962/s.txt"; echo block > "$main_ev/LS-962"
+out23e="$(bash "$cleanup" --apply --repo "$ev/repo" LS-962 2>&1)"
+exists_wt "$w962" '㉓d 複製失敗 → worktree 保留'; has '㉓d 印原因' "$out23e" '複製 s.txt 失敗'
+ev_wt LS-963 feature/LS-963-x unstarted; w963="$ev/repo/.claude/worktrees/LS-963"
+mkdir -p "$w963/.claude/evidence/LS-963"; echo u > "$w963/.claude/evidence/LS-963/u.txt"
+bash "$cleanup" --apply --force-unstarted --repo "$ev/repo" LS-963 >/dev/null 2>&1
+gone_wt "$w963" '㉓e 尚未開工的 worktree 照清'; same "$main_ev/LS-963/u.txt" u '㉓e 其證據也先搬走'
+ev_wt LS-964 feature/LS-964-x; w964="$ev/repo/.claude/worktrees/LS-964"
+mkdir -p "$w964/.claude/evidence/LS-964"; echo z > "$w964/.claude/evidence/LS-964/z.txt"
+printf '.claude/worktrees/\n' > "$ev/repo/.gitignore"
+out23f="$(bash "$cleanup" --apply --repo "$ev/repo" LS-964 2>&1)"
+exists_wt "$w964" '㉓f 主 checkout 沒 ignore 該目錄 → worktree 保留'; has '㉓f 印原因' "$out23f" '沒有被 gitignore'
+g -C "$ev/repo" checkout -q -- .gitignore
+# 列不出清單（git ls-files 失敗）→ 不得當成沒有證據
+mkdir -p "$work/bin-ls"; real_git=$(command -v git)
+printf '#!/bin/bash\ncase " $* " in *" ls-files --others "*) exit 128 ;; esac\nexec %s "$@"\n' "$real_git" > "$work/bin-ls/git"; chmod +x "$work/bin-ls/git"
+out23l="$(PATH="$work/bin-ls:$PATH" bash "$cleanup" --apply --repo "$ev/repo" LS-964 2>&1)"
+exists_wt "$w964" '㉓f 列不出證據清單 → worktree 保留'; has '㉓f 印原因' "$out23l" '列不出證據清單'
+# ㉓g mutation：拿掉 rescue_evidence 呼叫 → 證據隨 worktree 消失（㉓b 的保留確由它造成）
+mute=$(mktemp -d); mkdir -p "$mute/scripts/ops" "$mute/scripts/gates/lib"; cp "${root}/scripts/gates/lib/android-tools.sh" "$mute/scripts/gates/lib/"
+sed '/^ *rescue_evidence "\$w"/d' "$cleanup" > "$mute/scripts/ops/cleanup-merged.sh"
+bash "$mute/scripts/ops/cleanup-merged.sh" --apply --repo "$ev/repo" LS-964 >/dev/null 2>&1
+if [ ! -d "$w964" ] && [ ! -e "$main_ev/LS-964/z.txt" ]; then echo "✓ ㉓g mutant：證據隨 worktree 一起消失"; else echo "✗ ㉓g mutant 應讓證據消失" >&2; fail=1; fi
+rm -rf "$mute"
+
 # ---- ⑫ M4-a：--apply 不帶 LS-<n> 也不帶 --all → 直接拒絕、不做任何事（用主測試 repo，
 #        驗證「拒絕」本身不會有任何副作用）----
 before12_wt=$(git -C "$repo" worktree list --porcelain | grep -c '^worktree ')
