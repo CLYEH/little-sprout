@@ -13,7 +13,7 @@
 # **只採計可信作者的內容**（merge-review R1 M1）：repo 是 public、任何 GitHub 帳號都能開 issue 與留言，所以
 # 留言只收 authorAssociation 為 OWNER／MEMBER／COLLABORATOR 的；issue 只收作者是 repo owner 或曾以上述身分
 # 留言的帳號開的。其他作者的留言不進 latest_comment／pending_decision，其他作者開的 issue 只列編號與作者
-# （issues_external，不帶標題與內文），並各記一條 notes——外部帳號寫的【待裁】不會出現在晨報裡。
+# （issues_external，不帶標題與內文），並各記一條 notes；open PR 只收本 repo 分支開的，fork 來的只在 notes 列編號——外部帳號寫的【待裁】不會出現在晨報裡。
 # repo owner 查不到時一律當不可信（fail-closed：寧可晨報少一段，也不把來路不明的內容當票文）。
 #
 # 每一筆都帶可反查的 id（issue comment id、PR #號、commit sha、tag），供 report-cite-check gate 與
@@ -166,8 +166,13 @@ def ci_of(rollup):
 open_prs = []
 pr_tickets = {}
 prs = gh_json(["pr", "list", "--state", "open", "--limit", "50", "--json",
-               "number,title,headRefName,baseRefName,headRefOid,url,isDraft,statusCheckRollup"])
+               "number,title,headRefName,baseRefName,headRefOid,url,isDraft,isCrossRepository,statusCheckRollup"])
+prs_external = []
 for p in prs or []:
+    # fork 來的 PR：標題與分支名都是外部帳號寫的——不進 open_prs、不標「審查中」。欄位缺席也當外部（fail-closed）
+    if p.get("isCrossRepository") is not False:  # MUT:cross-repo-pr
+        prs_external.append(p.get("number"))
+        continue
     sha = p.get("headRefOid") or ""
     statuses = {}
     if sha:
@@ -304,6 +309,9 @@ except OSError:
 if skipped_comments:
     notes.append("查無：略過外部作者的留言 %d 則、不採計（%s）" % (
         sum(skipped_comments.values()), "、".join("LS-%s" % n for n in sorted(skipped_comments))))
+if prs_external:
+    notes.append("查無：略過 fork 來的 PR %d 支、不採計（%s）" % (
+        len(prs_external), "、".join("#%s" % n for n in prs_external)))
 if issues_external:
     notes.append("查無：略過外部作者開的 issue %d 張、不採計（%s）" % (
         len(issues_external), "、".join("#%s" % e["number"] for e in issues_external)))

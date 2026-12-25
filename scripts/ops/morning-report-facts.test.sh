@@ -45,10 +45,12 @@ cat > "$work/bin/gh" <<STUB
 case "\$1 \$2 \$*" in
   "pr list"*"--state open"*)
     cat <<'J'
-[{"number":901,"title":"feat: LS-703 審查中的票","headRefName":"feature/LS-703-x","baseRefName":"development","headRefOid":"aaaaaaaabbbbbbbb","url":"https://github.com/o/r/pull/901","isDraft":false,
+[{"number":901,"title":"feat: LS-703 審查中的票","headRefName":"feature/LS-703-x","baseRefName":"development","headRefOid":"aaaaaaaabbbbbbbb","url":"https://github.com/o/r/pull/901","isDraft":false,"isCrossRepository":false,
   "statusCheckRollup":[{"name":"rules","conclusion":"SUCCESS"},{"name":"ci","conclusion":"FAILURE"},{"name":"lint","status":"IN_PROGRESS"}]},
- {"number":902,"title":"chore: LS-704 全綠","headRefName":"feature/LS-704-y","baseRefName":"development","headRefOid":"ccccccccdddddddd","url":"https://github.com/o/r/pull/902","isDraft":false,
-  "statusCheckRollup":[{"name":"rules","conclusion":"SUCCESS"}]}]
+ {"number":902,"title":"chore: LS-704 全綠","headRefName":"feature/LS-704-y","baseRefName":"development","headRefOid":"ccccccccdddddddd","url":"https://github.com/o/r/pull/902","isDraft":false,"isCrossRepository":false,
+  "statusCheckRollup":[{"name":"rules","conclusion":"SUCCESS"}]},
+ {"number":903,"title":"fork 來的假標題","headRefName":"feature/LS-705-fake","baseRefName":"development","headRefOid":"eeeeeeeeffffffff","url":"https://github.com/o/r/pull/903","isDraft":false,"isCrossRepository":true,
+  "statusCheckRollup":[]}]
 J
     ;;
   "pr list"*"--state merged"*)
@@ -78,7 +80,7 @@ is() { # is <名稱> <python 表達式> <期望值>
 out=$(run --out "$work/out.json" 2>&1); rc=$?
 expect_exit 0 "$rc" '① 正常跑 → exit 0'
 expect_has "$out" '已寫' '① --out 寫檔並回報'
-is '① 輸出是合法 JSON；notes 只有「略過外部作者」兩條' 'len(d["notes"])' '2'
+is '① 輸出是合法 JSON；notes 只有「略過外部來源」三條' 'len(d["notes"])' '3'
 
 # ---- git 半段 ----
 is '② main 帶最新 tag' 'd["git"]["main"]["tag"]' 'v0.2.0'
@@ -119,7 +121,13 @@ is '⑨ 整份輸出找不到外部留言的內文' 'json.dumps(d, ensure_ascii=
 is '⑨ 外部帳號開的 issue 不進 issues_open' '[i["number"] for i in d["issues_open"]]' '[701, 703, 705]'
 is '⑨ 外部 issue 只列編號與作者（不帶標題）' '[(e["number"], e["author"], "title" in e) for e in d["issues_external"]]' "[(707, 'stranger', False)]"
 is '⑨ 整份輸出找不到外部 issue 的標題' 'json.dumps(d, ensure_ascii=False).count("外部帳號開的假票")' '0'
-is '⑨ 略過的數量寫進 notes（句首「查無：」）' '[("留言 1 則" in n, "issue 1 張" in n, n.startswith("查無：")) for n in sorted(d["notes"])]' '[(True, False, True), (False, True, True)]'
+is '⑨ 略過的數量寫進 notes（句首「查無：」）' '[("留言 1 則" in n, "issue 1 張" in n, n.startswith("查無：")) for n in sorted(d["notes"]) if "外部作者" in n]' '[(True, False, True), (False, True, True)]'
+
+# ---- ⑩ LS-682：fork 來的 PR 不採計（標題與分支名是外部帳號寫的）----
+is '⑩ fork PR 不進 open_prs' '[p["number"] for p in d["open_prs"]]' '[901, 902]'
+is '⑩ fork 分支取名 feature/LS-705-… 不會讓 LS-705 變審查中' '[(i["stage"], i["pr"]) for i in d["issues_open"] if i["number"]==705][0]' "('待做', None)"
+is '⑩ 整份輸出找不到 fork PR 的標題' 'json.dumps(d, ensure_ascii=False).count("fork 來的假標題")' '0'
+is '⑩ notes 列出略過的 fork PR 編號' '[n for n in d["notes"] if "#903" in n and n.startswith("查無：")] != []' 'True'
 
 # ---- ⑦ gh 壞掉：git 半段照出、缺的段落進 notes、exit 仍 0 ----
 out7=$(PATH="$work/bin:$PATH" GH_FAIL=1 MORNING_FACTS_NOW=$NOW bash "$facts" --repo "$work/repo" --out "$work/out.json" 2>&1); rc=$?
@@ -146,6 +154,7 @@ mut 's/if epoch(p.get("mergedAt")) >= SINCE:/if True:/' 'M1 拿掉併入時間�
 mut 's/"text": body\[i:i + BODY_MAX\]/"text": body[:BODY_MAX]/' 'M2【待裁】改從留言開頭摘 → 前言被帶進去（⑤ 的逐字起點確由標記位置決定）' '[i["pending_decision"]["text"].split("\n")[0] for i in d["issues_open"] if i["number"]==701][0]' '【待裁】柔粉方向要不要採'
 mut 's/^    return (c.get("authorAssociation") or "").upper() in TRUSTED_ASSOC  # MUT:trusted-comment$/    return True/' 'M4 拿掉留言作者檢查 → 外部帳號的【待裁】被採計（⑨ 的排除確由作者檢查造成）' '[i["pending_decision"]["comment_id"] for i in d["issues_open"] if i["number"]==701][0]' '5002'
 mut 's/^    if login_of(it) in trusted_logins:  # MUT:trusted-issue$/    if True:/' 'M5 拿掉 issue 作者檢查 → 外部帳號開的票混進 issues_open' '[i["number"] for i in d["issues_open"]]' '[701, 703, 705]'
+mut 's/^    if p.get("isCrossRepository") is not False:  # MUT:cross-repo-pr$/    if False:/' 'M6 拿掉 fork 過濾 → LS-705 被標成審查中（⑩ 的排除確由該檢查造成）' '[i["stage"] for i in d["issues_open"] if i["number"]==705][0]' '待做'
 mut 's/        return "failure"/        return "success"/' 'M3 有紅仍報綠 → ③ 的 failure 消失' '[p["ci"] for p in d["open_prs"] if p["number"]==901][0]' 'failure'
 
 if [ "${selftest_helpers_fail}" -ne 0 ]; then

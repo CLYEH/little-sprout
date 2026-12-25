@@ -19,7 +19,7 @@
 #   1＝完成但 conclusion≠success（failure／cancelled／timed_out／…）
 #   2＝`gh run view` 連續失敗 3 次（curl 逾時之類）
 #   3＝到 --max-minutes 仍未完成，印「仍在跑：<已耗時>／再跑一次 bash scripts/ops/ci-wait.sh <id>」
-#     ——agent 應照這行再呼叫一次；禁改用 `gh run watch`、禁 `run_in_background`（見
+#     ——agent 應照這行再呼叫一次。前景或背景執行都可以（LS-513 起不禁背景），背景跑要回頭讀輸出才算數（見
 #     docs/COLLABORATION.md §7、.claude/agents/{qa,ios-dev,merge-reviewer}.md）
 #
 # R2（merge-review R1 B1，major，已修）：逾時檢查原本只在「成功拿到 json」那個分支做，`gh` 失敗
@@ -55,7 +55,7 @@ WORST_CASE_LIMIT_SEC=570
 usage() {
   cat >&2 <<EOF
 用法：ci-wait.sh <run-id> [--max-minutes <n>] [--job <name>] [--interval <sec>]
-等 CI 一律前景執行這支（禁 \`gh run watch\`、禁 run_in_background）；exit 3 就照印出的指令再跑一次。
+等 CI 用這支（不用 \`gh run watch\`：它沒有單次上限）；前景或背景皆可，背景跑要回頭讀輸出。exit 3 就照印出的指令再跑一次。
   --max-minutes <n>  單次最長等待分鐘數（預設 7，必須 <10）
   --job <name>       只看該 job 的結論
   --interval <sec>   輪詢間隔秒數（預設 30；自測專用）
