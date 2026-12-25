@@ -118,7 +118,7 @@ no_failure_steps() {
 # wait_and_merge <pr> → 等 mergeStateStatus=CLEAN（無上限）並 `gh pr merge`；已是 MERGED 狀態則略過。
 # 回傳 0＝已併入（含本來就已併入）；非 0＝依上方 exit 分類（3 RED／4 DIRTY／5 MERGE_FAILED）。
 wait_and_merge() {
-  local prnum=$1 rerun_done=0 pj state ms checks headref headsha run rj
+  local prnum=$1 rerun_done=0 pj state ms checks headref headsha run rj restat
   pj=$(pr_view "$prnum") || true
   [ -n "$pj" ] || { echo "✗ merge-follow：gh pr view #${prnum} 失敗（PR 不存在？未登入？）" >&2; return 2; }
   state=$(printf '%s' "$pj" | jq -r '.state // empty')
@@ -158,13 +158,16 @@ wait_and_merge() {
             rj=$(run_json "$run")
             if [ -n "$rj" ] && no_failure_steps "$rj"; then
               log "#${prnum} cancelled 且無 failure／timed_out 步驟（LS-257 判準的假紅）→ gh run rerun ${run} --failed 一次"
-              # LS-683：rerun 失敗但 run 已不是 completed＝ci-rerun-dropped.yml 先補跑了，照常續等
-              if gh run rerun "${run}" --failed || [ "$(run_json "${run}" | jq -r '.status // "completed"')" != completed ]; then
+              # LS-683：rerun 失敗但 run 已不是 completed＝ci-rerun-dropped.yml 先補跑了，照常續等。
+              # LS-682：查不到狀態（空字串）不算已補跑
+              restat=
+              if gh run rerun "${run}" --failed \
+                 || { restat=$(run_json "${run}" | jq -r '.status // empty'); [ -n "$restat" ] && [ "$restat" != completed ]; }; then
                 rerun_done=1
                 sleep 30
                 continue
               fi
-              echo "✗ merge-follow：gh run rerun ${run} --failed 失敗" >&2
+              echo "✗ merge-follow：gh run rerun ${run} --failed 失敗（run 狀態：${restat:-查不到}）" >&2
               return 3
             fi
           fi

@@ -93,7 +93,7 @@
 #    .claude/evidence/……）一律視為可丟——每張 iOS／backend 票的 worktree 都必然有這些，M3 的判定讓腳本對真實
 #    worktree 永遠沒用（2026-09-02～03 重踩 6 次，每次靠人手動 `git worktree remove --force`）。移除前另用
 #    `--ignored=matching` 列出將一併丟掉的 ignored 路徑（dry-run 與 apply 都印，供審計：`.claude/evidence/<票>/`
-#    若還沒引用到票／PR，這是最後看見它的機會）。`git worktree remove` 對只含 ignored 檔的 worktree 不需
+#    自 LS-682 起例外，見下）。`git worktree remove` 對只含 ignored 檔的 worktree 不需
 #    --force（git 2.47 實測），仍照原樣不帶 --force；若日後 git 版本改為拒絕，act() 會 fail loud，方向安全。
 #  - 指名 `--apply LS-<n>` 時「尚未開工」的 worktree：GitHub issue 已關閉（`ticket-query.sh --closed <n>`）或帶
 #    `--force-unstarted` → 允許移除（worktree remove＋branch -D）；否則照舊略過並印提示。不指名（--all）永不套用。
@@ -106,6 +106,10 @@
 #    尚未開工路徑的重驗補上 has_real_history／is_merged_ref（與 merged 路徑對稱）——探 Pen 期間有人落下第一個
 #    commit，只看 dirty 看不見（commit 後反而乾淨），會被 branch -D 連 reflog 帶走。同票多個未開工 worktree
 #    只查一次票狀態（ticket_probe 快取，R2 i2）。
+#
+# LS-682：`.claude/evidence/` 不隨 worktree 丟——移除前把其中未進版控的檔案複製到主 checkout 的 `.claude/evidence/<票號>/`
+#（gitignored）並逐檔比對，全部成功才移除；目的地已有不同內容的同名檔、不可寫、或該目錄沒被 ignore → 略過該 worktree 並印原因
+#（來源：12-25 兩次清理把 QA／審查證據一併刪掉）。兩條移除路徑（已併入／尚未開工）都走。
 #
 # exit 0＝掃描／清理完成（無論有無找到項目）；1＝--apply 模式下至少一個動作實際失敗（fail loud）；
 #      2＝參數或環境錯誤（不在 git repo、找不到 origin/main 與 origin/development 兩個 base、
@@ -250,10 +254,43 @@ worktree_status() { git -C "$1" status --porcelain 2>/dev/null; }
 worktree_ignored() { git -C "$1" status --porcelain --ignored=matching 2>/dev/null | sed -n 's/^!! //p'; }
 print_ignored_audit() {  # $1=worktree 路徑 $2=顯示名；列出將隨 worktree remove 一起消失的 ignored 路徑（審計）
   local ign
-  ign=$(worktree_ignored "$1")
+  ign=$(worktree_ignored "$1" | grep -v '^\.claude/evidence/')   # 證據另由 rescue_evidence 搬走，不在丟棄之列
   [ -n "$ign" ] || return 0
   printf '  ⓘ %s 將一併丟棄的 ignored 產物（審計，LS-141）：\n' "$2"
   printf '%s\n' "$ign" | sed 's/^/      /'
+}
+# LS-682：把 worktree 內未進版控的 .claude/evidence/** 搬到主 checkout。先複製＋比對、來源留給 worktree remove 刪，中途失敗不會掉檔。
+rescue_evidence() {  # $1=worktree $2=分支 $3=顯示名；沒有證據或已搬妥 → 0；搬不成 → 記略過、印原因、回 1
+  local w=$1 src="$1/.claude/evidence" ticket dst f rel n=0 why=
+  [ -d "$src" ] && [ ! -L "$src" ] || return 0
+  ticket=$(printf '%s' "$2 $(basename "$w")" | grep -oE 'LS-[0-9]+' | head -1)
+  [ -n "$ticket" ] || ticket=$(basename "$w")
+  dst="${ROOT}/.claude/evidence/${ticket}"
+  git -C "$w" ls-files --others -- .claude/evidence >/dev/null 2>&1 || why="列不出證據清單"   # 不得當成「沒有證據」
+  [ -n "$why" ] || while IFS= read -r -d '' f; do
+    if [ "$n" -eq 0 ] && ! git -C "$ROOT" check-ignore -q "${dst}/x"; then why="${dst} 沒有被 gitignore"; break; fi
+    n=$((n + 1))
+    [ "$MODE" = apply ] || continue
+    rel=${f#.claude/evidence/}; rel=${rel#"${ticket}"/}   # 慣例路徑已含 <票號>/，不疊兩層
+    if [ -e "${dst}/${rel}" ] || [ -L "${dst}/${rel}" ]; then
+      same_file "${w}/${f}" "${dst}/${rel}" || { why="目的地已有不同內容的 ${rel}"; break; }
+      continue
+    fi
+    if ! { mkdir -p "$(dirname "${dst}/${rel}")" && cp -pP "${w}/${f}" "${dst}/${rel}"; } 2>/dev/null || ! same_file "${w}/${f}" "${dst}/${rel}"; then
+      why="複製 ${rel} 失敗"; break
+    fi
+  done < <(git -C "$w" ls-files --others -z -- .claude/evidence 2>/dev/null)
+  if [ -n "$why" ]; then
+    wt_skipped_evidence=$((wt_skipped_evidence + 1))
+    OUT_WT="${OUT_WT}  ✗ ${3} ${2}：.claude/evidence/ 的證據搬不到主 checkout（${why}），略過不移除——處置：手動搬走或解決衝突後重跑（LS-682）"$'\n'
+    return 1
+  fi
+  [ "$n" -gt 0 ] || return 0
+  if [ "$MODE" = apply ]; then printf '  → 證據 %s 檔已搬到 %s（LS-682）\n' "$n" "$dst"
+  else printf '  [dry-run] 證據 %s 檔將搬到 %s（LS-682）\n' "$n" "$dst"; fi
+}
+same_file() {  # 一般檔比內容；symlink 比指向
+  if [ -L "$1" ] || [ -L "$2" ]; then [ "$(readlink "$1")" = "$(readlink "$2")" ]; else cmp -s "$1" "$2"; fi
 }
 # LS-141：Pen 目前 active 文件——整次執行只呼叫一次 pen-open.sh --status（pen CLI 每次最多等 8 秒），結果快取在
 # PEN_ACTIVE（空＝讀不到／未開）。路徑經 pwd -P 解成物理路徑，才能與 git worktree list 回報的物理路徑比對。
@@ -349,7 +386,7 @@ act() {  # $1 = 人讀描述；其餘 = 實際指令（陣列，不經字串重�
 }
 
 fail=0
-wt_removed=0; wt_skipped_dirty=0; wt_skipped_unmerged=0; wt_skipped_recent=0; wt_skipped_race=0; wt_skipped_pen=0
+wt_removed=0; wt_skipped_dirty=0; wt_skipped_unmerged=0; wt_skipped_recent=0; wt_skipped_race=0; wt_skipped_pen=0; wt_skipped_evidence=0
 br_removed=0; br_skipped_unmerged=0; br_skipped_recent=0
 rb_removed=0; rb_skipped_pr=0; rb_skipped_nogh=0; rb_skipped_recent=0
 sim_removed=0; sim_skipped_lock=0; dd_removed=0; avd_removed=0; avd_skipped_lock=0
@@ -427,6 +464,7 @@ process_wt() {
     # 的重驗**之前**——Pen 狀態不是被競態的對象，先探完再重驗，重驗到 act() 之間只剩審計那一次 git status
     # （與重驗同級的快速呼叫），M4-c 的「一瞬間」才成立。
     pen_guard "$w" "$b" "${name}${temp_tag}" || return
+    rescue_evidence "$w" "$b" "${name}${temp_tag}" || return   # LS-682：同樣放在重驗之前
     # M4-c：刪除前立即重驗一次（縮小 TOCTOU 窗——初次判定到這裡之間，理論上可能有別的行程
     # 對同一個 worktree 動了手腳；重驗不能完全消除窗口，但把窗口縮到「重驗到 act() 之間」這
     # 一瞬間，比原本「整個掃描過程」小得多）。
@@ -473,6 +511,7 @@ process_wt() {
       # worktree 落下第一個 commit，has_real_history 翻成 true、tip 也離開 base；只看 dirty 看不見它（commit 後
       # worktree 反而是乾淨的），branch -D 會把未推送的 commit 連 reflog 一起帶走（merge-review R1 實跑重現）。
       pen_guard "$w" "$b" "${name}${temp_tag}" || return
+      rescue_evidence "$w" "$b" "${name}${temp_tag}" || return   # LS-682：同樣放在重驗之前
       local dirty2
       dirty2=$(worktree_status "$w")
       if has_real_history "$b" || ! is_merged_ref "$b" || { [ -n "$dirty2" ] && { [ "$FORCE" -ne 1 ] || ! has_only_whitelisted_residue "$dirty2"; }; }; then
@@ -711,7 +750,7 @@ if [ "$rb_removed" -gt 0 ]; then
 fi
 echo "== (e) 附屬資源（指名 LS-<n>：專屬模擬器 LS-<n>-*＋DerivedData WorkspacePath 指向該票；worktree 仍留在磁碟則不動；LS-176）"
 [ -n "$OUT_E" ] && printf '%s' "$OUT_E" || echo "  （無略過項；動作見上方 act 輸出）"
-echo "== 摘要（${MODE}）：worktree ${wt_removed}／本機分支 ${br_removed}／遠端分支 ${rb_removed}／專屬模擬器 ${sim_removed}／DerivedData ${dd_removed}／Android AVD ${avd_removed}（略過：worktree dirty ${wt_skipped_dirty}、worktree 未併入 ${wt_skipped_unmerged}、worktree 太新 ${wt_skipped_recent}、worktree 重驗生變 ${wt_skipped_race}、worktree Pen 開著 ${wt_skipped_pen}、本機分支未併入 ${br_skipped_unmerged}、本機分支太新 ${br_skipped_recent:-0}、遠端無法確認或有 PR $((rb_skipped_pr + rb_skipped_nogh))、遠端太新 ${rb_skipped_recent:-0}、專屬模擬器鎖中 ${sim_skipped_lock}、AVD 鎖中 ${avd_skipped_lock}）"
+echo "== 摘要（${MODE}）：worktree ${wt_removed}／本機分支 ${br_removed}／遠端分支 ${rb_removed}／專屬模擬器 ${sim_removed}／DerivedData ${dd_removed}／Android AVD ${avd_removed}（略過：worktree dirty ${wt_skipped_dirty}、worktree 未併入 ${wt_skipped_unmerged}、worktree 太新 ${wt_skipped_recent}、worktree 重驗生變 ${wt_skipped_race}、worktree Pen 開著 ${wt_skipped_pen}、worktree 證據搬不成 ${wt_skipped_evidence}、本機分支未併入 ${br_skipped_unmerged}、本機分支太新 ${br_skipped_recent:-0}、遠端無法確認或有 PR $((rb_skipped_pr + rb_skipped_nogh))、遠端太新 ${rb_skipped_recent:-0}、專屬模擬器鎖中 ${sim_skipped_lock}、AVD 鎖中 ${avd_skipped_lock}）"
 if [ "$MODE" = dry-run ]; then
   echo "（dry-run：以上為將執行的動作，尚未做任何變更；加 --apply 實際執行）"
 fi

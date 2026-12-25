@@ -10,6 +10,9 @@
 # merge-review success 的 head 併不進 development／main（gh pr merge 被拒）、沒有的 SHA 推不上 test／main（GH006）；head 再 push
 # 舊 status 不隨新 SHA 走＝自動要求重審。development 只 PATCH required_status_checks（require PR 與其餘設定不動）。
 # 冪等：重跑結果相同。
+# bootstrap（LS-682）：分支完全沒有保護（GET 回 404「Branch not protected」——repo 重建／改可見性後會發生）時沒有現況可改，
+# 直接以本檔規格整份 PUT（十一個 context 同 test／main；development 另帶 require PR、核准數 0），再走同一套回讀驗證。
+# 其他 GET 失敗（分支不存在、沒權限、網路）照舊 exit 2，不套用。
 #
 # 用法：protection-apply.sh <development|test|main> [--dry-run] [--out <dir>]
 #   --dry-run  只 GET 現況＋印將套用的 JSON，不 PUT／PATCH
@@ -76,8 +79,10 @@ CHECKS_OK='(.required_status_checks.strict | not)
     and ([.required_status_checks.checks[] | select(.context != "merge-review") | .app_id] | all(. == 15368))
     and ([.required_status_checks.checks[] | select(.context == "merge-review") | .app_id] | all(. == null or . == -1))'
 verify() {  # 回讀是否等於目標狀態
+  local pr_ok='.required_pull_request_reviews == null'
+  if [ "$branch" = development ]; then pr_ok='.required_pull_request_reviews.required_approving_review_count == 0'; fi
   case "$MODE" in
-    put) jq -e "(.required_pull_request_reviews == null)
+    put) jq -e "(${pr_ok})
       and .enforce_admins.enabled
       and (.allow_force_pushes.enabled | not)
       and (.allow_deletions.enabled | not)
@@ -95,11 +100,18 @@ verify() {  # 回讀是否等於目標狀態
   esac
 }
 
-gh api "$EP" > "$before" || { echo "✗ protection-apply：GET ${EP} 失敗（未登入？分支沒有保護規則？）" >&2; exit 2; }
+BOOTSTRAP=0
+if ! gh api "$EP" > "$before"; then
+  if jq -e '(.status | tostring) == "404" and .message == "Branch not protected"' "$before" >/dev/null 2>&1; then
+    BOOTSTRAP=1; MODE=put
+  else
+    echo "✗ protection-apply：GET ${EP} 失敗（未登入？分支不存在？沒有 admin 權限？）" >&2; exit 2
+  fi
+fi
 echo "== branch protection ${branch}"
-echo "  before: $(summary "$before")"
+if [ "$BOOTSTRAP" -eq 1 ]; then echo "  before: （沒有任何保護 → bootstrap：以本檔規格整份 PUT）"; else echo "  before: $(summary "$before")"; fi
 
-# test／main（PUT）的 checks 段；development 不用這份——由 before 產生、只加 merge-review（見 patch）
+# PUT（test／main，與三個分支的 bootstrap）的 checks 段；development 平常不用這份——由 before 產生、只加 merge-review（見 patch）
 CHECKS_JSON='{
     "strict": false,
     "checks": [
@@ -118,11 +130,15 @@ CHECKS_JSON='{
   }'
 case "$MODE" in
   put)
+    reviews=null
+    if [ "$branch" = development ]; then
+      reviews='{"required_approving_review_count": 0, "dismiss_stale_reviews": false, "require_code_owner_reviews": false}'
+    fi
     cat > "$request" <<EOF
 {
   "required_status_checks": ${CHECKS_JSON},
   "enforce_admins": true,
-  "required_pull_request_reviews": null,
+  "required_pull_request_reviews": ${reviews},
   "restrictions": null,
   "required_linear_history": false,
   "allow_force_pushes": false,
@@ -145,7 +161,7 @@ sed 's/^/    /' "$request"
 echo "  可推送者（collaborators 有 push 權限；user-owned repo 無 restrictions 可設）："
 gh api "repos/{owner}/{repo}/collaborators" --jq '.[] | select(.permissions.push) | "    \(.login) admin=\(.permissions.admin)"' 2>/dev/null || echo "    （collaborators 讀取失敗）"
 
-if verify "$before"; then echo "  現況已等於目標（冪等：重跑不改變）"; fi
+if [ "$BOOTSTRAP" -eq 0 ] && verify "$before"; then echo "  現況已等於目標（冪等：重跑不改變）"; fi
 if [ "$DRY" -eq 1 ]; then
   echo "  --dry-run：未套用。證據：${before}、${request}"
   exit 0
