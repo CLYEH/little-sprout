@@ -163,7 +163,7 @@ struct CreateAlbumView: View {
         } label: {
             Text("取消")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity)
                 // 同 `CreateChildView.footer`「之後再說」鈕既有修法：稿面 `cmp/Button Text`
                 // 的 `$ctl-pad-tap`（9.5）量出來低於 44pt 下限，改用較大內距撐大點擊區。

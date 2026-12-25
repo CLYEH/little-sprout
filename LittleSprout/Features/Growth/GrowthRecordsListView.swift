@@ -260,7 +260,7 @@ struct GrowthRecordsListView: View {
             } label: {
                 Text("重新載入")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsAccent)
                     .frame(minHeight: 48)
             }
         }

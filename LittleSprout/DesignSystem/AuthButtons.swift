@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `cmp/Button Primary`：實心 accent，全 app「一畫面一 accent」的唯一主要動作。
+/// `cmp/Button Primary`（`KQFqi`；AX 變體 `YWBav`）：柔粉底深玫瑰字，全 app「一畫面一」的唯一主要動作。
 struct PrimaryButton: View {
     /// LS-313：改為可選——02 新增／編輯量測 sheet 的「儲存」鈕（Notes `mmyXk` i-7）拿掉裝飾性
     /// 的 check 圖示，改純文字。`nil`＝不畫 `Image`（既有呼叫端一律傳非 nil 字串，行為不變）。
@@ -13,48 +13,53 @@ struct PrimaryButton: View {
     var loadingTitle = "正在處理…"
     let action: () -> Void
 
-    /// LS-445（LS-442 C1a）：稿 `OKSJI` h=60 由內容 25 推出，iOS 內容只有 22（icon 框）→ 光靠
-    /// `controlPaddingCTA` 17.5×2 只有 57。用 `minHeight` **下限**補回稿面意圖、不是固定高：
-    /// AX 字級下內容與 padding 自己長高（AX3 約 83），下限不介入。
-    static let minHeight: CGFloat = 60
-    /// LS-445（LS-442 C2a）：稿 700；主鈕應比次要鈕（`.lead medium`）重一級。
-    static let labelWeight: Font.Weight = .bold
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// `KQFqi` h=52。用 `minHeight` **下限**、不是固定高：AX 字級下內容與 padding 自己長高。
+    static let minHeight: CGFloat = 52
+    /// `KQFqi` 按鈕字 600。
+    static let labelWeight: Font.Weight = .semibold
+
+    /// 一般字級 `KQFqi` 10、AX 字級 `YWBav` 16。
+    static func verticalPadding(_ size: DynamicTypeSize) -> CGFloat {
+        size.isAccessibilitySize ? AppSpacing.controlPaddingCTAAccessibility : AppSpacing.controlPaddingCTA
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: AppSpacing.label) {
                 if isLoading {
-                    ProgressView().tint(Color.lsOnAccent)
+                    ProgressView().tint(Color.lsOnPrimary)
                 } else if let icon {
                     Image(systemName: icon).appIconFrame(.medium)
                 }
                 Text(isLoading ? loadingTitle : title).appFont(.body, weight: Self.labelWeight)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, AppSpacing.controlPaddingCTA)
+            .padding(.vertical, Self.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
             .frame(minHeight: Self.minHeight)
         }
-        .foregroundStyle(Color.lsOnAccent)
-        .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+        .primaryButtonSurface()
         .disabled(isLoading)
     }
 }
 
 /// iPad 相簿詳情「行內」加照片鈕的 label（稿 `RbEqx` 是 `OKSJI` 的 ref、`width:fit_content`）。
-/// LS-445 R2（merge-review M1／m1）：與 `PrimaryButton` 同一套——bold、`controlPaddingCTA`
-/// 垂直 padding（AX 字級由 padding 撐高）、`minHeight` 60 下限；抽成獨立 View 讓渲染測試不用
-/// 建整個 `AlbumDetailView`。`PrimaryButton` 固定 `maxWidth: .infinity`，這裡不滿版。
+/// LS-445 R2（merge-review M1／m1）：與 `PrimaryButton` 同一套——字重、垂直 padding（AX 字級由
+/// padding 撐高）、`minHeight` 下限；抽成獨立 View 讓渲染測試不用建整個 `AlbumDetailView`。`PrimaryButton` 固定 `maxWidth: .infinity`，這裡不滿版。
 struct InlinePrimaryButtonLabel: View {
     let icon: String
     let title: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: AppSpacing.label) {
             Image(systemName: icon).appIconFrame(.medium)
             Text(title).appFont(.body, weight: PrimaryButton.labelWeight)
         }
-        .padding(.vertical, AppSpacing.controlPaddingCTA)
+        .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
         .padding(.horizontal, AppSpacing.item)
         .frame(minHeight: PrimaryButton.minHeight)
         .contentShape(Rectangle())
@@ -63,12 +68,14 @@ struct InlinePrimaryButtonLabel: View {
 
 /// 滿寬主鈕的 label（LS-462，LS-454 C1a；稿 `OKSJI`）：給 `NavigationLink`／`ShareLink`／自帶 label 的
 /// `Button` 用——這些呼叫端不能直接用 `PrimaryButton`（它包的是帶 `action` 的 `Button`），過去各自手刻
-/// 「bold＋`controlPaddingCTA`」而沒有 `minHeight` 下限，所以停在 57（比 `PrimaryButton` 的 60 矮 3pt）。
-/// 這裡與 `PrimaryButton` 共用同一組常數（bold、`controlPaddingCTA`、水平 20、`minHeight` 下限 60、
-/// accent 底、`radiusMedium`），AX 字級下限不介入、由 padding 撐高。`icon` 為 `nil`＝純文字。
+/// 樣式而沒有 `minHeight` 下限，所以比 `PrimaryButton` 矮。這裡與 `PrimaryButton` 共用同一組常數
+/// （字重、垂直 padding、水平 20、`minHeight` 下限、`primaryButtonSurface`），AX 字級下限不介入、
+/// 由 padding 撐高。`icon` 為 `nil`＝純文字。
 struct PrimaryButtonLabel: View {
     var icon: String?
     let title: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: AppSpacing.label) {
@@ -78,11 +85,10 @@ struct PrimaryButtonLabel: View {
             Text(title).appFont(.body, weight: PrimaryButton.labelWeight)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, AppSpacing.controlPaddingCTA)
+        .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
         .padding(.horizontal, 20)
         .frame(minHeight: PrimaryButton.minHeight)
-        .foregroundStyle(Color.lsOnAccent)
-        .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+        .primaryButtonSurface()
         .contentShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
     }
 }
@@ -100,9 +106,9 @@ enum WelcomeButtonTitle {
     }
 }
 
-/// `cmp/Button Secondary`：無填色、`$control-line` 外框——次要動作樣式，不是停用樣式
-/// （Handoff Notes 通用節「全稿『看起來不能用』掃描」）。`isDimmed` 對應 01b 登入中時
-/// Google／Email 鍵轉 `$surface-2` 的暫時態，不是永久的 disabled 視覺語彙。
+/// `cmp/Button Secondary`（`o9DR9i`）：白底、深玫瑰字、`control-line` 外框——次要動作樣式，不是停用
+/// 樣式（Handoff Notes 通用節「全稿『看起來不能用』掃描」）。`isDimmed` 對應 01b 登入中時
+/// Google／Email 鍵轉灰的暫時態，不是永久的 disabled 視覺語彙。
 ///
 /// 字級／字重：預設照稿 `XggYA`（`.body` 半粗 600，LS-450／LS-449 C1a），全 app 其餘呼叫端吃預設。
 /// 歡迎頁登入三鈕是具名豁免（tokens.md 具名豁免⑦）：官方 `SignInWithAppleButton` 不開放自訂字型
@@ -114,7 +120,11 @@ struct SecondaryButton: View {
     var isDimmed = false
     var labelToken: AppFontToken = .body
     var labelWeight: Font.Weight = .semibold
+    /// `o9DR9i` h=48；歡迎頁傳 56 對齊 Apple 官方鈕。
+    var minHeight: CGFloat = 48
     let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
@@ -126,18 +136,11 @@ struct SecondaryButton: View {
                     .accessibilityLabel(WelcomeButtonTitle.cleaned(title))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, AppSpacing.controlPaddingMedium)
+            .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
+            .frame(minHeight: minHeight)
         }
-        .foregroundStyle(Color.lsTextPrimary)
-        .background(
-            isDimmed ? Color.lsSurface2 : Color.clear,
-            in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-        )
+        .secondaryButtonSurface(isDimmed: isDimmed)
         .disabled(isDimmed)
     }
 }
@@ -169,7 +172,7 @@ struct GoogleSignInButton: View {
         }
         .foregroundStyle(Color.lsGoogleForeground)
         .background(
-            isDimmed ? Color.lsSurface2 : Color.lsGoogleBackground,
+            isDimmed ? Color.lsBackground : Color.lsGoogleBackground,
             in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
         )
         .overlay(

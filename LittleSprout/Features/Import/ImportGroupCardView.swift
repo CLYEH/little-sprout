@@ -228,6 +228,7 @@ struct ImportGroupCardView: View {
 struct ImportGroupDatePickerSheet: View {
     @Binding var selection: Date
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: AppSpacing.block) {
@@ -243,14 +244,10 @@ struct ImportGroupDatePickerSheet: View {
             } label: {
                 Text("完成")
                     .appFont(.body, weight: .bold)
-                    .foregroundStyle(Color.lsTextPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppSpacing.controlPaddingCTA)
-                    .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                            .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-                    )
+                    .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
+                    .frame(minHeight: 48)
+                    .secondaryButtonSurface()
             }
         }
         .padding(AppSpacing.screenPad)

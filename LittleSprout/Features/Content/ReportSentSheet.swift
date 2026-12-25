@@ -30,9 +30,8 @@ struct ReportSentSheet: View {
             } label: {
                 Text("完成")
                     .appFont(.body, weight: .bold)
-                    .foregroundStyle(Color.lsOnAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+                    .primaryButtonSurface()
             }
             .padding(.horizontal, AppSpacing.screenPad)
             .padding(.bottom, AppSpacing.section)

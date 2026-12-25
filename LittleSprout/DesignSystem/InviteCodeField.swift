@@ -78,7 +78,7 @@ struct InviteCodeField: View {
 
     private func borderColor(isCurrent: Bool) -> Color {
         if isError { return .lsDanger }
-        return isCurrent ? .lsAccent : .lsBorder
+        return isCurrent ? .lsAccent : .lsControlLine
     }
 
     private func borderWidth(isCurrent: Bool) -> CGFloat {

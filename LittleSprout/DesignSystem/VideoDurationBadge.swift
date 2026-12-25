@@ -10,22 +10,13 @@ import SwiftUI
 /// 資訊（`PhotoCardView` 既有的 `.accessibilityHidden(true)` 慣例），視覺徽章本身不需要、
 /// 也不該隨字級放大，放大只會讓本來就窄的縮圖格更容易溢出。
 ///
-/// 稿面量到的規格（`Video Badge` frame，`resolveVariables:false` 讀到的是 `$sp-tight`／
-/// `$radius-full`／`$on-photo` 這些既有 token，只有 fill／padding 垂直值是稿面自己的字面值）：
-/// - `fill: #2B141CBF` ＝ `$text-primary`（`print-ink`，同一個十六進位值）疊 75%
-///   （`0xBF / 255 ≈ 0.749`）——不是黑色，是印墨色。
-/// - `padding: [2, "$sp-tight"]`（垂直 2、水平 `AppSpacing.tight`＝6）、`gap: "$sp-tight"`
-///   （圖示與文字間距）、`cornerRadius: "$radius-full"`（＝ `Capsule()`）。
-/// - `Play Icon` 12×12、`Duration Label` `fontSize: 12`／`fontWeight: 700`。
+/// 稿面量到的規格（`Video Badge` frame）：`padding: [2, "$sp-tight"]`（垂直 2、水平
+/// `AppSpacing.tight`＝6）、`gap: "$sp-tight"`、`cornerRadius: "$radius-full"`（＝ `Capsule()`）、
+/// `Play Icon` 12×12、`Duration Label` `fontSize: 12`／`fontWeight: 700`。
 ///
-/// merge-review `add3f2c1` M1（深色模式，R2 新引入的回歸）：底色曾經寫成
-/// `Color.lsTextPrimary.opacity(0.75)`——`text-primary` 是**會隨深色模式翻轉**的語意
-/// token（Any `#2B141C` 深墨 → Dark `#F6E3E5` 近白），但前景 `Color.lsOnPhoto` 是
-/// universal `#FBEBEC`（`on-photo.colorset` 沒有 dark 變體，見 `ColorTokens.swift` 檔頭
-/// 註解「畫在照片上的東西不該跟著外觀翻轉」）——深色模式下變成「近白字疊近白底」，對比
-/// 約 1.05:1，實質不可讀。改用 `Color.lsPrintInk`：`print-ink.colorset` 同樣是 universal
-/// `#2B141C`（與稿面字面值 `#2B141CBF` 同色），且**沒有 dark 變體**，跟 `on-photo` 是同一條
-/// 「畫在照片上、不隨外觀翻轉」規則的一對——深色模式下背景仍是深墨、對比不變。
+/// 底色是 `lsPhotoScrim`、字是 `lsOnPhoto`，兩者都不隨深色模式反轉。**墊底不得改用任何語意文字色**
+/// （`text-primary`／`print-ink`）：它們在深色是近白，會變成白字疊白底——這件事出過兩次
+/// （merge-review `add3f2c1` M1、LS-507 R1 B1），`PhotoBadgeContrastTests` 守住。
 ///
 /// fix/LS-130-video-badge-fallback：從 `PhotoCardView` 抽成共用元件，讓 `DiaryCardView`
 /// 的附照預覽縮圖也能用同一套樣式——修 QA R2 FAIL（`a999c9af`）：無縮圖舊影片在時間軸日記卡
@@ -53,7 +44,7 @@ struct VideoDurationBadge: View {
         .foregroundStyle(Color.lsOnPhoto)
         .padding(.horizontal, AppSpacing.tight)
         .padding(.vertical, Self.verticalPadding)
-        .background(Color.lsPrintInk.opacity(0.75), in: Capsule())
+        .background(Color.lsPhotoScrim, in: Capsule())
         // R2 二輪自測發現：貼在 ~99pt 的日記卡預覽格時，就算 12pt 也會被外層
         // `HStack { badge; Spacer(minLength: 0) }` 的寬度提案擠壓、`Text` 用 `.lineLimit(1)`
         // 的預設收縮行為把「影片 12:34」截斷成「影片 12:…」（accessibility value 仍是完整

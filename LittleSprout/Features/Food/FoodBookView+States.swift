@@ -41,6 +41,7 @@ extension FoodBookView {
         } label: {
             Text("重新載入")
                 .appFont(.body, weight: .semibold)
+                .foregroundStyle(Color.lsAccent)
                 .frame(minHeight: 48)
         }
     }

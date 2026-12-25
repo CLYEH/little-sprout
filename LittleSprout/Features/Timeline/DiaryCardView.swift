@@ -28,7 +28,7 @@ struct DiaryCardView: View {
     var onOpenComments: () -> Void = {}
 
     /// merge-review `443ec21a` i2（既有 LS-126 幾何缺陷，本輪順手修——同一 surface，QA 會
-    /// 撞到）：`previewPhotosRow` 真正可用的內容寬（已扣掉 `insetCard` 左右 padding），由
+    /// 撞到）：`previewPhotosRow` 真正可用的內容寬（已扣掉 `cardPadding` 左右 padding），由
     /// **呼叫端（`TimelineView`）算好傳進來**，不是這裡自己用 `GeometryReader` 猜。
     ///
     /// merge-review R3（`add3f2c1` m1）：原本在這裡用 `GeometryReader` 自我量寬的三版寫法
@@ -80,22 +80,9 @@ struct DiaryCardView: View {
                 onOpenComments: onOpenComments, onPaper: true
             )
         }
-        .padding(AppSpacing.insetCard)
+        .padding(AppSpacing.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // LS-446（LS-442 C3a，稿 `qtCd7`）：整張紙面——`print-paper` 底＋`paper-edge` 外擴 1pt 紙緣＋
-        // `paper-shadow` 落影（0／3，blur 12＝SwiftUI radius 6），與食物卡（`FoodFirstCardView`）、
-        // 照片印品同材質；深色紙仍是淺紙（#E8D9D4），內文／署名／互動列全走不隨主題的紙上墨色。
-        .background {
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                .fill(Color.lsPrintPaper)
-                .shadow(color: .lsPaperShadow, radius: 6, x: 0, y: 3)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge + 1)
-                .strokeBorder(Color.lsPaperEdge, lineWidth: 1)
-                .padding(-1)
-                .accessibilityHidden(true)
-        }
+        .lsCardShell()
     }
 
     /// LS-447（LS-442 C4a，稿 `kmbyt`／`YXnTc`）：署名在內文與照片列之後落款——1pt `paper-rule` 線（稿
@@ -342,7 +329,7 @@ private extension View {
         timelineStore: .preview(),
         familyStore: .preview(),
         refId: UUID(),
-        previewRowWidth: 320 - 2 * AppSpacing.insetCard
+        previewRowWidth: 320 - 2 * AppSpacing.cardPadding
     )
     .padding()
 }

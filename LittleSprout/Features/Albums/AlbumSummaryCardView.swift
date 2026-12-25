@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// 相簿 tab 首頁卡片（`cmp/Card Album`，LS-165 依 LS-142 稿）——沖印品母題封面＋Caption
+/// 相簿 tab 首頁卡片（`cmp/Card Album`，LS-165 依 LS-142 稿）——封面＋Caption
 /// （相簿名＋張數）＋Signature Line（署名列）＋扇影厚度分級。
 ///
-/// 與 `LittleSprout/DesignSystem/PrintPhotoCard.swift` 結構相似（白邊＋角托＋染料池）但另建
-/// 一份小型版本，不重用該元件——同 `AvatarPrintCard` 文件註解的既有理由：這裡的「紙」要往下
-/// 延伸包住 Caption／Signature 兩行文字（角托落在整張卡片最下緣，不是只包住照片本身，見
-/// LS-142 Handoff Notes `piK2I`／核可頁截圖 `puHZ5.png`），`PrintPhotoCard` 本身的
-/// `imprintRow` 固定印 "SPROUT DAY" 品牌字樣、不接受任意內容，形狀對不上。
+/// 與 `LittleSprout/DesignSystem/PrintPhotoCard.swift` 同一個卡殼（`lsCardShell`），但另建一份，
+/// 不重用該元件：這裡要帶扇影與 Caption／Signature 兩行文字（LS-142 Handoff Notes `piK2I`）。
 ///
 /// `cardWidth` 由呼叫端（`AlbumsView`）量好傳入，不在這裡用 `GeometryReader` 自我量寬——同
 /// `DiaryCardView.previewRowWidth` 文件註解點名的既有陷阱（子節點固定寬會把自我量測撐大）。
@@ -19,7 +16,6 @@ struct AlbumSummaryCardView: View {
     let taggedChildren: [Child]
     let cardWidth: CGFloat
     var photoHeight: CGFloat = 184
-    var cornerSize: CGFloat = PrintPhotoCardMetrics.cornerSize
     /// 已解碼影像，優先於 `album.cover`；給單元測試注入「載入完成」的封面用（`AsyncImage` 在單元測試宿主載不起來）。
     /// 同 `PrintPhotoCard.coverImage`。
     var coverImage: Image?
@@ -57,19 +53,13 @@ struct AlbumSummaryCardView: View {
     private var printCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             photo
-            // LS-389（LS-372 Notes `SLL6R` ①）：Caption／Signature 在 printEdge 之內再內縮
-            // `$sp-group`，字起點離紙左緣 20、避開左下角染料池最暗處，並與日記卡 `$inset-card`
-            // 同軸；照片不動。
+            // 字起點＝卡左緣 `cardPadding`（12），與日記卡同軸；照片不內縮。
             captionBlock
-                .padding(.horizontal, AppSpacing.group)
+                .padding(.horizontal, AppSpacing.cardPadding)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, AppSpacing.printEdge)
-        .padding(.horizontal, AppSpacing.printEdge)
         .padding(.bottom, AppSpacing.printEdgeBottom)
-        .background(mountPoolGlow.clipped())
-        .background(Color.lsPrintPaper)
-        .overlay(PhotoCornerOverlay(size: cornerSize))
+        .lsCardShell()
     }
 
     /// LS-405：照片窗以**固定高度的底色為本體**、影像與占位圖放 `overlay` 再裁切——與 `PrintPhotoCard.photo`
@@ -119,36 +109,6 @@ struct AlbumSummaryCardView: View {
                 children: taggedChildren, asOf: Date(), fontToken: .meta, monospacedDigit: true, personSpacing: 0
             )
         }
-    }
-
-    private var mountPoolGlow: some View {
-        GeometryReader { proxy in
-            let diameter = PrintPhotoCardMetrics.mountPoolDiameter(cornerSize: cornerSize)
-            ZStack {
-                glow(diameter: diameter, opacity: PrintPhotoCard.MountPoolOpacity.card.topLeading)
-                    .position(x: 0, y: 0)
-                glow(diameter: diameter, opacity: PrintPhotoCard.MountPoolOpacity.card.topTrailing)
-                    .position(x: proxy.size.width, y: 0)
-                glow(diameter: diameter, opacity: PrintPhotoCard.MountPoolOpacity.card.bottomLeading)
-                    .position(x: 0, y: proxy.size.height)
-                glow(diameter: diameter, opacity: PrintPhotoCard.MountPoolOpacity.card.bottomTrailing)
-                    .position(x: proxy.size.width, y: proxy.size.height)
-            }
-        }
-    }
-
-    private func glow(diameter: CGFloat, opacity: Double) -> some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [Color.lsMountPool.opacity(opacity), Color.lsMountPoolFade],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: diameter / 2
-                )
-            )
-            .frame(width: diameter, height: diameter)
-            .allowsHitTesting(false)
     }
 }
 

@@ -130,14 +130,14 @@ struct FoodRecordDetailView: View {
         }
     }
 
-    /// Food Identity（`zHcDG`）：貼紙 96（iPad 120）＋食物名 `$fs-display` 700／類別 `$fs-body` `$text-secondary`；
+    /// Food Identity（`zHcDG`）：貼紙 96（iPad 120）＋食物名 26pt（`.figure`）700／類別 `$fs-body` `$text-secondary`；
     /// AX3 直排（`v63xG`，gap `$sp-label`）。
     @ViewBuilder
     private var identity: some View {
         let sticker = FoodStickerImage(foodID: item.id, size: isRegular ? 120 : 96, isGrayscale: false)
         let texts = VStack(alignment: .leading, spacing: AppSpacing.tight) {
             Text(item.nameZh)
-                .appFont(.display, weight: .bold)
+                .appFont(.figure, weight: .bold)
                 .foregroundStyle(Color.lsTextPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("foodRecordDetail.title")
@@ -263,6 +263,7 @@ struct FoodRecordDetailView: View {
                 } label: {
                     Text("重新載入")
                         .appFont(.body, weight: .semibold)
+                        .foregroundStyle(Color.lsAccent)
                         .frame(minHeight: 48)
                 }
             }

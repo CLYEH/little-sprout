@@ -1,9 +1,7 @@
 import SwiftUI
 
 /// LS-166（`design/littlesprout.pen` `LS-142 / 15 相簿詳情`）：相簿詳情瀑布流照片牆——每格是
-/// 「白邊＋四角托」的沖印品（沿 `cmp/Photo Print`／`PhotoCornerOverlay` 既有母題，票文範圍 1），
-/// 真實比例混排，不裁切。深色與亮色同幾何——`$print-paper`／角托顏色本身已隨深色模式換墨，
-/// 這裡不需要另外分支。
+/// 帶白邊的卡（`lsCardShell`），真實比例混排，不裁切。深色與亮色同幾何。
 ///
 /// 用 `HStack{ForEach 欄}{LazyVStack{ForEach 格}}` 而不是 `MasonryPhotoWallView`（LS-126
 /// 日記詳情）那種 `ZStack`＋絕對定位——`AlbumPhotoGridLayout.place` 只回傳「每欄依序放哪些
@@ -36,24 +34,11 @@ struct AlbumPhotoGridView: View {
     }
 }
 
-/// 一格「白邊＋四角托」沖印品——同 `AlbumSummaryCardView.printCard`／`PrintPhotoCard` 的紙面
-/// 母題結構，但這格**沒有 Caption／Imprint Row**（Notes `kHDk4` `vfPjM`：「空白 caption 型
-/// 印品」），下緣白邊因此刻意留 32（`AlbumPhotoGridLayout.photoPaddingBottom`）而不是一般的
-/// 8，讓角托依通式 `printH − 21` 落在 Notes 實測的 `wrapH + 19` 位置（見該型別文件註解）。
+/// 一格帶白邊的照片卡，**沒有 Caption／Imprint Row**（Notes `kHDk4` `vfPjM`：「空白 caption 型
+/// 印品」），下緣白邊刻意留 32（`AlbumPhotoGridLayout.photoPaddingBottom`）。
 private struct AlbumPhotoPrintCell: View {
     let photo: MediaContent
     let columnWidth: CGFloat
-
-    private static let cornerSize: CGFloat = PrintPhotoCardMetrics.cornerSize
-    /// Notes `kHDk4` `pVSXP` 板 `Print Cell` 節點四角染料池不透明度實測值——與
-    /// `PrintPhotoCard.MountPoolOpacity.welcome` 不同（那組服務的是有 Caption 的沖印品），
-    /// 這格沒有 Caption、染料池比例跟著版面改變，因此另建一組本地常數，不重用既有 preset
-    /// （同 `AlbumSummaryCardView` 自己另建一份 `mountPoolGlow` 而不共用 `PrintPhotoCard`
-    /// 私有實作的既有理由，見該檔文件註解）。
-    private static let mountPoolTopLeading = 0.393
-    private static let mountPoolTopTrailing = 0.259
-    private static let mountPoolBottomLeading = 0.293
-    private static let mountPoolBottomTrailing = 0.197
 
     var body: some View {
         let photoHeight = AlbumPhotoGridLayout.photoHeight(forRatio: photo.aspectRatio, columnWidth: columnWidth)
@@ -65,9 +50,7 @@ private struct AlbumPhotoPrintCell: View {
             .padding(.horizontal, AlbumPhotoGridLayout.photoPaddingHorizontal)
             .padding(.bottom, AlbumPhotoGridLayout.photoPaddingBottom)
             .frame(width: columnWidth, alignment: .leading)
-            .background(mountPoolGlow.clipped())
-            .background(Color.lsPrintPaper)
-            .overlay(PhotoCornerOverlay(size: Self.cornerSize))
+            .lsCardShell()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(photo.type == .video ? "影片" : "照片")
             .accessibilityAddTraits(.isImage)
@@ -87,31 +70,6 @@ private struct AlbumPhotoPrintCell: View {
                 Color.lsSurface2
             }
         }
-    }
-
-    private var mountPoolGlow: some View {
-        GeometryReader { proxy in
-            let diameter = PrintPhotoCardMetrics.mountPoolDiameter(cornerSize: Self.cornerSize)
-            ZStack {
-                glow(diameter: diameter, opacity: Self.mountPoolTopLeading).position(x: 0, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolTopTrailing).position(x: proxy.size.width, y: 0)
-                glow(diameter: diameter, opacity: Self.mountPoolBottomLeading).position(x: 0, y: proxy.size.height)
-                glow(diameter: diameter, opacity: Self.mountPoolBottomTrailing)
-                    .position(x: proxy.size.width, y: proxy.size.height)
-            }
-        }
-    }
-
-    private func glow(diameter: CGFloat, opacity: Double) -> some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [Color.lsMountPool.opacity(opacity), Color.lsMountPoolFade],
-                    center: .center, startRadius: 0, endRadius: diameter / 2
-                )
-            )
-            .frame(width: diameter, height: diameter)
-            .allowsHitTesting(false)
     }
 }
 

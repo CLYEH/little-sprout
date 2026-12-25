@@ -318,8 +318,7 @@ struct ChildGrowthDetailView: View {
                 Button {
                     Task { await growthStore.refresh() }
                 } label: {
-                    Text("重新載入")
-                        .appFont(.body, weight: .semibold)
+                    Text("重新載入").appFont(.body, weight: .semibold).foregroundStyle(Color.lsAccent)
                         .frame(minHeight: 48)
                 }
             }

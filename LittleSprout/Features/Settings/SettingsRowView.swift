@@ -129,7 +129,8 @@ private struct PushToggleVisual: View {
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
-                    .fill(Color.white)
+                    // 深色的 `accent` 是淺粉，白圓鈕會看不出位置；`on-accent` 淺色仍是白、深色是深底。
+                    .fill(Color.lsOnAccent)
                     .padding(2)
                     .shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 1)
             }

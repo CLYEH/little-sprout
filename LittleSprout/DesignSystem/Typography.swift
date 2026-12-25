@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 設計語言 v3.3 的字級 token（Tokens 板「③ 字級」）。數值是 `size`（一般字級）的基準 pt；
+/// 字級 token。數值是 `size`（一般字級）的基準 pt（柔粉提案：頁標題 22、正文與必要動作 17、次要資訊 13；
+/// `otp`／`code` 提案沒有對應值，沿用 v3.3）；
 /// `relativeTo` 決定 Dynamic Type 怎麼縮放這個基準值（AX3 下大致對齊 Tokens 板列的 AX3 值，
 /// 但不逐一寫死——見 Handoff Notes 通用節「工具邊界」：SwiftUI 端用 `@ScaledMetric`／Dynamic
 /// Type 對應，不照抄 .pen 稿面的硬值）。
@@ -8,8 +9,10 @@ import SwiftUI
 /// `fs-imprint`（12pt，沖印廠牌壓印字）刻意不在這裡：那是唯一不吃 Dynamic Type 的一級
 /// （Handoff Notes 通用節），直接用 `.font(.system(size: 12))` 寫死。
 enum AppFontToken {
-    /// 34pt，畫面標題，每畫面最多 1 個。
+    /// 22pt，畫面標題（`cmp/Nav Header` `xA9mr`），每畫面最多 1 個。
     case display
+    /// 26pt，食物名稱與大數值（提案「成長大數值／食物名稱 26」）。
+    case figure
     /// 22pt，唯一主卡或區塊標題。
     case lead
     /// 17pt，正文／按鈕標籤／欄位值／清單列。
@@ -28,8 +31,8 @@ enum AppFontToken {
 
     var size: CGFloat {
         switch self {
-        case .display: 34
-        case .lead: 22
+        case .figure: 26
+        case .display, .lead: 22
         case .body, .note: 17
         case .meta: 13
         case .otp: 36
@@ -39,8 +42,8 @@ enum AppFontToken {
 
     var relativeStyle: Font.TextStyle {
         switch self {
-        case .display: .largeTitle
-        case .lead: .title2
+        case .figure: .title
+        case .display, .lead: .title2
         case .body, .note: .body
         case .meta: .footnote
         case .otp, .code: .largeTitle
@@ -59,7 +62,7 @@ enum AppFontToken {
     var maxScaledSize: CGFloat? {
         switch self {
         case .code: 72
-        case .display, .lead, .body, .note, .meta, .otp: nil
+        case .display, .figure, .lead, .body, .note, .meta, .otp: nil
         }
     }
 
