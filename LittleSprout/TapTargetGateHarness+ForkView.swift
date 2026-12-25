@@ -4,10 +4,13 @@ import SwiftUI
 extension TapTargetGateHarness {
     @MainActor
     @ViewBuilder
-    static func welcomeOrForkViewHost(for screen: TapTargetGateScreenName) -> some View {
+    static func entryHost(_ screen: TapTargetGateScreenName) -> some View {
         switch screen {
         case .forkViewNoFamily: ForkViewSignOutHost()
         case .familyLookupFailed: ForkViewSignOutHost(showsLookupFailed: true)
+        case .emailSignIn: NavigationStack { EmailSignInView(authStore: .preview()) { _ in } }
+        case .createFamily: NavigationStack { CreateFamilyView(familyStore: .preview()) }
+        case .joinCode: NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
         default: welcomeHost
         }
     }

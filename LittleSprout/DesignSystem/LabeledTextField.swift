@@ -22,13 +22,16 @@ struct LabeledTextField: View {
     /// LS-158：QA e2e（`LittleSproutUITests/QA`）找輸入框用的 identifier（值見 `QAAccessibilityID`）；
     /// 掛在裡面的 `TextField` 本體，不掛外層 `VStack`（容器不是 accessibility element）。nil＝不掛。
     var accessibilityIdentifier: String?
+    /// LS-685：進入流程的 `cmp/Text Field / Hint 17`（`rtKjT`）——標籤半粗、輸入框 52 高、內距 12／16、
+    /// 框 1pt。其他畫面維持原尺寸（留給各自的改版批次）。
+    var usesEntryMetrics = false
 
     @State private var isPasswordRevealed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
             Text(label)
-                .appFont(.body)
+                .appFont(.body, weight: usesEntryMetrics ? .semibold : .regular)
                 .foregroundStyle(Color.lsTextPrimary)
 
             fieldRow
@@ -61,7 +64,11 @@ struct LabeledTextField: View {
                 if isSecure && !isPasswordRevealed {
                     SecureField(placeholder, text: $text)
                 } else {
-                    TextField(placeholder, text: $text)
+                    // 系統預設的 placeholder 灰在白底只有約 2:1；稿面是 `text-secondary`。
+                    TextField(
+                        placeholder, text: $text,
+                        prompt: usesEntryMetrics ? Text(placeholder).foregroundStyle(Color.lsTextSecondary) : nil
+                    )
                 }
             }
             .keyboardType(keyboardType)
@@ -98,13 +105,16 @@ struct LabeledTextField: View {
         }
         .appFont(.body)
         .foregroundStyle(Color.lsTextPrimary)
-        .padding(.horizontal, AppSpacing.insetCard)
-        .padding(.vertical, AppSpacing.controlPaddingMedium)
-        .frame(minHeight: 60)
+        .padding(.horizontal, usesEntryMetrics ? AppSpacing.item : AppSpacing.insetCard)
+        .padding(.vertical, usesEntryMetrics ? AppSpacing.group : AppSpacing.controlPaddingMedium)
+        .frame(minHeight: usesEntryMetrics ? 52 : 60)
         .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
         .overlay(
             RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                .strokeBorder(isError ? Color.lsDanger : Color.lsControlLine, lineWidth: isError ? 2 : 1.5)
+                .strokeBorder(
+                    isError ? Color.lsDanger : Color.lsControlLine,
+                    lineWidth: isError ? 2 : (usesEntryMetrics ? 1 : 1.5)
+                )
         )
     }
 }

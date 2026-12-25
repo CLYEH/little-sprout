@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// LS-18 / 04 首次進入三岔路（含 04-iPad）：已登入但還沒有家庭的使用者，選擇「我有邀請碼」
-/// （整張卡可點，導去輸入邀請碼——06／06d，見 `JoinCodeView`／`JoinWaitingView`，LS-108）或
+/// （卡內「輸入邀請碼」鈕，導去輸入邀請碼——06／06d，見 `JoinCodeView`／`JoinWaitingView`，LS-108）或
 /// 「我要自己建立家庭」（05，見 `CreateFamilyView`）。
 ///
-/// 版式依 `design/littlesprout.pen` frame `RxXvq`（iPhone）／`RHhJ1`（iPad）：LS-46 R11
-/// 進場條件①「04 三岔路：主次已反轉，含照片的主大卡整張可點；『我要自己建立家庭』是底部一條
-/// 列」（LS-18 comment `31d6e4e1` 未列出，但 Handoff Notes「N LS-18 家庭」i0 段有記載）。
+/// 版式依柔粉提案板「C / 17 三岔路」（`T1tn3h`）與「A11y / 17 三岔路 · AX3」（`D6cYC`，LS-685）：
+/// 卡片本身不可點、動作是卡內獨立按鈕（LS-511 D2a）；大字級藏家人照片、「登出」接在內容末端。
+/// iPad 雙欄沿用原版面（提案稿沒有 iPad 板）。
 ///
 /// **LS-193 merge-review R1 M2**：`childrenStore`／`timelineStore`／`albumsStore`／`eulaStore`／
 /// `accountAPIClient` 五個新參數只給 `suspendedFooter`（停權／註冊關閉出口）用，非本票原本範圍
@@ -40,7 +40,7 @@ struct ForkView: View {
     @State var isSigningOut = false
     @State var signOutErrorMessage: String?
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -53,6 +53,7 @@ struct ForkView: View {
                     }
                 }
             }
+            .entryStatusBarBackdrop()
             .appBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) { pinnedSignOutBar }
             .toolbar(.hidden, for: .navigationBar)
@@ -140,126 +141,90 @@ struct ForkView: View {
 
     // MARK: - Compact (iPhone)
 
+    private var isAccessibilityLayout: Bool { dynamicTypeSize.isAccessibilitySize }
+
     private var compactLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
             headerSection
-            joinCard
-                .padding(.top, AppSpacing.block)
+            joinCard(showsPhoto: !isAccessibilityLayout)
+                .padding(.top, AppSpacing.block + AppSpacing.label)
             footerSection
                 .padding(.top, AppSpacing.item)
             suspendedFooter
                 .padding(.top, AppSpacing.item)
+            if isAccessibilityLayout {
+                signOutFooter(pinned: false)
+            }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, AppSpacing.screenPad)
-        .padding(.top, AppSpacing.block)
+        .padding(.horizontal, AppSpacing.entryPad)
+        .padding(.top, isAccessibilityLayout ? AppSpacing.item : AppSpacing.section + AppSpacing.item)
+        .padding(.bottom, AppSpacing.item)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var joinCard: some View {
-        Button {
-            Task { await navigateToJoinFlow() }
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                PrintPhotoCard(
-                    photoHeight: 200,
-                    showsImprint: false,
+    /// `cmp/Card Join`（`d6iK9`；AX3 `vJu6R`）：卡片不可點，動作是卡內的獨立主鈕。
+    private func joinCard(showsPhoto: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if showsPhoto {
+                EntryPhoto(
                     imageName: "JoinParents",
+                    height: 160,
+                    focusY: 0.25,
+                    cornerRadius: 0,
                     accessibilityLabel: "家人在客廳裡團聚的合照"
                 )
-                VStack(alignment: .leading, spacing: AppSpacing.group) {
-                    Text("我有邀請碼")
-                        .appFont(.lead, weight: .bold)
-                        .foregroundStyle(Color.lsTextPrimary)
-                    Text("家人給你 6 位邀請碼（英文數字混合）或邀請連結時，用這個送出加入申請。")
-                        .appFont(.body)
-                        .foregroundStyle(Color.lsTextSecondary)
-                }
-                .padding(AppSpacing.insetCard)
-                joinActionBar
             }
-            .background(Color.lsSurface)
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusLarge))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                    .strokeBorder(Color.lsBorder, lineWidth: 1)
-            )
+            VStack(alignment: .leading, spacing: AppSpacing.group) {
+                Text("我有邀請碼")
+                    .appFont(.lead, weight: .semibold)
+                    .foregroundStyle(Color.lsTextPrimary)
+                Text("家人給你 6 位邀請碼（英文數字混合）或邀請連結時，用這個送出加入申請。")
+                    .appFont(.body)
+                    .foregroundStyle(Color.lsTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrimaryButton(title: "輸入邀請碼") {
+                    Task { await navigateToJoinFlow() }
+                }
+            }
+            .padding(AppSpacing.item)
         }
-        .buttonStyle(.plain)
-    }
-
-    private var joinActionBar: some View {
-        HStack(spacing: AppSpacing.label) {
-            Text("輸入邀請碼")
-                .appFont(.body, weight: PrimaryButton.labelWeight)
-            Image(systemName: "arrow.right")
-                .appIconFrame(.medium)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
-        // LS-462（LS-454 C1a #3）：卡底列補 `PrimaryButton.minHeight` 下限；整張卡是 Button，這裡不換元件。
-        .frame(minHeight: PrimaryButton.minHeight)
-        .primaryButtonSurface(Rectangle())
+        .lsCardShell()
     }
 
     private var footerSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.group) {
-            Rectangle()
-                .fill(Color.lsBorder)
-                .frame(height: 1)
-            createFamilyRow
-            Text("之後也可以再建立或加入其他家庭。")
-                .appFont(.meta)
-                .foregroundStyle(Color.lsTextSecondary)
-        }
-        .padding(.bottom, AppSpacing.item)
-    }
-
-    private var createFamilyRow: some View {
-        Button {
-            path.append(.createFamily)
-        } label: {
-            HStack(spacing: AppSpacing.label) {
-                Image(systemName: "house.fill")
-                    .appIconFrame(.medium)
-                    .foregroundStyle(Color.lsTextPrimary)
-                Text("我要自己建立家庭")
-                    .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .appIconFrame(.medium)
-                    .foregroundStyle(Color.lsTextSecondary)
+            SecondaryButton(title: "我要自己建立家庭") {
+                path.append(.createFamily)
             }
-            .padding(.vertical, AppSpacing.controlPaddingMedium)
-            .contentShape(Rectangle())
+            Text("之後也可以再建立或加入其他家庭。")
+                .appFont(.body)
+                .foregroundStyle(Color.lsTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.plain)
     }
 
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("歡迎，\(greetingName)")
-                .appFont(.display, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-            Text("萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。")
-                .appFont(.body)
-                .foregroundStyle(Color.lsTextSecondary)
-        }
+        EntryHeader(
+            title: "歡迎，\(greetingName)",
+            message: "萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。"
+        )
     }
 
     // MARK: - Regular (iPad)
 
     private var regularLayout: some View {
         HStack(alignment: .center, spacing: AppSpacing.section) {
-            PrintPhotoCard(
-                photoHeight: 484,
-                showsImprint: false,
+            EntryPhoto(
                 imageName: "JoinParents",
+                height: 484,
+                focusY: 0.25,
                 accessibilityLabel: "家人在客廳裡團聚的合照"
             )
             .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
                 headerSection
-                iPadJoinCard
+                joinCard(showsPhoto: false)
                     .padding(.top, AppSpacing.section)
                 footerSection
                     .padding(.top, AppSpacing.block)
@@ -271,32 +236,6 @@ struct ForkView: View {
         }
         .padding(.horizontal, AppSpacing.screenPadLarge)
         .padding(.vertical, AppSpacing.section)
-    }
-
-    private var iPadJoinCard: some View {
-        Button {
-            Task { await navigateToJoinFlow() }
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: AppSpacing.group) {
-                    Text("我有邀請碼")
-                        .appFont(.lead, weight: .bold)
-                        .foregroundStyle(Color.lsTextPrimary)
-                    Text("家人給你 6 位邀請碼（英文數字混合）或邀請連結時，用這個送出加入申請。")
-                        .appFont(.body)
-                        .foregroundStyle(Color.lsTextSecondary)
-                }
-                .padding(AppSpacing.block)
-                joinActionBar
-            }
-            .background(Color.lsSurface)
-            .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusLarge))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                    .strokeBorder(Color.lsBorder, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
     }
 }
 

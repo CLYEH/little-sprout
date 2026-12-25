@@ -3,9 +3,9 @@ import SwiftUI
 
 /// LS-17 / 01 歡迎登入（含 01b 登入中、01c 深色模式、01-iPad、AX3 變體）。
 ///
-/// 版式依 `.claude/evidence/LS-17/spec/`（LS-46 R11 進場條件）：B 版式蠟筆字標、深色模式
-/// 字標＋Tagline 搬到相片上緣的紙條上、Apple 為主要動作、Google 為次要動作（LS-39 起接真流程，
-/// 不再是 stub）、Email 為次要動作。
+/// 版式依柔粉提案板「C / 13 歡迎」（`E2o5e`，LS-685）：照片 → 蠟筆字標 → 定位 → 家人限定提示 →
+/// Apple／Google／Email 三顆登入鈕 → 法務段落。深色模式稿面未提供，沿用 LS-46 定案：字標＋定位坐在
+/// 淺色紙條上（字標是黑色蠟筆圖檔，不另出深色資產）。
 struct WelcomeView: View {
     let authStore: AuthStore
 
@@ -39,6 +39,7 @@ struct WelcomeView: View {
                     }
                 }
             }
+            .entryStatusBarBackdrop()
             .appBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AuthRoute.self) { route in
@@ -86,30 +87,34 @@ struct WelcomeView: View {
 
     private var compactLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            printStageSection
-            VStack(alignment: .leading, spacing: 0) {
-                headSection
-                Spacer(minLength: 0)
-                actionsSection
-                    .padding(.top, AppSpacing.item)
-                passwordSignInLink
-                    .padding(.top, AppSpacing.label)
-                legalOrStatusSlot
-                    .padding(.top, AppSpacing.group)
-            }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.top, AppSpacing.section)
-            .padding(.bottom, AppSpacing.item)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            heroPhoto
+            brandSection
+                .padding(.top, AppSpacing.item)
+            trustRow
+                .padding(.top, AppSpacing.group)
+            actionsSection
+                .padding(.top, AppSpacing.block)
+            passwordSignInLink
+                .padding(.top, AppSpacing.label)
+            legalOrStatusSlot
+                .padding(.top, AppSpacing.label)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, AppSpacing.entryPad)
+        .padding(.top, AppSpacing.label)
+        .padding(.bottom, AppSpacing.item)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var regularLayout: some View {
         HStack(alignment: .center, spacing: AppSpacing.section) {
-            printStageSection
+            heroPhoto
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: AppSpacing.section) {
-                headSection
+                VStack(alignment: .leading, spacing: AppSpacing.group) {
+                    brandSection
+                    trustRow
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     actionsSection
                     passwordSignInLink
@@ -127,69 +132,53 @@ struct WelcomeView: View {
 
     // MARK: - Sections
 
-    private var printStageSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if colorScheme == .dark {
-                wordmarkPaperStrip
-            }
-            PrintPhotoCard(
-                imageName: "HeroGrandma",
-                accessibilityLabel: "祖母抱著嬰兒在晨光中的合照"
-            )
-            .padding(.top, 5)
-        }
-        .padding(.horizontal, 16)
-    }
-
-    private var wordmarkPaperStrip: some View {
-        VStack(spacing: AppSpacing.label) {
-            wordmarkImage
-            Text("給家人的私密相簿")
-                .appFont(.body)
-                .foregroundStyle(Color.lsPrintInkSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.top, 4)
-        .padding(.horizontal, 4)
-        .padding(.bottom, AppSpacing.label)
-        .frame(maxWidth: .infinity)
-        .lsCardShell()
-        // 字標是黑色蠟筆字圖檔：深色模式下這條維持淺色，否則字看不見。
-        .environment(\.colorScheme, .light)
+    private var heroPhoto: some View {
+        EntryPhoto(
+            imageName: "HeroGrandma",
+            height: 200,
+            focusY: 0.11,
+            accessibilityLabel: "祖母抱著嬰兒在晨光中的合照"
+        )
     }
 
     @ViewBuilder
-    private var headSection: some View {
-        if colorScheme == .light {
-            VStack(alignment: .leading, spacing: AppSpacing.label) {
-                wordmarkImage
-                Text("給家人的私密相簿")
-                    .appFont(.body)
-                    .foregroundStyle(Color.lsTextSecondary)
-                trustRow
-            }
+    private var brandSection: some View {
+        if colorScheme == .dark {
+            brandBlock
+                .padding(AppSpacing.item)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lsCardShell()
+                // 字標是黑色蠟筆字圖檔：深色模式下這條維持淺色，否則字看不見。
+                .environment(\.colorScheme, .light)
         } else {
-            trustRow
+            brandBlock
         }
     }
 
-    private var wordmarkImage: some View {
-        Image("Wordmark")
-            .resizable()
-            .scaledToFit()
-            .frame(width: wordmarkSize.width, height: wordmarkSize.height)
-            .accessibilityLabel("萌芽日記")
+    private var brandBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.block) {
+            if horizontalSizeClass == .regular {
+                BrandWordmark(imageWidth: AppSpacing.wordmarkWidthIPad)
+            } else {
+                BrandWordmark()
+            }
+            Text("給家人的私密相簿")
+                .appFont(.body)
+                .foregroundStyle(Color.lsTextSecondary)
+        }
     }
 
     private var trustRow: some View {
-        HStack(alignment: .top, spacing: AppSpacing.label) {
-            Image(systemName: "lock.fill")
+        HStack(spacing: AppSpacing.label) {
+            Image(systemName: "lock")
                 .appIconFrame(.small)
-                .foregroundStyle(Color.lsTextSecondary)
+                .accessibilityHidden(true)
             Text("只有你邀請的家人看得到")
                 .appFont(.note)
-                .foregroundStyle(Color.lsTextPrimary)
         }
+        .foregroundStyle(Color.lsTextSecondary)
+        .padding(.horizontal, 4)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
 
@@ -220,11 +209,7 @@ struct WelcomeView: View {
             SecondaryButton(
                 icon: "envelope",
                 title: WelcomeButtonTitle.email,
-                isDimmed: authButtonsState.emailIsDimmed,
-                // LS-450（LS-449 C3b）：歡迎頁登入三鈕具名豁免——與 Apple／Google 鈕同為 lead medium。
-                labelToken: .lead,
-                labelWeight: .medium,
-                minHeight: 56
+                isDimmed: authButtonsState.emailIsDimmed
             ) {
                 path.append(.emailInput)
             }
@@ -233,7 +218,7 @@ struct WelcomeView: View {
 
     // `passwordSignInLink`：見 `WelcomeView+PasswordSignIn.swift`（LS-164，拆到另一個檔案
     // 避免這個檔案超過 SwiftLint file_length 上限）。
-    // `legalOrStatusSlot`／`legalAttributedString`／`legalLinkOpenURLAction`：見
+    // `legalOrStatusSlot`／`legalLinkOpenURLAction`：見
     // `WelcomeView+Legal.swift`（LS-191，同一個拆檔理由）。
 
     // MARK: - Sign in with Apple
@@ -285,15 +270,6 @@ extension WelcomeView {
     /// 兜邏輯而漏掉其中一處；非 private 的理由同 `path`）。
     var authButtonsState: AuthButtonsState {
         AuthButtonsState(isSigningInWithApple: isSigningInWithApple, isSigningInWithGoogle: isSigningInWithGoogle)
-    }
-
-    /// LS-98：字標框尺寸依 size class 切換。iPad（`.regular`）用 01-iPad 稿面（frame `BDrtd`／
-    /// 節點 `A6DnYR`）量到的 247×118（`AppSpacing.wordmarkWidthIPad`／`wordmarkHeightIPad`）；
-    /// iPhone（`.compact`）維持 01 板原本內嵌的 190×91，不因此改成 token（不動 compact 版）。
-    private var wordmarkSize: (width: CGFloat, height: CGFloat) {
-        horizontalSizeClass == .regular
-            ? (AppSpacing.wordmarkWidthIPad, AppSpacing.wordmarkHeightIPad)
-            : (190, 91)
     }
 
     /// Google 登入面板「使用者主動取消」的判定：獨立、可測試的純函式（R1 review I2）。

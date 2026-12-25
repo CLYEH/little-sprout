@@ -93,12 +93,12 @@ struct PrimaryButtonLabel: View {
     }
 }
 
-/// 歡迎頁 Google／Email 鈕標題（LS-450，LS-449 C3b；稿 `e7G3Lk`／`aEb17`）：「登」「入」之間插
-/// U+2060（WORD JOINER），AX 字級換行時不拆「登入」。VoiceOver／UITest 用 `cleaned` 拿掉 U+2060，
-/// 標籤維持「使用 Google 登入」「使用 Email 登入」。Apple 鈕是系統標籤，不插。
+/// 歡迎頁 Google／Email 鈕標題。Google 用官方繁中字串（LS-511 C3a）。詞中間插 U+2060（WORD JOINER），
+/// 大字級換行時不拆「帳戶」「繼續」「操作」「登入」（LS-449 C3b）；VoiceOver／UITest 用 `cleaned` 拿掉。
+/// Apple 鈕是系統標籤，不插。
 enum WelcomeButtonTitle {
     static let joiner = "\u{2060}"
-    static let google = "使用 Google 登\(joiner)入"
+    static let google = "透過 Google 帳\(joiner)戶繼\(joiner)續操\(joiner)作"
     static let email = "使用 Email 登\(joiner)入"
 
     static func cleaned(_ title: String) -> String {
@@ -108,44 +108,41 @@ enum WelcomeButtonTitle {
 
 /// `cmp/Button Secondary`（`o9DR9i`）：白底、深玫瑰字、`control-line` 外框——次要動作樣式，不是停用
 /// 樣式（Handoff Notes 通用節「全稿『看起來不能用』掃描」）。`isDimmed` 對應 01b 登入中時
-/// Google／Email 鍵轉灰的暫時態，不是永久的 disabled 視覺語彙。
-///
-/// 字級／字重：預設照稿 `XggYA`（`.body` 半粗 600，LS-450／LS-449 C1a），全 app 其餘呼叫端吃預設。
-/// 歡迎頁登入三鈕是具名豁免（tokens.md 具名豁免⑦）：官方 `SignInWithAppleButton` 不開放自訂字型
-/// （見 `AppleSignInButton.swift` R3/R4 review 定論），Email 鈕傳 `.lead` medium 對齊 Apple 鈕實測值
-/// （LS-101 point 5），而不是反過來。
+/// Google／Email 鍵轉灰的暫時態，不是永久的 disabled 視覺語彙。字級／字重照稿 `XggYA`（`.body` 半粗）。
 struct SecondaryButton: View {
-    let icon: String
+    var icon: String?
     let title: String
     var isDimmed = false
-    var labelToken: AppFontToken = .body
-    var labelWeight: Font.Weight = .semibold
-    /// `o9DR9i` h=48；歡迎頁傳 56 對齊 Apple 官方鈕。
-    var minHeight: CGFloat = 48
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// `o9DR9i` h=48。
+    static let minHeight: CGFloat = 48
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: AppSpacing.label) {
-                Image(systemName: icon).appIconFrame(.medium)
+                if let icon {
+                    Image(systemName: icon).appIconFrame(.medium)
+                }
                 Text(title)
-                    .appFont(labelToken, weight: labelWeight)
+                    .appFont(.body, weight: .semibold)
                     .multilineTextAlignment(.center)
                     .accessibilityLabel(WelcomeButtonTitle.cleaned(title))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
-            .frame(minHeight: minHeight)
+            .frame(minHeight: Self.minHeight)
         }
         .secondaryButtonSurface(isDimmed: isDimmed)
         .disabled(isDimmed)
     }
 }
 
-/// `cmp/Button Google`：品牌硬規定的官方樣式（底色／外框／字色三個 token 不得改）。
+/// `cmp/Button Google`（`B4dIuV`）：品牌硬規定的官方配色（底色／外框／字色三個 token 不得改）、
+/// G 標靠左、官方標題置中。
 ///
 /// Google 的四色「G」標是受商標保護的圖形（LS-101 point 3）：`GoogleG` 資產直接取自 Google
 /// 官方 CDN（`fonts.gstatic.com/s/i/productlogos/googleg/v6/24px.svg`，Google Sign-In branding
@@ -153,6 +150,8 @@ struct SecondaryButton: View {
 /// 圖示套色。LS-39 定案：Google 登入走 Supabase OAuth＋`ASWebAuthenticationSession`（不裝
 /// GoogleSignIn SDK、不建 iOS 類型 OAuth client），這顆自畫鈕即為正式實作，不再是 stub
 /// （Handoff Notes「三方登入鍵的色彩豁免」允許自畫、不強制用 SDK 官方按鈕）。
+///
+/// 停用態（#681 R2 N1）：只換底色時跟可按態只差 1.01–1.09:1，看不出來——連同字色、G 標與外框一起退。
 struct GoogleSignInButton: View {
     var isDimmed = false
     let action: () -> Void
@@ -161,52 +160,48 @@ struct GoogleSignInButton: View {
         Button(action: action) {
             HStack(spacing: AppSpacing.group) {
                 Image("GoogleG").resizable().scaledToFit().appIconFrame(.google)
+                    .opacity(isDimmed ? 0.35 : 1)
+                    .accessibilityHidden(true)
                 Text(WelcomeButtonTitle.google)
-                    .appFont(.lead, weight: .medium)
+                    .appFont(.body, weight: .medium)
                     .multilineTextAlignment(.center)
                     .accessibilityLabel(WelcomeButtonTitle.cleaned(WelcomeButtonTitle.google))
+                    .frame(maxWidth: .infinity)
+                // 右側墊一個與 G 標等寬的空位，標題才會置中在整顆鈕上。
+                Color.clear.appIconFrame(.google).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, AppSpacing.controlPaddingMedium)
-            .padding(.horizontal, 20)
+            .padding(.vertical, AppSpacing.controlPaddingCTA)
+            .padding(.horizontal, AppSpacing.group)
+            .frame(minHeight: 44)
         }
-        .foregroundStyle(Color.lsGoogleForeground)
+        .foregroundStyle(isDimmed ? Color.lsTextSecondary : Color.lsGoogleForeground)
         .background(
             isDimmed ? Color.lsBackground : Color.lsGoogleBackground,
             in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
         )
         .overlay(
             RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                .strokeBorder(Color.lsGoogleLine, lineWidth: 1)
+                .strokeBorder(isDimmed ? Color.lsBorder : Color.lsGoogleLine, lineWidth: 1)
         )
         .disabled(isDimmed)
     }
 }
 
-// R1 review F3：`PrimaryButton`／預設 `SecondaryButton`（`.body` 17pt，EmailSignInView／
-// OTPVerificationView 等用）與歡迎頁登入三鈕（`GoogleSignInButton`＋傳 `.lead` medium 的
-// `SecondaryButton`，LS-101 point 5 對齊 Apple 官方鈕實測值）字級不同——分成兩個 Preview，各自
-// 反映實際出現的畫面情境，不要把兩種字級併在同一張預覽裡看起來像沒對齊。
-
-#Preview("Primary／Secondary 預設（EmailSignInView／OTPVerificationView）") {
+#Preview("Primary／Secondary") {
     VStack(spacing: AppSpacing.label) {
-        PrimaryButton(icon: "paperplane", title: "寄送驗證碼", action: {})
+        PrimaryButton(title: "寄送驗證碼", action: {})
         PrimaryButton(icon: "paperplane", title: "寄送驗證碼", isLoading: true, action: {})
         SecondaryButton(icon: "xmark", title: "關閉", action: {})
     }
     .padding()
 }
 
-#Preview("Secondary／Google（WelcomeView）") {
+#Preview("Google／Email（WelcomeView）") {
     VStack(spacing: AppSpacing.group) {
-        SecondaryButton(
-            icon: "envelope", title: WelcomeButtonTitle.email, labelToken: .lead, labelWeight: .medium, action: {}
-        )
-        SecondaryButton(
-            icon: "envelope", title: WelcomeButtonTitle.email, isDimmed: true,
-            labelToken: .lead, labelWeight: .medium, action: {}
-        )
         GoogleSignInButton(action: {})
+        GoogleSignInButton(isDimmed: true, action: {})
+        SecondaryButton(icon: "envelope", title: WelcomeButtonTitle.email, action: {})
+        SecondaryButton(icon: "envelope", title: WelcomeButtonTitle.email, isDimmed: true, action: {})
     }
     .padding()
 }

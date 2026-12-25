@@ -11,7 +11,7 @@ import SwiftUI
 /// 入口見下方「查看完整」連結開 `LegalDocumentSheet`）。
 ///
 /// **全文入口沿用 `LegalDocumentSheet`**（LS-191 已在 development）：同 `WelcomeView+Legal`
-/// 的既有技巧——用自訂 `legalsheet://` scheme 包成兩個獨立連結（《使用條款》／《隱私權政策》），
+/// 的既有元件 `LegalLinksRow`——用自訂 `legalsheet://` scheme 包成兩個獨立連結（《使用條款》／《隱私權政策》），
 /// `.environment(\.openURL, ...)` 攔截後開 `LegalDocumentSheet(kind:)`，不是真的打開網址。
 ///
 /// **「不同意」出口是本票補的最小實作，非稿面內容**（LS-152 IN-1 追蹤：「EULA 首次登入態＋
@@ -37,19 +37,27 @@ struct EULAConsentView: View {
     @State private var presentedLegalDocument: LegalDocumentKind?
     @State private var isDisagreeing = false
     @State private var disagreeError: AppError?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header
+                EntryHeader(title: "使用條款更新", message: "我們更新了《使用條款》。在繼續使用萌芽日記之前，請看一下最重要的一段。")
                 zeroToleranceCard
                     .padding(.top, AppSpacing.section)
+                // 大字級下法務列會直排成好幾行，留在釘底帶會吃掉半個畫面——改跟著內文捲。
+                if dynamicTypeSize.isAccessibilitySize {
+                    legalRow
+                        .padding(.top, AppSpacing.block)
+                }
             }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.top, AppSpacing.block)
+            .padding(.horizontal, AppSpacing.entryPad)
+            .padding(.top, AppSpacing.item)
+            .padding(.bottom, AppSpacing.item)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom) { actionBar }
+        .entryStatusBarBackdrop()
         .appBackground()
         .sheet(item: $presentedLegalDocument) { kind in
             LegalDocumentSheet(kind: kind)
@@ -57,82 +65,57 @@ struct EULAConsentView: View {
         .environment(\.openURL, legalLinkOpenURLAction)
     }
 
-    // MARK: - Header／零容忍卡
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("使用條款更新")
-                .appFont(.display, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-            Text("我們更新了《使用條款》。在繼續使用萌芽日記之前，請看一下最重要的一段。")
-                .appFont(.body)
-                .foregroundStyle(Color.lsTextSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    // MARK: - 零容忍卡
 
     private var zeroToleranceCard: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.block) {
-            HStack(spacing: AppSpacing.label) {
-                Image(systemName: "exclamationmark.shield.fill").appIconFrame(.medium)
-                Text("對冒犯性內容零容忍").appFont(.body, weight: .bold)
-            }
-            .foregroundStyle(Color.lsTextPrimary)
-
+        VStack(alignment: .leading, spacing: AppSpacing.group) {
+            Text("對冒犯性內容零容忍")
+                .appFont(.body, weight: .semibold)
+                .foregroundStyle(Color.lsTextPrimary)
             point("色情、暴力、騷擾、歧視、侵害他人隱私的內容一律禁止；情節重大者會永久停權，涉及未成年人安全的內容會依法通報。")
             point("任何家庭成員都能在 App 內檢舉，我們與家庭管理者都會處理，並在收到後 24 小時內採取行動。")
             point("你可以封鎖任何成員；對方不會收到通知，也不會受到任何影響。")
             point("家庭管理者可以移除違規內容、移除成員，並處理家庭內的檢舉。")
         }
-        .padding(AppSpacing.insetCard)
+        .padding(AppSpacing.item)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.lsSurface)
-        .overlay(
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                .strokeBorder(Color.lsBorder, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusLarge))
+        .lsCardShell()
     }
 
     private func point(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: AppSpacing.group) {
-            Circle()
-                .fill(Color.lsTextSecondary)
-                .frame(width: 6, height: 6)
-                .padding(.top, 6)
-            Text(text)
-                .appFont(.note)
-                .foregroundStyle(Color.lsTextPrimary)
-        }
+        Text(text)
+            .appFont(.note)
+            .foregroundStyle(Color.lsTextPrimary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - Action Bar（釘底）
 
+    private var legalRow: some View {
+        LegalLinksRow(leading: "查看完整", plainColor: .lsTextPrimary)
+    }
+
     private var actionBar: some View {
         VStack(spacing: AppSpacing.label) {
-            Rectangle().fill(Color.lsBorder).frame(height: 1)
-            VStack(spacing: AppSpacing.label) {
-                Text(legalLinkAttributedString)
-                    .appFont(.note, weight: .semibold)
-                PrimaryButton(
-                    icon: "checkmark",
-                    title: "我已閱讀並同意",
-                    isLoading: eulaStore.acceptState.isSubmitting,
-                    loadingTitle: "正在紀錄同意…",
-                    action: agreeTapped
-                )
-                if case .failure(let error) = eulaStore.acceptState {
-                    errorRow(error)
-                }
-                if let disagreeError {
-                    errorRow(disagreeError)
-                }
-                disagreeButton
+            if !dynamicTypeSize.isAccessibilitySize {
+                legalRow
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.bottom, AppSpacing.item)
+            PrimaryButton(
+                title: "我已閱讀並同意",
+                isLoading: eulaStore.acceptState.isSubmitting,
+                loadingTitle: "正在紀錄同意…",
+                action: agreeTapped
+            )
+            if case .failure(let error) = eulaStore.acceptState {
+                errorRow(error)
+            }
+            if let disagreeError {
+                errorRow(disagreeError)
+            }
+            disagreeButton
         }
-        .background(Color.lsSurface)
+        .entryBottomBar()
     }
 
     /// LS-152 IN-1 追蹤（見型別文件註解）：稿面沒有畫這顆鈕，借用既有 `cmp/Button Text`
@@ -193,26 +176,6 @@ struct EULAConsentView: View {
 // MARK: - 法務連結（同 `WelcomeView+Legal` 既有技巧）
 
 private extension EULAConsentView {
-    var legalLinkAttributedString: AttributedString {
-        var prefix = AttributedString("查看完整")
-        prefix.foregroundColor = .lsTextPrimary
-
-        var terms = AttributedString("《使用條款》")
-        terms.foregroundColor = .lsTextPrimary
-        terms.underlineStyle = .single
-        terms.link = LegalDocumentKind.termsOfService.linkURL
-
-        var and = AttributedString("與")
-        and.foregroundColor = .lsTextPrimary
-
-        var privacy = AttributedString("《隱私權政策》")
-        privacy.foregroundColor = .lsTextPrimary
-        privacy.underlineStyle = .single
-        privacy.link = LegalDocumentKind.privacyPolicy.linkURL
-
-        return prefix + terms + and + privacy
-    }
-
     var legalLinkOpenURLAction: OpenURLAction {
         OpenURLAction { url in
             guard let kind = LegalDocumentKind(linkURL: url) else { return .systemAction }

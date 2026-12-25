@@ -24,50 +24,46 @@ struct OTPVerificationView: View {
 
     var body: some View {
         ScrollableFillView {
-            VStack(alignment: .leading, spacing: AppSpacing.block) {
+            VStack(alignment: .leading, spacing: 0) {
                 header
                 otpSection
+                    .padding(.top, AppSpacing.block + AppSpacing.label)
                 Text(footerNoteText)
                     .appFont(.note)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsTextSecondary)
+                    .padding(.top, AppSpacing.block)
+                resendRow
+                    .padding(.top, AppSpacing.block)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.top, AppSpacing.label)
+            .padding(.horizontal, AppSpacing.entryPad)
+            .padding(.top, AppSpacing.item)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // LS-109：LS-105 QA1 4(d) 像素量測發現這行跟系統既有的鍵盤 safe-area inset 疊加，
-        // 造成鍵盤開啟時內容底部雙倍留白（OTP 畫面 ≈245pt）；ScrollView 已自帶鍵盤 inset，
-        // 不需要再手動補 `keyboard.height`（移除，理由同 EmailSignInView）。
         // LS-105：CTA 移出可捲動內容、固定在鍵盤上方（safeAreaInset）——AX3 數字鍵盤不隨
         // Dynamic Type 縮放、蓋住整個下半屏時，「確認登入」仍不需捲動就看得到（長輩是 AX
-        // 字級主要使用者，可見優先於可捲動；EmailSignInView 同型同法）。
+        // 字級主要使用者，可見優先於可捲動；EmailSignInView 同型同法）。LS-109：ScrollView 已自帶
+        // 鍵盤 inset，不要再手動補鍵盤高度。
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: AppSpacing.label) {
-                resendRow
-                PrimaryButton(icon: "arrow.right", title: "確認登入", isLoading: model.isVerifying, action: verify)
-            }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.bottom, AppSpacing.item)
-            // PR #165 review I1：AX3 內容高過一屏時，可捲動文字會從這塊透明間隙後面滑過去；
-            // 補底色擋住（`AppBackground` 在畫面下半部本來就已收斂成 `lsBackground` 純色，
-            // 這裡補同色不會有視覺接縫）。
-            .background(Color.lsBackground)
+            PrimaryButton(title: "確認登入", isLoading: model.isVerifying, action: verify)
+                .entryBottomBar()
         }
+        .entryBackHeader()
         .appBackground()
-        .navigationBarTitleDisplayMode(.inline)
         .task { model.startCooldown() }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("輸入驗證碼")
-                .appFont(.display, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-            Text("6 位數字已寄到")
-                .appFont(.body)
-                .foregroundStyle(Color.lsTextSecondary)
-            Text(email)
-                .appFont(.body)
-                .foregroundStyle(Color.lsTextPrimary)
+        VStack(alignment: .leading, spacing: AppSpacing.item) {
+            EntryHeader(title: "輸入驗證碼")
+            VStack(alignment: .leading, spacing: AppSpacing.group) {
+                Text("6 位數字已寄到")
+                    .appFont(.body)
+                    .foregroundStyle(Color.lsTextSecondary)
+                Text(email)
+                    .appFont(.body)
+                    .foregroundStyle(Color.lsTextPrimary)
+            }
         }
     }
 
@@ -116,14 +112,13 @@ struct OTPVerificationView: View {
         // 態文案較長會多換一行、比可按態高，屬既有行為、非本次引入，不強求逐 px 相等。
         if model.canResend {
             Button(action: resend) {
-                HStack(spacing: AppSpacing.tight) {
-                    Image(systemName: "arrow.clockwise").appIconFrame(.medium)
-                    Text("重新寄一次驗證碼").appFont(.body)
-                }
-                .padding(.vertical, AppSpacing.group)
-                .contentShape(Rectangle())
+                Text("重新寄一次驗證碼")
+                    .appFont(.body, weight: .semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, AppSpacing.group)
+                    .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.lsTextPrimary)
+            .foregroundStyle(Color.lsAccent)
             .disabled(model.isResending || model.isVerifying)
         } else {
             // 四個各自獨立的 Text 在 AX3 下會各自換行，逐行讀出來變成打散的欄位（R3 review
@@ -135,12 +130,13 @@ struct OTPVerificationView: View {
             HStack(spacing: AppSpacing.tight) {
                 Image(systemName: "clock")
                     .appIconFrame(.medium)
-                    .foregroundStyle(Color.lsTextSecondary)
+                    .accessibilityHidden(true)
                 Text(cooldownText)
                     .appFont(.body)
                     .monospacedDigit()
-                    .foregroundStyle(Color.lsTextSecondary)
             }
+            .foregroundStyle(Color.lsTextSecondary)
+            .frame(maxWidth: .infinity)
             .padding(.vertical, AppSpacing.group)
             .accessibilityElement(children: .combine)
         }

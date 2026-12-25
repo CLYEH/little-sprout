@@ -27,6 +27,8 @@ enum AppSpacing {
     static let cardPadding: CGFloat = 12
     static let screenPad: CGFloat = 24
     static let screenPadLarge: CGFloat = 40
+    /// 進入流程各板的頁邊距（LS-685；稿面內容欄 x=16、寬 358）。
+    static let entryPad: CGFloat = 16
     static let cornerOut: CGFloat = 5
 
     /// 按鈕與控制項（`cmp/Button *` cornerRadius 12）。
@@ -38,8 +40,6 @@ enum AppSpacing {
     static let printEdgeBottom: CGFloat = 8
 
     /// LS-98：01-iPad 稿面（`design/littlesprout.pen` frame `BDrtd`／`App Name (Wordmark)`
-    /// 節點 `A6DnYR`）量到的字標框尺寸，`WelcomeView.regularLayout` 用；iPhone 版字標尺寸
-    /// （190×91）維持原本內嵌值不變，不因此改成 token。
+    /// 節點 `A6DnYR`）量到的字標整張圖寬，`WelcomeView.regularLayout` 用（`BrandWordmark.imageWidth`）。
     static let wordmarkWidthIPad: CGFloat = 247
-    static let wordmarkHeightIPad: CGFloat = 118
 }

@@ -76,7 +76,7 @@ struct Import05SummaryView: View {
                     .frame(minWidth: 44, minHeight: 48)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.lsTextPrimary)
+            .foregroundStyle(Color.lsAccent)
             Spacer(minLength: 0)
         }
         .padding(.leading, AppSpacing.screenPad)

@@ -195,6 +195,7 @@ enum TapTargetGateScreenName: String {
     // rawValue 刻意不以 `View` 結尾（`ForkView` 在 exemptions）。host＝`ForkViewSignOutHost`，以
     // `authStore.session == nil` 切回歡迎頁，鏡像 `RootRoute.welcome`。後者＝家庭查詢失敗兜底頁。
     case forkViewNoFamily = "ForkViewNoFamily"
+    case emailSignIn = "EmailSignInView", createFamily = "CreateFamilyView", joinCode = "JoinCodeView" // LS-685
     case familyLookupFailed = "FamilyLookupFailedScreen"
     // LS-192：02 顯示名稱與頭像編輯——從 `ContentUnavailableView` 佔位換成正式內容，取代
     // `tap-target-exemptions.txt` 原本的具名排除（同 `albumsDefaultState` 的既有理由）。初始態
