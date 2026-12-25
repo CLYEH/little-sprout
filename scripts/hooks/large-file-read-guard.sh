@@ -1,13 +1,12 @@
 #!/bin/bash
-# PreToolUse fail-closed gate（LS-239 範圍 2）：擋 orchestrator（主 session）直接 Read／Bash
-# 讀取 `tasks/*.output` 或超過約 4 KB 又無 offset／limit 的檔案，強制改派 Explore subagent
-# 讀完回結論。與 pretool.sh（LS-88／LS-104）、background-bash-guard.sh（LS-215）同型——bash
+# PreToolUse fail-closed gate（LS-239 範圍 2；LS-513 起只剩 H-LF(a)）：擋 orchestrator（主 session）
+# 以 Read／Bash 無界讀取背景任務輸出檔 `tasks/*.output`（有界讀取放行）。與 pretool.sh
+# （LS-88／LS-104）同型——bash
 # 只做「讀 stdin → 呼叫 python 引擎 → fail-closed 轉譯」，判定規則全部在
 # scripts/hooks/large_file_read_guard.py（檔頭有完整規則表、身分信號來源、已知盲區）。
 #
 # 註冊：.claude/settings.json PreToolUse matcher `Bash|Read`（獨立一條，與 pretool.sh 的
-# `Bash|Read|Grep`、main-checkout-guard.sh 的 `Bash|Write|Edit|MultiEdit|NotebookEdit`、
-# background-bash-guard.sh 的 `Bash` 並列，只加不刪）。
+# `Bash|Read|Grep`、main-checkout-guard.sh 的 `Bash|Write|Edit|MultiEdit|NotebookEdit` 並列）。
 #
 # deny：stdout `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
 #   "permissionDecisionReason":"H-LF<n>：…"}}`，exit 2。允許：exit 0、無輸出。
@@ -55,7 +54,7 @@ command -v python3 >/dev/null 2>&1 || final_deny "H-LF0：python3 不存在，�
 [ -f "$ENGINE_PY" ] || final_deny "H-LF0：large_file_read_guard.py 不存在（fail-closed），見 ${COLL_REF}"
 
 # run rc：0＝allow；2＝deny（stdout 是理由文字，這裡才包成 JSON）；其他＝執行異常，fail-closed。
-# stderr 直接透傳（身分不明的 fail-open 註記要給 Claude 看，同 background-bash-guard.sh 的既有慣例）。
+# stderr 直接透傳（身分不明的 fail-open 註記要給 Claude 看）。
 out=$(printf '%s' "$input" | python3 "$ENGINE_PY")
 rc=$?
 case "$rc" in

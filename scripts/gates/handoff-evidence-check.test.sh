@@ -425,10 +425,10 @@ expect 0 '①an（LS-294，取代 LS-256 原②m）`git log --oneline -5` 現在
 '
 
 # ①ao（R2，merge-review R1 a7e72913 B1 回歸樣本）：收窄後 `python3 <path>` 真實路徑寫法仍通過——
-# 呼應 reviewer 指名的「`python3 scripts/ops/patrol_linear.py` 仍通過」。
-expect 0 '①ao（LS-294，R2）`python3 scripts/ops/patrol_linear.py` 真實路徑寫法，收窄後仍算命令證據' '' \
+# 呼應 reviewer 指名的「`python3 scripts/ops/<腳本>.py` 仍通過」（原樣本檔已於 LS-513 刪除，改用現存的 model-usage-report.py）。
+expect 0 '①ao（LS-294，R2）`python3 scripts/ops/model-usage-report.py` 真實路徑寫法，收窄後仍算命令證據' '' \
 '## 已驗證
-- 條件 1：`python3 scripts/ops/patrol_linear.py` 跑過一次
+- 條件 1：`python3 scripts/ops/model-usage-report.py` 跑過一次
 '
 
 # ==== ② 負樣本（≥4）====
@@ -1243,33 +1243,31 @@ else
   fail=1
 fi
 
-# ==== ㉓ LS-346（範圍 2(a)，來源 LS-330 R2／LS-339 R1／R2 共 4 次誤判）：讀一則 Linear comment 當
-#        「怎麼驗」依據——白名單原本表達不了這種證據形態 ====
-# ㉓a `mcp__linear__list_comments`（MCP 工具呼叫，不含 .sh/.png 等既有子字串，乾淨孤立驗這條新規則）→ 綠
-expect 0 '㉓a mcp__linear__list_comments 當證據（不與既有子字串重疊）→ 綠' \
+# ==== ㉓ LS-346（範圍 2(a)）；LS-513 改認 gh：讀一則票上的 comment 當「怎麼驗」依據 ====
+# ㉓a `gh issue view <n> --comments`（不含 .sh/.png 等既有子字串，乾淨孤立驗這條規則）→ 綠
+expect 0 '㉓a gh issue view 讀票留言當證據 → 綠' \
   '第 2 行起的列項有證據' \
   '## 已驗證
-- 條件 1：`mcp__linear__list_comments` 讀 LS-96 comment 65763a3f 原文核對，兩則池項皆存在
+- 條件 1：`gh issue view 701 --comments` 讀 issuecomment-4123456789 原文核對，兩條皆存在
 '
 
-# ㉓b `linear-post.sh get`（省略 `bash ` 前綴的備援通道引用寫法）——同時被既有 `.sh` 子字串涵蓋，
-#     不是孤立樣本，但真實樣本就長這樣（LS-96 池項），一併收錄避免日後漏測
-expect 0 '㉓b linear-post.sh get（省略 bash 前綴）→ 綠' \
+# ㉓b `gh pr view`＋PR 號也算
+expect 0 '㉓b gh pr view #<號> → 綠' \
   '第 2 行起的列項有證據' \
   '## 已驗證
-- 條件 1：`linear-post.sh get LS-96 --comments` 讀取備援通道原文核對
+- 條件 1：`gh pr view` 看 #677 的 review 留言核對
 '
 
-# ㉓c mutation 負控：LINEAR_READ_TOOL_RE 改成永不命中，㉓a（不與既有子字串重疊的那條）必須改判缺證據
-mut_linear="$work/handoff_evidence_check.no-linear.py"
-sed -E 's/^LINEAR_READ_TOOL_RE = re\.compile\(.*\)  # HANDOFF-EVIDENCE-LINEAR-READONLY$/LINEAR_READ_TOOL_RE = re.compile(r"ZZZ_NEVER_MATCH_ZZZ")  # HANDOFF-EVIDENCE-LINEAR-MUTATED/' "$py" > "$mut_linear"
-if grep -qF 'HANDOFF-EVIDENCE-LINEAR-MUTATED' "$mut_linear"; then
+# ㉓c mutation 負控：TICKET_READ_RE 改成永不命中，㉓a 必須改判缺證據
+mut_ticket="$work/handoff_evidence_check.no-ticket.py"
+sed -E 's/^TICKET_READ_RE = re\.compile\(.*\)  # HANDOFF-EVIDENCE-TICKET-READONLY$/TICKET_READ_RE = re.compile(r"ZZZ_NEVER_MATCH_ZZZ")  # HANDOFF-EVIDENCE-TICKET-MUTATED/' "$py" > "$mut_ticket"
+if grep -qF 'HANDOFF-EVIDENCE-TICKET-MUTATED' "$mut_ticket"; then
   printf '%s' '## 已驗證
-- 條件 1：`mcp__linear__list_comments` 讀 LS-96 comment 65763a3f 原文核對，兩則池項皆存在
+- 條件 1：`gh issue view 701 --comments` 讀 issuecomment-4123456789 原文核對，兩條皆存在
 ' > "$work/mut23.md"
-  out23="$(python3 "$mut_linear" "$work/mut23.md" --repo "$R" 2>&1)"; rc23=$?
+  out23="$(python3 "$mut_ticket" "$work/mut23.md" --repo "$R" 2>&1)"; rc23=$?
   if [ "$rc23" -eq 1 ] && has "$out23" '缺『怎麼驗』證據'; then
-    echo "✓ ㉓c mutant（LINEAR_READ_TOOL_RE 拿掉）：純 mcp__linear__ 引用改判缺證據——證明 ㉓a 是這條規則造成的"
+    echo "✓ ㉓c mutant（TICKET_READ_RE 拿掉）：純 gh issue view 引用改判缺證據——證明 ㉓a 是這條規則造成的"
   else
     echo "✗ ㉓c mutant 未如預期翻轉（實得 exit ${rc23}）" >&2
     printf '%s\n' "$out23" | sed 's/^/    /' >&2
@@ -1280,19 +1278,18 @@ else
   fail=1
 fi
 
-# ㉓d（merge-review R1 i1）：寫入類工具 `mcp__linear__save_comment` 不再算數（只提及工具名、沒有
-#     指出讀了哪一則）——R1 版 `mcp__linear__\w+` 會誤判這條有證據，R2 收斂成只認讀取類工具名 → 紅
-expect 1 '㉓d mcp__linear__save_comment（寫入類工具，非讀取）→ 缺證據，紅' \
+# ㉓d（merge-review R1 i1）：寫入類命令 `gh issue comment` 不算（只說貼了、沒有指出讀了哪一則）→ 紅
+expect 1 '㉓d gh issue comment（寫入，非讀取）→ 缺證據，紅' \
   '缺『怎麼驗』證據' \
   '## 已驗證
-- 條件 1：已用 `mcp__linear__save_comment` 把結論貼回 LS-96
+- 條件 1：已用 `gh issue comment` 把結論貼回 LS-701
 '
 
-# ㉓e：讀取類工具但沒有任何票號／comment id 形狀（純泛泛敘述）→ 缺證據，紅
-expect 1 '㉓e mcp__linear__list_comments 但無票號／comment id → 缺證據，紅' \
+# ㉓e：讀取命令但沒有任何票號／comment id 形狀（純泛泛敘述）→ 缺證據，紅
+expect 1 '㉓e gh issue view 但無票號／comment id → 缺證據，紅' \
   '缺『怎麼驗』證據' \
   '## 已驗證
-- 條件 1：用 `mcp__linear__list_comments` 讀過，看起來沒問題
+- 條件 1：用 `gh issue view` 讀過，看起來沒問題
 '
 
 # ==== ㉔ LS-346（範圍 2(b)，來源 LS-334 R1／R2、LS-339 R1／R2）：`--ref <sha>` 驗只存在於特定 commit

@@ -21,7 +21,7 @@
 # ＋merge-reviewer scope 維度兜底。
 #
 # 已知盲區：只認 `subagent_type` 欄位字面 `fork`——worker 派 `general-purpose`／具名 agent 並在 prompt
-# 要它寫檔，本 gate 不擋（那是 agent 定義「任何子 agent 不得寫檔／commit／改 PR／貼 Linear」的規約層，
+# 要它寫檔，本 gate 不擋（那是 agent 定義「任何子 agent 不得寫檔／commit／改 PR／在票上留言」的規約層，
 # 機械層只擋「繼承全脈絡」這個最危險的形狀）；`agent_id` 欄位若未來改名，所有呼叫都會被判成主 session，
 # 風險方向是「整支不擋」（與 large_file_read_guard.py 極性相反——那支擋主 session，全判主 session 是誤擋
 # 整批；本支擋 subagent，全判主 session 是全放）。

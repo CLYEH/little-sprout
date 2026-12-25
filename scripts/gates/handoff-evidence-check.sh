@@ -3,7 +3,7 @@
 # ubuntu-latest 都內建，同 privacy-manifest-check.sh 呼叫 privacy_manifest_check.py 的既有慣例）。
 #
 # 用法：handoff-evidence-check.sh <handoff.md> [--repo <dir>] [--ref <sha>] [--rubric <path>] [--require-selfcheck]
-#   <handoff.md>  待查的 handoff／QA 裁決／merge-review verdict 文字檔（可先用 mcp__linear__list_comments
+#   <handoff.md>  待查的 handoff／QA 裁決／merge-review verdict 文字檔（可先用 gh issue view <n> --comments
 #                 抓 comment 原文存成 scratchpad 檔案再餵給本腳本）。
 #   --repo <dir>  驗證測試名存在的 repo 根目錄；預設當前 git repo（`git rev-parse --show-toplevel`）。
 #   --ref <sha>   （LS-346）測試名／白名單路徑改驗這個 commit 的樹狀態（`git grep`／`git ls-tree`／
@@ -31,7 +31,7 @@ scratchpad//evidence//.swift/.py/.sh/.md/.yml/.json，子字串比對不驗證�
 驗證真的存在且未逃出 --repo：supabase/functions/**/*.ts、supabase/migrations/*.sql、
 supabase/tests/*.sql、supabase/**/*.sh、docs/**/*.md、.claude/**/*.md、scripts/**/*.sh、
 .github/workflows/*.yml），或命令（xcodebuild／bash scripts/／gh run view／.xcresult／
-mcp__linear__list_comments／get_issue／linear-post.sh get（須另有票號或 comment id），LS-346 補）。
+gh issue view／gh pr view（須另有票號或 comment id），LS-346 補、LS-513 改認 gh）。
 LS-300：另認一個可選子段「畫面級屬性（逐條勾選）」（標題含「畫面級屬性」）——存在時逐列驗板名／
 ✓✗／證據三者；不存在時不影響既有 handoff（不強制要求）。
 --ref <sha>（LS-346）：測試名與白名單路徑改驗該 commit 的樹狀態，不是工作樹目前狀態——涵蓋只存在於

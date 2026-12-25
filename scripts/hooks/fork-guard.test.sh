@@ -196,16 +196,14 @@ esac
 if [ -n "$real_jq" ]; then
   old1=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep") | .hooks[0].command' "$settings_json" 2>/dev/null)
   old2=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash|Write|Edit|MultiEdit|NotebookEdit") | .hooks[0].command' "$settings_json" 2>/dev/null)
-  old3=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[0].command' "$settings_json" 2>/dev/null)
   old4=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash|Read") | .hooks[0].command' "$settings_json" 2>/dev/null)
   case "$old1" in *pretool.sh*) ok '⑤③ 既有 Bash|Read|Grep（pretool.sh）條目仍在' ;; *) bad "⑤③ pretool.sh 條目消失（實得：${old1}）" ;; esac
   case "$old2" in *main-checkout-guard.sh*) ok '⑤④ 既有 Bash|Write|Edit|MultiEdit|NotebookEdit（main-checkout-guard.sh）條目仍在' ;; *) bad "⑤④ main-checkout-guard.sh 條目消失（實得：${old2}）" ;; esac
-  case "$old3" in *background-bash-guard.sh*) ok '⑤⑤ 既有 Bash（background-bash-guard.sh）條目仍在' ;; *) bad "⑤⑤ background-bash-guard.sh 條目消失（實得：${old3}）" ;; esac
-  case "$old4" in *large-file-read-guard.sh*) ok '⑤⑥ 既有 Bash|Read（large-file-read-guard.sh）條目仍在' ;; *) bad "⑤⑥ large-file-read-guard.sh 條目消失（實得：${old4}）" ;; esac
+  case "$old4" in *large-file-read-guard.sh*) ok '⑤⑤ 既有 Bash|Read（large-file-read-guard.sh）條目仍在' ;; *) bad "⑤⑤ large-file-read-guard.sh 條目消失（實得：${old4}）" ;; esac
 else
   # LS-256（LS-96 池項 a7e9e910 i2）：jq 缺席不再靜默少跑——印 SKIP＋計數，收工總結帶出來
-  echo "SKIP 4 組（無 jq）：⑤③–⑤⑥ settings.json 既有四條 PreToolUse 接線斷言未跑"
-  skipped=$((skipped + 4))
+  echo "SKIP 3 組（無 jq）：⑤③–⑤⑤ settings.json 既有三條 PreToolUse 接線斷言未跑"
+  skipped=$((skipped + 3))
 fi
 
 rm -rf "$work"

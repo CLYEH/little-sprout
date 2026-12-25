@@ -62,7 +62,7 @@ case "$mode" in
     ;;
 esac
 
-# 判定路徑集合。行尾的 UI-TEST-TRIGGER-RULE 標記給自測建 mutant 用（同 linear-issue-check.sh 的 RULE-X 標記慣例），
+# 判定路徑集合。行尾的 UI-TEST-TRIGGER-RULE 標記給自測建 mutant 用（行尾 RULE 標記慣例），
 # 改這行請保留標記。
 pattern='^(LittleSprout/.*\.swift$|LittleSproutUITests/)'   # UI-TEST-TRIGGER-RULE
 rule_set='LittleSprout/**/*.swift、LittleSproutUITests/**'

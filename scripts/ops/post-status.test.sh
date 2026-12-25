@@ -61,19 +61,19 @@ hasnt() { if printf '%s' "$2" | grep -qF -- "$3"; then echo "✗ ${1}（不應�
 no_gh() { if [ -s "$GH_STUB_LOG" ]; then echo "✗ ${1}（不該呼叫 gh）" >&2; sed 's/^/    /' "$GH_STUB_LOG" >&2; fail=1; else echo "✓ $1"; fi; }
 
 # ---- ① 正常：merge-review success 帶 --url → exit 0、POST 到正確 endpoint、四個欄位都送出 ----
-expect 0 '① merge-review success --url → exit 0' "✓ status merge-review=success 已貼到 ${SHA}" "$SHA" merge-review success 'APPROVE R2 · linear:abc-123' --url 'https://linear.app/x/issue/LS-1#comment-abc'
+expect 0 '① merge-review success --url → exit 0' "✓ status merge-review=success 已貼到 ${SHA}" "$SHA" merge-review success 'APPROVE R2 · comment:abc-123' --url 'https://github.com/o/r/issues/701#issuecomment-123'
 log=$(cat "$GH_STUB_LOG")
 has   '① -X POST repos/{owner}/{repo}/statuses/<sha>' "$log" "-X POST repos/{owner}/{repo}/statuses/${SHA}"
 has   '① state=success' "$log" '-f state=success'
 has   '① context=merge-review' "$log" '-f context=merge-review'
-has   '① description 原樣送出' "$log" '-f description=APPROVE R2 · linear:abc-123'
-has   '① --url → target_url' "$log" '-f target_url=https://linear.app/x/issue/LS-1#comment-abc'
+has   '① description 原樣送出' "$log" '-f description=APPROVE R2 · comment:abc-123'
+has   '① --url → target_url' "$log" '-f target_url=https://github.com/o/r/issues/701#issuecomment-123'
 has   '① 輸出印 id' "$out" 'id 4242'
 
 # ---- ② qa failure（BLOCKED）不帶 --url → 不送 target_url；--url 放在前面也認 ----
-expect 0 '② qa failure 無 --url → exit 0' 'status qa=failure' "$SHA" qa failure 'BLOCKED: 缺實機 · linear:def-456'
+expect 0 '② qa failure 無 --url → exit 0' 'status qa=failure' "$SHA" qa failure 'BLOCKED: 缺實機 · comment:def-456'
 hasnt '② 無 --url 不送 target_url' "$(cat "$GH_STUB_LOG")" '-f target_url='
-expect 0 '② --url 在前 → 仍認得四個位置參數' 'status qa=success' --url 'http://x' "$SHA" qa success 'PASS R1 · linear:ghi'
+expect 0 '② --url 在前 → 仍認得四個位置參數' 'status qa=success' --url 'http://x' "$SHA" qa success 'PASS R1 · comment:ghi'
 has   '② --url 在前 → target_url 送出' "$(cat "$GH_STUB_LOG")" '-f target_url=http://x'
 expect 0 '② pending 合法' 'status merge-review=pending' "$SHA" merge-review pending '審查中 R1'
 
@@ -87,7 +87,7 @@ expect 2 '③ description 空白 → exit 2' 'description 不得為空' "$SHA" q
 long=$(printf 'a%.0s' $(seq 1 141))
 expect 2 '③ description 141 字 → exit 2' '超過 GitHub 上限 140' "$SHA" qa success "$long"; no_gh '③ 過長不呼叫 gh'
 expect 2 '③ --url 缺值 → exit 2' '--url 缺值' "$SHA" qa success 'x' --url
-expect 2 '③ --url 非 http(s) → exit 2' '須以 http(s):// 開頭' "$SHA" qa success 'x' --url 'linear.app/x'
+expect 2 '③ --url 非 http(s) → exit 2' '須以 http(s):// 開頭' "$SHA" qa success 'x' --url 'github.com/o/r'
 expect 2 '③ 少一個位置參數 → exit 2' '用法' "$SHA" qa success
 expect 2 '③ 多一個位置參數（description 沒加引號）→ exit 2' '參數過多' "$SHA" qa success APPROVE R2
 expect 2 '③ 未知旗標 → exit 2' '未知參數' "$SHA" qa success 'x' --bogus
@@ -117,9 +117,9 @@ out="$(cd "$repo" && env PATH="$work/nobin" "$work/nobin/bash" "$post" "$SHA" qa
 if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -qF '需要 gh'; then echo "✓ ⑦ gh 未安裝 → exit 2"; else echo "✗ ⑦ gh 未安裝應 exit 2（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
 # ---- ⑧ --expect（R2 M1）：與 <sha> 相同才貼；不同＝審查期間 head 已前進 → exit 2、不呼叫 gh ----
-expect 0 '⑧ --expect 同 SHA → 照貼 exit 0' 'status merge-review=success' "$SHA" merge-review success 'APPROVE R1 · linear:x' --expect "$SHA"
+expect 0 '⑧ --expect 同 SHA → 照貼 exit 0' 'status merge-review=success' "$SHA" merge-review success 'APPROVE R1 · comment:x' --expect "$SHA"
 OTHER=fedcba9876543210fedcba9876543210fedcba98
-expect 2 '⑧ --expect 不同 SHA（head 已前進）→ exit 2' 'head 已前進' "$SHA" merge-review success 'APPROVE R1 · linear:x' --expect "$OTHER"; no_gh '⑧ head 已前進不呼叫 gh'
+expect 2 '⑧ --expect 不同 SHA（head 已前進）→ exit 2' 'head 已前進' "$SHA" merge-review success 'APPROVE R1 · comment:x' --expect "$OTHER"; no_gh '⑧ head 已前進不呼叫 gh'
 expect 2 '⑧ --expect 在前也比對' 'head 已前進' --expect "$OTHER" "$SHA" merge-review success 'x'; no_gh '⑧ --expect 在前不呼叫 gh'
 expect 2 '⑧ --expect 短 SHA → exit 2' '長度 7≠40' "$SHA" merge-review success 'x' --expect 0123456; no_gh '⑧ --expect 短 SHA 不呼叫 gh'
 expect 2 '⑧ --expect 非 hex → exit 2' '不是小寫 40 位' "$SHA" merge-review success 'x' --expect 0123456789ABCDEF0123456789abcdef01234567

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# large_file_read_guard.py — LS-239 範圍 2：擋 orchestrator（主 session）直接把大檔讀進
-# context（PreToolUse hook 的判定引擎）。由 scripts/hooks/large-file-read-guard.sh 呼叫
-# （stdin 餵完整 hook JSON），本檔案不直接註冊進 settings.json。
+# large_file_read_guard.py — LS-239 範圍 2：擋 orchestrator（主 session）無界讀取背景任務
+# 輸出檔 `tasks/*.output`（PreToolUse hook 的判定引擎）。由 scripts/hooks/large-file-read-guard.sh
+# 呼叫（stdin 餵完整 hook JSON），本檔案不直接註冊進 settings.json。
 #
-# 來源：使用者 2026-09-13 裁決——orchestrator 一天約 55 次巡檢，每次把 patrol.sh 全文＋派工
-# prompt 讀進 context，粗估日耗 50 萬 token 以上；「orchestrator 不直接讀大檔——agent handoff
-# 檔、`tasks/<id>.output`、Linear comment 串、COLLABORATION.md 章節、任何超過約 4 KB 的檔案
-# ——一律派 Explore subagent 讀完回結論」寫進 §1／§4-b 規則句後，依 §0「新增重要規則＝同時
-# 新增 gate」在此補機械攔截；只攔得住 Read／Bash 兩種工具（見下方「已知盲區」）。
+# 來源：背景任務的輸出檔（agent transcript）可以非常大，整檔讀進 orchestrator context 一次就
+# 佔掉大半；有界讀取（Read 帶小 limit、Bash 以 head/tail/grep/wc 收尾）足以判活性與取結論。
+# LS-513（2026-12-25 使用者裁定）：原本另有一條「超過固定大小又不帶 offset／limit 的檔案一律
+# 委派 subagent」的規則，已移除——repo 自己的量測是派一支 subagent 固定開銷遠高於直接讀一份數 KB 的檔，且該
+# 規則只看有沒有帶 limit、不看值，實際效果是被拒一次再重讀。現在只剩下面這一條 H-LF(a)。
 #
 # 身分信號（R2／merge-review R1 M2 修正）：判準是 `agent_id`，**不是** `agent_type`——本機安裝的
 # CLI 2.1.270 執行檔內建的 hook 輸入 schema 字面明載：`agent_id` 「Present only when the hook
@@ -22,8 +22,7 @@
 # 是「誤擋整批 agent 呼叫」，不是「整支不擋」**：若未來 `agent_id` 改名或 schema 有差異，
 # `d.get("agent_id", _MISSING)` 對所有呼叫（含真正的 subagent）都會找不到該欄位，結果是
 # 「每一通呼叫都被判成主 session」而不是「每一通都判成非主 session」——這與 R1 版本用
-# `agent_type` 時寫反的說法相反，也與 `background_bash_guard.py`（LS-215，那支的判準欄位
-# `agent_type` 目前仍有效、風險方向是「查不到就不擋」）不同極性，不能沿用同一句容錯敘述。
+# `agent_type` 時寫反的說法相反。
 #
 # 規則（任一命中即 deny：stdout 印一行 reason、exit 2；否則 exit 0）：
 #   H-LF(a)（Read／Bash）：目標路徑符合 `tasks/<id>.output` 樣式（任一路徑分段為 `tasks`、
@@ -41,7 +40,7 @@
 #         chain 放行；否則擋（`cat`／無旗標的 `head`／`tail`／`less`／`more`／`bat`／
 #         整檔重導向皆落在「不是有界形狀」而擋）。頂層 `;`／`\|`／引號／`$(...)` 判定
 #         重用 `pretool_engine` 的引號／命令替換掃描函式遮蔽後再切，不重寫一套跳脫規則
-#         （`_mask_quoted`，同 `background_bash_guard.py` 的既有作法）。R3（merge-review
+#         （`_mask_quoted`）。R3（merge-review
 #         R2 major 修正）：`ls`／`stat` 只讀 metadata、輸出恆為一行，不論它出現在 chain
 #         的哪一段（不限最後一段）都算該 chain 有界——即使後面接了 `awk`／`cut` 之類
 #         非白名單動詞，處理的也只是那一行 metadata、不是檔案內容（`_chain_is_bounded`）。
@@ -50,33 +49,17 @@
 #       chain 分隔符（`tail -c 200000 <out> 2>&1 | grep … | tail -n 6` 被切成
 #       `tail -c 200000 <out> 2>` ＋ `1 | grep … | tail -n 6`，前段判為無界）——同一份
 #       主 session 語料裡「讀取動詞 … `2>&1` `\|`」這個慣用占 842 條命令的 6.6%。修法：
-#       比照 `background_bash_guard.py`（LS-215）排除 fd 複製的既有作法，把單一 `&` 判定
+#       排除 fd 複製：把單一 `&` 判定
 #       改成「前後都不是 `&`／`>` 才算」（`(?<![&>])&(?!&|>)`），`&&` 仍照舊整組匹配。
 #       (2) 多行管線行尾 `\|` 換行也被 `\n` 分隔符切開，切出的第一個 chain 最後一段是
 #       空字串、`_stage_command_position` 回 `None`、判非有界。修法：切 chain 前先用
 #       `_collapse_pipe_continuations` 把頂層（遮蔽後找位置，不誤觸引號內文）`\|` 後緊接
 #       換行的續行摺成 `\| `，讓多行管線在切 chain 前先變回單行；`_bash_denies_tasks_output`
 #       另外對每個 chain 切出的 pipe stage 做「捨棄尾端空白段」的防禦性兜底。
-#   H-LF(b)（Read only；不適用 `tasks/*.output`，那個路徑走 H-LF(a) 自己的門檻）：
-#       `tool_input.file_path` 存在、不是圖片／PDF（見下）、且可 stat 到是一般檔案、大小
-#       > 4096 bytes（約 4 KB，票文原話），且 `offset`／`limit` 兩者皆缺席（帶任一個視為
-#       「已限縮讀取範圍」，放行——**只看有沒有帶，不看值**，`limit: 100000` 一樣放行，
-#       見下方已知盲區）。R2（merge-review R1 M1 修正）：副檔名為
-#       `.png/.jpg/.jpeg/.gif/.webp/.heic/.pdf`（大小寫不分）時整支跳過本規則——圖片
-#       沒有等價的「限縮讀取範圍」語意，`limit` 對圖片是 no-op（仍回整張），擋了既不省
-#       context 也擋住正常的視覺驗收流程。R2（i5 修正）：目標不是一般檔案（目錄／不存在／
-#       特殊檔）不擋——交給 Read 工具自己報錯，不對「Read 工具本來就會拒的呼叫」印出
-#       誤導的 deny 理由。
 #
 # 已知盲區（under-block：擋不到該擋的，記入 docs/COLLABORATION.md §7）：
 #   - 變數間接（`O=<path>/tasks/x.output; grep ... "$O" | tail -3`）：本規則只認字面路徑，
 #     把路徑存進變數再引用會繞過（LS-239 R2，票文明示「誠實記錄、不追」，見 §7）。
-#   - Bash 側不做「任意大檔（非 tasks/*.output）＋讀取動詞」的一般化偵測——判斷任意 Bash
-#     命令會讀哪個檔案、那個檔案多大，需要完整命令位置解析＋逐一 stat 每個候選路徑，成本與
-#     誤判面遠高於 Read 工具的結構化 `file_path` 欄位；`cat some/other/large-file.md` 這類
-#     不會被這支 gate 攔到。
-#   - H-LF(b) 只看 `offset`／`limit` 有沒有出現、不看值——`limit: 100000`／`offset: 1` 一個
-#     參數就能整檔讀（LS-239 R2 i2，票文接受此取捨，只記錄不修）。
 #   - 直譯器 `-c`／heredoc payload（`python3 -c "open('tasks/x.output').read()"`）不遞迴解析。
 #   - R3（merge-review R2 m2）：「一律有界」動詞清單本身就是整檔傾印的繞過口——
 #     `grep '' <out>`（空 pattern 等於全部匹配，等同 cat）、`grep -A 99999 x <out>`
@@ -85,9 +68,6 @@
 #     間接帶入）、`FOO=1 cat <out>`（`_stage_command_position` 只看 `tokens[0]`，開頭是
 #     `VAR=val` 賦值形式時整段就不是「乾淨的 cat」，判非讀取動詞而放行）——皆屬「有界動詞
 #     清單」被繞過的已知形狀，票文允許「擋不到就誠實記」，本輪不修。
-#   - i-A：H-LF(a) Bash 側 `-c` 上限 8192、H-LF(b) 的檔案大小門檻是 4096——兩者管的是不同
-#     情境（(a) 是「窗口一次能吐多少位元組」、(b) 是「檔案多大才需要窗口」），數值不同不是
-#     矛盾，但容易讓人誤會是同一把尺，記錄供日後參考。
 #   - i-B：`tasks/*.output` 的 `limit ≤40` 是**行**界，不是位元組界——agent transcript
 #     單行常達數十 KB（`agent-liveness-signal.md` 正因此用 `tail -c 200000` 而非
 #     `tail -n`），40 行不等於「context 量有真的封頂」。Read 工具本身沒有位元組窗口參數
@@ -112,11 +92,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pretool_engine as E  # noqa: E402 — 只借用 strip_heredocs／引號掃描函式
 
 COLL_REF = "docs/COLLABORATION.md §7"
-SIZE_LIMIT_BYTES = 4096  # 約 4 KB，票文原話
 TASKS_OUTPUT_LIMIT_MAX = 40  # H-LF(a) Read 側：tasks/*.output 的 limit 上限
 BOUNDED_MAX_LINES = 40  # H-LF(a) Bash 側：head/tail -n 上限
 BOUNDED_MAX_BYTES = 8192  # H-LF(a) Bash 側：head/tail -c 上限
-IMAGE_PDF_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".pdf"}
 
 TASKS_OUTPUT_RE = re.compile(r"(?:^|/)tasks/[^/\s]*\.output$")
 TASKS_OUTPUT_TOKEN_RE = re.compile(r"(?:^|[^A-Za-z0-9_])tasks/[^\s'\"]*\.output\b")
@@ -133,7 +111,7 @@ ALWAYS_BOUNDED_LAST_STAGE = {"grep", "rg", "wc", "stat", "ls"}
 METADATA_ONLY_VERBS = {"ls", "stat"}
 
 # R3（merge-review R2 major (1)）：排除 fd 複製／合併重導向的 `&`（`2>&1`／`&>`／`>&`）——
-# 同 background_bash_guard.py（LS-215）既有作法：前後都不是 `&`／`>` 才算真正的背景化 `&`。
+# 前後都不是 `&`／`>` 才算真正的背景化 `&`。
 CHAIN_SPLIT_RE = re.compile(r"&&|\|\||;|(?<![&>])&(?!&|>)|\n")
 PIPE_SPLIT_RE = re.compile(r"\|(?!\|)")
 # R3（merge-review R2 major (2)）：頂層 `|` 後緊接換行（含行首縮排）視為續行，切 chain 前
@@ -177,27 +155,10 @@ def _valid_bounded_limit(value, max_value):
     return False
 
 
-def _large_without_window(file_path, offset, limit):
-    if not file_path:
-        return False
-    if offset is not None or limit is not None:
-        return False
-    ext = os.path.splitext(str(file_path))[1].lower()
-    if ext in IMAGE_PDF_EXTS:
-        return False  # R2 M1：圖片／PDF 沒有等價 window 語意，整支跳過
-    try:
-        if not os.path.isfile(file_path):
-            return False  # R2 i5：目錄／不存在／特殊檔交給 Read 工具自己報錯
-        size = os.path.getsize(file_path)
-    except OSError:
-        return False
-    return size > SIZE_LIMIT_BYTES
-
-
 def _mask_quoted(text):
     """把單／雙引號內文、`$'...'`、`$(...)`／反引號內文換成等長空白，只留下真正在 shell
     頂層、會被解讀成語法的字元——重用 pretool_engine 既有的引號／命令替換掃描函式，不重寫
-    一套跳脫規則（同 background_bash_guard.py 的既有作法，這裡再複製一份避免跨檔案耦合
+    一套跳脫規則（這裡複製一份避免跨檔案耦合
     private 函式的呼叫面）。引號／`$(...)` 不平衡（Ambiguous）時保守放棄遮蔽、回傳原始文字。
     """
     n = len(text)
@@ -385,14 +346,8 @@ def main():
             else:
                 detail = f"limit 型別或數值不合法（收到 {limit_val!r}，需為 1–{TASKS_OUTPUT_LIMIT_MAX} 的整數）"
             sys.stdout.write(
-                f"H-LF(a)：orchestrator 不得直接 Read tasks/*.output（{detail}）——"
-                f"派 Explore subagent 讀完回結論，見 {COLL_REF}"
-            )
-            sys.exit(2)
-        if _large_without_window(file_path, ti.get("offset"), ti.get("limit")):
-            sys.stdout.write(
-                "H-LF(b)：orchestrator 不得直接 Read 超過約 4 KB 的檔案又不帶 offset／limit——"
-                f"派 Explore subagent 讀完回結論（附檔案:行號引據），見 {COLL_REF}"
+                f"H-LF(a)：orchestrator 不得無界 Read tasks/*.output（{detail}）——"
+                f"帶 limit（1–{TASKS_OUTPUT_LIMIT_MAX}）做有界讀取，見 {COLL_REF}"
             )
             sys.exit(2)
         sys.exit(0)

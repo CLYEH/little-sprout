@@ -46,7 +46,7 @@ reset() {
   f="$proj/s2/subagents/agent-b5.jsonl"
   { user "審稿"; asst 2026-08-01T00:00:00Z claude-opus-5; } > "$f"; meta "$f" visual-reviewer
   python3 -c 'import os,sys,time; t=time.time()-30*86400; os.utime(sys.argv[1],(t,t))' "$f"
-  # LS-421：Explore 解析到舊 Haiku 4.5（CLI < 2.1.293）要印 ⚠；dead-code-sweeper 不放這裡（⑥ 用它當「找不到」樣本）
+  # LS-513：Explore 還解析到 haiku（政策已改 sonnet）要印 ⚠；dead-code-sweeper 不放這裡（⑥ 用它當「找不到」樣本）
   f="$proj/s2/subagents/agent-b6.jsonl"
   { user "搜尋"; asst 2026-09-16T00:00:00Z claude-haiku-4-5; } > "$f"; meta "$f" Explore
   # 主 session 檔（不在 subagents/）不得被當成 agent
@@ -59,6 +59,7 @@ reset
 run ios-dev
 expect_exit 0 "$rc" '① ios-dev 找得到 → exit 0'
 expect_has "$out" 'model：claude-opus-5-5' '① 跨檔取最新 turn（s1 02:00 的 opus-5-5）'
+expect_has "$out" '⚠ opus 別名解析到 claude-opus-5-5 而不是 5.6' '① LS-513：別名停在 5.5 印 ⚠（舊 session 靜默退回舊模型要看得到）'
 expect_has "$out" 'effort：effort=high  perTurnEffort=high' '① 印頂層 effort／perTurnEffort'
 expect_has "$out" '時間：2026-09-20T02:00:00Z' '① 時間戳為最新那筆'
 expect_has "$out" 'agent-a1.jsonl' '① 印檔路徑'
@@ -100,17 +101,32 @@ run ios-dev
 expect_exit 1 "$rc" '⑧ 專案 slug 目錄不存在 → exit 1'
 expect_has "$out" '找不到專案 transcript 目錄' '⑧ 說明找不到專案目錄'
 
-# ⑨ LS-421：haiku 別名落到非 5.5 → ⚠ 重開 session；解析到 5.5 → 不警告
+# ⑨ LS-513：subagent 不再用 haiku——還解析到 haiku 就印 ⚠（定義檔沒更新或派工帶了覆寫）
 reset
 run Explore
 expect_exit 0 "$rc" '⑨ Explore 找得到 → exit 0'
-expect_has "$out" 'model：claude-haiku-4-5' '⑨ 印舊 Haiku 模型'
-expect_has "$out" '⚠ haiku 別名解析到 claude-haiku-4-5 而不是 Haiku 5.5' '⑨ 舊 haiku 別名印 ⚠'
+expect_has "$out" 'model：claude-haiku-4-5' '⑨ 印實際解析到的模型'
+expect_has "$out" '⚠ 解析到 claude-haiku-4-5——政策是 subagent 一律 sonnet／opus' '⑨ 解析到 haiku 印 ⚠'
 f="$proj/s2/subagents/agent-b7.jsonl"
-{ user "搜尋"; asst 2026-09-16T05:00:00Z claude-haiku-5-5; } > "$f"; meta "$f" Explore
+{ user "搜尋"; asst 2026-09-16T05:00:00Z claude-sonnet-5-6; } > "$f"; meta "$f" Explore
 run Explore
-expect_has "$out" 'model：claude-haiku-5-5' '⑨ 取最新 turn（Haiku 5.5）'
-expect_not_has "$out" '⚠ haiku 別名' '⑨ Haiku 5.5 不警告'
+expect_has "$out" 'model：claude-sonnet-5-6' '⑨ 取最新 turn（Sonnet 5.6）'
+expect_not_has "$out" '⚠' '⑨ Sonnet 5.6 不警告'
+
+# ⑩ LS-513：opus／sonnet 以 5.6 為準——5.5、無小版號的舊別名都警告；5.6 與更新的版本不警告
+f="$proj/s2/subagents/agent-c1.jsonl"
+{ user "x"; asst 2026-09-23T00:00:00Z claude-sonnet-5-5; } > "$f"; meta "$f" android-dev
+run android-dev
+expect_has "$out" '⚠ sonnet 別名解析到 claude-sonnet-5-5 而不是 5.6' '⑩ sonnet 停在 5.5 → ⚠'
+{ user "x"; asst 2026-09-23T01:00:00Z claude-sonnet-5; } > "$f"
+run android-dev
+expect_has "$out" '⚠ sonnet 別名解析到 claude-sonnet-5 而不是 5.6' '⑩ 無小版號的 claude-sonnet-5 → ⚠'
+{ user "x"; asst 2026-09-23T02:00:00Z claude-opus-5-6; } > "$f"
+run android-dev
+expect_not_has "$out" '⚠' '⑩ claude-opus-5-6 不警告'
+{ user "x"; asst 2026-09-23T03:00:00Z claude-sonnet-5-7; } > "$f"
+run android-dev
+expect_not_has "$out" '⚠' '⑩ 比 5.6 新的版本不警告（門檻是「不低於 5.6」，不是「等於 5.6」）'
 
 # ---- mutation：改壞腳本必須紅 ----
 mut() { # mut <sed 表達式> <case 名> <期望在輸出中的字樣>
@@ -121,7 +137,8 @@ mut() { # mut <sed 表達式> <case 名> <期望在輸出中的字樣>
 }
 mut 's/ts >= best\[0\]/ts <= best[0]/' 'M1 最新比對方向反轉 → ① 紅' '時間：2026-09-20T02:00:00Z'
 mut 's/if os.path.exists(meta):/if False:/' 'M2 不讀 meta.json → 來源不再是 meta' '來源：meta.json'
-MUT_AGENT=Explore mut 's/model != "claude-haiku-5-5"/model == "claude-haiku-5-5"/' 'M4 haiku 警告條件反轉 → ⑨ 舊 Haiku 警告消失' '⚠ haiku 別名解析到'
+MUT_AGENT=Explore mut 's/if model.startswith("claude-haiku-"):/if False:/' 'M4 拿掉 haiku 警告 → ⑨ 的 ⚠ 消失' '⚠ 解析到 claude-haiku-4-5'
+mut 's/< (5, 6):/< (0, 0):/' 'M5 5.6 門檻失效 → ① 的 5.5 警告消失' '⚠ opus 別名解析到'
 mut 's/"subagents", "\*.jsonl"/"*.jsonl"/' 'M3 不限 subagents/ → 主 session 被誤算（最新 turn 變 fable）' 'model：claude-opus-5-5'
 
 n=${selftest_helpers_n}

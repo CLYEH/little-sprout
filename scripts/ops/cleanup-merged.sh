@@ -17,8 +17,8 @@
 #                  .DS_Store，精確路徑元件／basename 比對，不是子字串）視為可清（改用
 #                  git worktree remove --force）；其餘殘留一律略過，不受本旗標影響。
 #   --force-unstarted  （LS-141，限搭配指名 LS-<n>）「尚未開工」的 worktree（tip 與 base 相同、從未有自己的
-#                  commit）也允許移除——票已 Canceled／Done 但本機無 LINEAR_API_KEY 可查時的替代旗標；有 key 時
-#                  不必帶，腳本自己查 Linear 狀態（state.type 為 completed／canceled 才放行）。
+#                  commit）也允許移除——票已關閉但查不到票狀態（沒有 gh／舊 Linear 票號）時的替代旗標；查得到時
+#                  不必帶，腳本自己問 ticket-query.sh（GitHub issue 已關閉才放行）。
 #   --all          明確表示「這次真的要不帶票號全域清理」，解除上面 --apply 的票號要求
 #   --min-age      分鐘數，預設 10：分支最後一次 commit 距現在若小於此值一律略過，不論是否已
 #                  併入——剛併入的分支很可能是 agent 準備續作下一輪的同一個 worktree（R2 M4）
@@ -93,10 +93,9 @@
 #    .claude/evidence/……）一律視為可丟——每張 iOS／backend 票的 worktree 都必然有這些，M3 的判定讓腳本對真實
 #    worktree 永遠沒用（2026-09-02～03 重踩 6 次，每次靠人手動 `git worktree remove --force`）。移除前另用
 #    `--ignored=matching` 列出將一併丟掉的 ignored 路徑（dry-run 與 apply 都印，供審計：`.claude/evidence/<票>/`
-#    若還沒引用到 Linear／PR，這是最後看見它的機會）。`git worktree remove` 對只含 ignored 檔的 worktree 不需
+#    若還沒引用到票／PR，這是最後看見它的機會）。`git worktree remove` 對只含 ignored 檔的 worktree 不需
 #    --force（git 2.47 實測），仍照原樣不帶 --force；若日後 git 版本改為拒絕，act() 會 fail loud，方向安全。
-#  - 指名 `--apply LS-<n>` 時「尚未開工」的 worktree：Linear 狀態 completed／canceled（有 LINEAR_API_KEY 時以
-#    GraphQL 查 state.type；token 只走 curl `-K -` stdin config、不進 argv，同 patrol_linear.py R1 F3）或帶
+#  - 指名 `--apply LS-<n>` 時「尚未開工」的 worktree：GitHub issue 已關閉（`ticket-query.sh --closed <n>`）或帶
 #    `--force-unstarted` → 允許移除（worktree remove＋branch -D）；否則照舊略過並印提示。不指名（--all）永不套用。
 #  - 移除前呼叫 `pen-open.sh --status`（整次執行只呼叫一次、快取）：Pen 目前 active 文件落在該 worktree 內 →
 #    拒刪並印處置（LS-119 事故：移掉 worktree 後 Pen 留下幽靈文件，最後只能 SIGKILL 重啟、全部 pencil MCP 斷線）。
@@ -106,7 +105,7 @@
 #  - R2 m2：探 Pen（首次最多 8 秒）一律放在「刪除前重驗」之前，重驗到 act() 之間只剩審計那一次快速 git status；
 #    尚未開工路徑的重驗補上 has_real_history／is_merged_ref（與 merged 路徑對稱）——探 Pen 期間有人落下第一個
 #    commit，只看 dirty 看不見（commit 後反而乾淨），會被 branch -D 連 reflog 帶走。同票多個未開工 worktree
-#    只查一次 Linear（linear_probe 快取，R2 i2）。
+#    只查一次票狀態（ticket_probe 快取，R2 i2）。
 #
 # exit 0＝掃描／清理完成（無論有無找到項目）；1＝--apply 模式下至少一個動作實際失敗（fail loud）；
 #      2＝參數或環境錯誤（不在 git repo、找不到 origin/main 與 origin/development 兩個 base、
@@ -296,40 +295,28 @@ pen_guard() {  # $1=worktree 路徑 $2=分支 $3=顯示名；Pen 狀態未知或
   OUT_WT="${OUT_WT}  ✗ ${3} ${2}：Pen 目前開著 ${PEN_ACTIVE}，拒刪（移掉會留下幽靈文件，LS-119 事故）——處置：先 bash scripts/ops/pen-open.sh ${ROOT} --kill 清場切回主 checkout（LS-180 §6 ④——不帶 --kill 只會把票檔留在背景視窗、幽靈 renderer 照舊；清場後請使用者在 Claude Code 執行 /mcp 重連 pencil；該 worktree 有未落地變更則先 bash scripts/ops/pen-land.sh ${1}），再重跑本指令"$'\n'
   return 1
 }
-# LS-141：查 Linear 票狀態（只讀 GraphQL）。印「<state.type> <state.name>」；無 LINEAR_API_KEY／缺 curl 或 python3／
-# 呼叫失敗／回應不是該票 → 印空、回 1（呼叫端視為「查不到」，不放行）。token 只走 curl -K - 的 stdin config。
-linear_state() {  # $1 = LS-<n>
-  [ -n "${LINEAR_API_KEY:-}" ] || return 1
-  command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 1
-  local body out
-  body=$(printf '{"query":"query($id:String!){issue(id:$id){identifier state{name type}}}","variables":{"id":"%s"}}' "$1")
-  out=$(printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" \
-    | curl -sS --max-time 25 -X POST https://api.linear.app/graphql -H 'Content-Type: application/json' --data "$body" -K - 2>/dev/null) || return 1
-  printf '%s' "$out" | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-except ValueError:
-    sys.exit(1)
-if not isinstance(d, dict) or d.get("errors"):
-    sys.exit(1)
-i = (d.get("data") or {}).get("issue") or {}
-if i.get("identifier") != sys.argv[1]:
-    sys.exit(1)
-s = i.get("state") or {}
-print("%s %s" % (s.get("type", ""), s.get("name", "")))
-' "$1"
+# LS-141／LS-513：查票狀態（GitHub issue，經 ticket-query.sh --closed）。印「<completed|canceled|open> <名稱>」；
+# 查不了（沒有 gh／查詢失敗）→ 印空、回 1（呼叫端視為「查不到」，不放行）。舊 Linear 票號（≤513）ticket-query
+# 不問 GitHub、回空結果，這裡會落在「open」——一樣不放行，提示改用 --force-unstarted。
+ticket_state() {  # $1 = LS-<n>
+  local out
+  out=$(bash "${SELF_DIR}/ticket-query.sh" --closed "${1#LS-}" --repo "$ROOT" 2>/dev/null) || return 1
+  case "${out#*$'\t'}" in
+    Done) echo "completed Done" ;;
+    Canceled) echo "canceled Canceled" ;;
+    *) echo "open Open" ;;
+  esac
 }
 # R2 i2（merge-review R1）：同一次執行 FILTER 固定，同票命中多個尚未開工 worktree（LS-141 與 LS-141-r2 並存）
-# 時只查一次——結果存 LINEAR_STATE、回傳值同 linear_state。呼叫端直接呼叫（不包 $(...)，否則快取旗標會被
+# 時只查一次——結果存 TICKET_STATE、回傳值同 ticket_state。呼叫端直接呼叫（不包 $(...)，否則快取旗標會被
 # 子 shell 吃掉，同 pen_probe）。
-LINEAR_PROBED=0; LINEAR_STATE=; LINEAR_RC=1
-linear_probe() {  # $1 = LS-<n>
-  if [ "$LINEAR_PROBED" -eq 0 ]; then
-    LINEAR_PROBED=1
-    if LINEAR_STATE=$(linear_state "$1"); then LINEAR_RC=0; else LINEAR_RC=1; fi
+TICKET_PROBED=0; TICKET_STATE=; TICKET_RC=1
+ticket_probe() {  # $1 = LS-<n>
+  if [ "$TICKET_PROBED" -eq 0 ]; then
+    TICKET_PROBED=1
+    if TICKET_STATE=$(ticket_state "$1"); then TICKET_RC=0; else TICKET_RC=1; fi
   fi
-  return "$LINEAR_RC"
+  return "$TICKET_RC"
 }
 last_commit_epoch() { git -C "$ROOT" log -1 --format=%ct "$1" 2>/dev/null || true; }  # $1=commit-ish
 too_recent() {  # $1=commit-ish；true＝最後 commit 距現在 < MIN_AGE 分鐘（M4-b）
@@ -464,23 +451,21 @@ process_wt() {
   elif is_merged_ref "$b"; then
     # tip 與 base 相同、但 reflog 從未真的動過——這是「剛建好、還沒開工」，不是「已併入被遺忘」；
     # 刪了就是把準備要用的 worktree 基礎設施砍掉，預設絕不碰（has_real_history 檔頭註解）。
-    # LS-141（LS-96 b410b190）：唯一例外＝指名單票且票已收案——Linear state.type 為 completed／canceled
-    # （有 LINEAR_API_KEY 時自動查）或帶 --force-unstarted——此時 worktree 是票 Done／Canceled 後的空殼，
+    # LS-141（LS-96 b410b190）：唯一例外＝指名單票且票已收案——GitHub issue 已關閉
+    # （自動查）或帶 --force-unstarted——此時 worktree 是票關閉後的空殼，
     # 一併 remove＋branch -D。不指名（--all）永不套用；--min-age 不看（tip 是 base 的 commit，時間與本票無關）。
     local why= hint= st=
     if [ -n "$FILTER" ]; then
       if [ "$FORCE_UNSTARTED" -eq 1 ]; then
         why="--force-unstarted"
-      elif linear_probe "$FILTER"; then
-        st=$LINEAR_STATE
+      elif ticket_probe "$FILTER"; then
+        st=$TICKET_STATE
         case "${st%% *}" in
-          completed|canceled) why="Linear ${FILTER} 狀態 ${st#* }／${st%% *}" ;;
-          *) hint="（Linear ${FILTER} 狀態 ${st#* }／${st%% *}，非 completed／canceled；確定要清請加 --force-unstarted）" ;;
+          completed|canceled) why="票 ${FILTER} 狀態 ${st#* }／${st%% *}" ;;
+          *) hint="（票 ${FILTER} 未關閉，或該號不是 GitHub issue（舊 Linear 票）；確定要清請加 --force-unstarted）" ;;
         esac
-      elif [ -z "${LINEAR_API_KEY:-}" ]; then
-        hint="（無 LINEAR_API_KEY 查不到 Linear 狀態；票已 Canceled／Done 請加 --force-unstarted）"
       else
-        hint="（Linear 查詢失敗；票已 Canceled／Done 請加 --force-unstarted）"
+        hint="（票狀態查不到（沒有 gh 或查詢失敗）；票已關閉請加 --force-unstarted）"
       fi
     fi
     if [ -n "$why" ]; then
