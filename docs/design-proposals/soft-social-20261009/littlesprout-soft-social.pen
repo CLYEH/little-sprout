@@ -4038,7 +4038,7 @@
           "fill": "#715C65",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "以下 13 列對應現行正典板。Tab Bar、標題與動作帶只記錄提案稿面；數值為節點 authored 屬性，未以鎖屏 bounds 量測。原生導覽、鍵盤、安全區及未提供狀態皆待實作票定。深色、AX3、iPad 尚未形成核准範例。示意資料不代表產品固定值。",
+          "content": "以下 22 列對應現行正典板。Tab Bar、標題與動作帶只記錄提案稿面；數值為節點 authored 屬性，未以鎖屏 bounds 量測。原生導覽、鍵盤、安全區及未提供狀態皆待實作票定。AX3 已提供三岔路與元件靜態範例；深色、iPad 與原生 Dynamic Type 行為待實作驗證。示意資料不代表產品固定值。",
           "lineHeight": 1.5,
           "fontFamily": "Noto Sans TC",
           "fontSize": 17,
@@ -4247,6 +4247,136 @@
           "textGrowth": "fixed-width",
           "width": "fill_container",
           "content": "元件命名：cmp/家族 / 狀態；大字變體以「 · AX3」結尾。Button Icon 統一家族名稱；純圖示只保留既有畫面沿革，r2 使用 Labeled 或 Labeled Vertical。",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "dhiWL",
+          "name": "r2 Chip 配對規則",
+          "fill": "$muted",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "Chip 選中／未選配對：Selected Filled ↔ Unselected／Unselected on Page（03／05／10）；Selected Outlined／Selected Avatar ↔ Unselected Avatar（01）；新畫面預設 Selected Filled ↔ Unselected。外框只代表選中狀態，不混用未選外框。",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "n2QNM",
+          "name": "畫面級屬性 / 13 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 13 歡迎（E2o5e）｜✓（稿面無 Tab Bar）｜無導覽標題；萌芽日記字標｜無；登入與法務動作於內容區｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：GoTrue Auth（Apple／Google OAuth、Email OTP）；法務連結無持久化",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "U9K3aL",
+          "name": "畫面級屬性 / 14 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 14 Email 登入（dIi1J）｜✓（稿面無 Tab Bar）｜自訂：用 Email 登入｜有：寄送驗證碼，52pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：GoTrue Auth signInWithOTP；Email 為畫面輸入狀態",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "hO2EH",
+          "name": "畫面級屬性 / 15 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 15 驗證碼（U9pViP）｜✓（稿面無 Tab Bar）｜自訂：輸入驗證碼｜有：確認登入，52pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：GoTrue Auth verifyOTP／resend；OTP 為暫存輸入狀態",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "OQF0o",
+          "name": "畫面級屬性 / 16 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 16 同意條款（c1rvu）｜✓（稿面無 Tab Bar）｜自訂：使用條款更新｜有：使用條款／同意／不同意，156pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：讀 app_settings.eula_version；同意 accept_eula(p_version)，寫 profiles.eula_accepted_version／eula_accepted_at；不同意走 Auth signOut",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "rvOlC",
+          "name": "畫面級屬性 / 17 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 17 三岔路（T1tn3h）｜✓（稿面無 Tab Bar）｜自訂：歡迎，小禾媽媽（示意）｜有：登出44pt；兩主動作在內容區｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：導航無持久化；登出走 Auth signOut",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "SkzsZ",
+          "name": "畫面級屬性 / 18 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 18 建立家庭（v9gr9）｜✓（稿面無 Tab Bar）｜自訂：建立家庭｜有：建立家庭52pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：INSERT families(name, created_by=auth.uid())；DB trigger 建立 owner 的 family_members",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "Vya6n",
+          "name": "畫面級屬性 / 19 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "C / 19 輸入邀請碼（utKde）｜✓（稿面無 Tab Bar）｜自訂：輸入邀請碼｜有：送出加入申請52pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜三岔路另見 A11y / 17；其餘 AX3 待遷移票定｜待實作票定（本輪無 iPad 稿）｜資料落點：request_join(p_code)；讀回 status／request_id／family_id，可能 pending 或 joined",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "a0Fl72",
+          "name": "畫面級屬性 / A11y 17 正典列",
+          "fill": "$ink",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "A11y / 17 三岔路 · AX3（D6cYC）｜✓（稿面無 Tab Bar）｜自訂：歡迎，小禾媽媽（40pt 示意）｜有：登出64pt；兩主動作各120pt｜沿現行 AppError／AuthCopy；專屬鍵待實作票定（本板預設狀態）｜待實作票定（本輪無深色稿）｜body40pt；358pt 換行；本流程 AX3 主鈕文案皆單行；元件 AX3 變體支援自然換行（見 YiySC AX3 樣本）；非原生 Dynamic Type 測試｜待實作票定（本輪無 iPad 稿）｜資料落點：同 C / 17 三岔路；導航無持久化、Auth signOut",
+          "lineHeight": 1.5,
+          "fontFamily": "Noto Sans TC",
+          "fontSize": 17,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "o5DrQ",
+          "name": "AX3 捲動補註",
+          "fill": "$muted",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "A11y / 17 三岔路 · AX3（D6cYC）為390×1400完整內容捲動示意；AX3隱藏家人照片，保留我有邀請碼、邀請碼說明與之後仍可加入／建立家庭的文案。本流程 AX3 主鈕文案皆單行；元件 AX3 變體支援自然換行（見 YiySC AX3 樣本）。卡底主鈕40pt、120pt高；登出在捲動內容末端。既有九欄資料落點不變。",
           "lineHeight": 1.5,
           "fontFamily": "Noto Sans TC",
           "fontSize": 17,
@@ -5831,7 +5961,7 @@
                             {
                               "type": "icon",
                               "id": "BsmAw",
-                              "name": "貼文更多選項",
+                              "name": "更多 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "ellipsis",
@@ -5895,7 +6025,7 @@
                             {
                               "type": "icon",
                               "id": "t2oTZ6",
-                              "name": "貼文更多選項",
+                              "name": "返回 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "chevron-left",
@@ -5959,7 +6089,7 @@
                             {
                               "type": "icon",
                               "id": "kcRAd",
-                              "name": "貼文更多選項",
+                              "name": "通知 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "bell",
@@ -6023,7 +6153,7 @@
                             {
                               "type": "icon",
                               "id": "aBA2w",
-                              "name": "貼文更多選項",
+                              "name": "傳送 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "send",
@@ -6087,7 +6217,7 @@
                             {
                               "type": "icon",
                               "id": "YHynh",
-                              "name": "貼文更多選項",
+                              "name": "清除 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "x",
@@ -6151,7 +6281,7 @@
                             {
                               "type": "icon",
                               "id": "X5LH7",
-                              "name": "貼文更多選項",
+                              "name": "查看詳細資料 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "chevron-right",
@@ -6215,7 +6345,7 @@
                             {
                               "type": "icon",
                               "id": "adcyd",
-                              "name": "貼文更多選項",
+                              "name": "關閉 icon",
                               "width": 22,
                               "height": 22,
                               "icon": "x",
@@ -7501,7 +7631,7 @@
                           "fill": "$muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Apple 官方繁中繼續；44pt 高。",
+                          "content": "Apple 官方繁中繼續；358×44pt，與 Google 同寬。",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -7509,21 +7639,22 @@
                         },
                         {
                           "type": "frame",
-                          "id": "zjeFm",
+                          "id": "nrKCW",
                           "name": "cmp/Button Apple",
+                          "context": "官方 Apple image service zh_TW / continue / width358 / height44 / scale2；SHA256 0610ce35e84e068147d10450574ecd71b1ecdcd6ae1d8be8276c7eadf1e2c6af",
                           "reusable": true,
                           "metadata": {
                             "type": "accessibility",
                             "role": "button",
                             "accessibilityLabel": "透過 Apple 繼續",
-                            "officialArtworkSHA256": "81c4419beb013011e511b2bed6976004c4d2c28a4316d09d9a66577f1449ece2"
+                            "officialArtworkSHA256": "0610ce35e84e068147d10450574ecd71b1ecdcd6ae1d8be8276c7eadf1e2c6af"
                           },
-                          "width": 188,
+                          "width": 358,
                           "height": 44,
                           "fill": {
                             "type": "image",
                             "enabled": true,
-                            "url": "assets/apple-sign-in-zh-TW@2x.png",
+                            "url": "assets/apple-sign-in-zh-TW-358@2x.png",
                             "mode": "contain"
                           },
                           "layout": "none"
@@ -7558,7 +7689,7 @@
                           "fill": "$muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Google 官方 GIS 繁中原文；250×44pt 命中區。",
+                          "content": "Google 官方 GIS 繁中原文；358×44pt 命中區，官方圖稿358×40pt。",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -7566,31 +7697,32 @@
                         },
                         {
                           "type": "frame",
-                          "id": "qmcWS",
+                          "id": "B4dIuV",
                           "name": "cmp/Button Google",
+                          "context": "官方 GIS zh-TW / continue_with / width358 / large40；44pt命中區；SHA256 255ab8bc1da3e23413638dc3a2efa0d0609f4dc714b645126fff7c92dd0948fb",
                           "reusable": true,
                           "metadata": {
                             "type": "accessibility",
                             "role": "button",
                             "accessibilityLabel": "透過 Google 帳戶繼續操作",
-                            "officialArtworkSHA256": "9b95700c661bfdafd7795fcc7e512859a6514ac4624f98860f5e1801988a640f"
+                            "officialArtworkSHA256": "255ab8bc1da3e23413638dc3a2efa0d0609f4dc714b645126fff7c92dd0948fb"
                           },
-                          "width": 250,
+                          "width": 358,
                           "height": 44,
                           "layout": "none",
                           "children": [
                             {
                               "type": "frame",
-                              "id": "t2iR5s",
+                              "id": "Zvd5n",
                               "x": 0,
                               "y": 2,
                               "name": "Official GIS zh-TW artwork",
-                              "width": 250,
+                              "width": 358,
                               "height": 40,
                               "fill": {
                                 "type": "image",
                                 "enabled": true,
-                                "url": "assets/google-sign-in-ios-light-zh-TW@2x.png",
+                                "url": "assets/google-sign-in-ios-light-zh-TW-358@2x.png",
                                 "mode": "contain"
                               },
                               "layout": "none"
@@ -7776,7 +7908,7 @@
                           "height": 44,
                           "fill": "$blush",
                           "cornerRadius": 22,
-                          "stroke": "$green",
+                          "stroke": "$rose",
                           "strokeWidth": 1,
                           "gap": 8,
                           "padding": [
@@ -7936,79 +8068,6 @@
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
                               "content": "普通",
-                              "lineHeight": 1.4,
-                              "textAlign": "center",
-                              "fontFamily": "Noto Sans TC",
-                              "fontSize": 17,
-                              "fontWeight": "600"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "ka6NU",
-                      "name": "Specimen / cmp/Chip / Unselected Outlined",
-                      "width": 358,
-                      "layout": "vertical",
-                      "gap": 10,
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "x0CfXz",
-                          "name": "Definition name",
-                          "fill": "$ink",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "Chip / Unselected Outlined",
-                          "lineHeight": 1.4,
-                          "fontFamily": "Noto Sans TC",
-                          "fontSize": 17,
-                          "fontWeight": "700"
-                        },
-                        {
-                          "type": "text",
-                          "id": "oGzTT",
-                          "name": "Usage note",
-                          "fill": "$muted",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "未選篩選；白底控制邊框。",
-                          "lineHeight": 1.4,
-                          "fontFamily": "Noto Sans TC",
-                          "fontSize": 17,
-                          "fontWeight": "normal"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "c8VHv",
-                          "name": "cmp/Chip / Unselected Outlined",
-                          "reusable": true,
-                          "metadata": {
-                            "type": "accessibility",
-                            "role": "button",
-                            "accessibilityLabel": "喜歡",
-                            "selected": false
-                          },
-                          "width": 96,
-                          "height": 44,
-                          "fill": "$white",
-                          "cornerRadius": 22,
-                          "stroke": "$control",
-                          "strokeWidth": 1,
-                          "gap": 8,
-                          "justifyContent": "center",
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "text",
-                              "id": "UThWZ",
-                              "name": "Button label · 喜歡",
-                              "fill": "$rose",
-                              "textGrowth": "fixed-width",
-                              "width": "fill_container",
-                              "content": "喜歡",
                               "lineHeight": 1.4,
                               "textAlign": "center",
                               "fontFamily": "Noto Sans TC",
@@ -8208,48 +8267,6 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "kTSQl",
-                      "name": "Specimen / Unselected chip example",
-                      "width": 358,
-                      "layout": "vertical",
-                      "gap": 10,
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "B3F5e",
-                          "name": "Definition name",
-                          "fill": "$ink",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "Chip / 未選外框 · 內容實例",
-                          "lineHeight": 1.4,
-                          "fontFamily": "Noto Sans TC",
-                          "fontSize": 17,
-                          "fontWeight": "700"
-                        },
-                        {
-                          "type": "text",
-                          "id": "z1j8m",
-                          "name": "Usage note",
-                          "fill": "$muted",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "未選外框篩選的內容實例。",
-                          "lineHeight": 1.4,
-                          "fontFamily": "Noto Sans TC",
-                          "fontSize": 17,
-                          "fontWeight": "normal"
-                        },
-                        {
-                          "id": "IF8YY",
-                          "type": "ref",
-                          "ref": "c8VHv",
-                          "name": "Unselected chip example"
-                        }
-                      ]
                     }
                   ]
                 },
@@ -8309,7 +8326,7 @@
                           "height": 44,
                           "fill": "$blush",
                           "cornerRadius": 22,
-                          "stroke": "$green",
+                          "stroke": "$rose",
                           "strokeWidth": 1,
                           "gap": 8,
                           "padding": [
@@ -8959,7 +8976,7 @@
                     {
                       "type": "frame",
                       "id": "LjyMX",
-                      "name": "Specimen / cmp/Text Field",
+                      "name": "Specimen / cmp/Text Field / Hint 17",
                       "width": 358,
                       "layout": "vertical",
                       "gap": 10,
@@ -8971,7 +8988,7 @@
                           "fill": "$ink",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Text Field",
+                          "content": "Text Field / Hint 17",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -8993,7 +9010,7 @@
                         {
                           "type": "frame",
                           "id": "rtKjT",
-                          "name": "cmp/Text Field",
+                          "name": "cmp/Text Field / Hint 17",
                           "reusable": true,
                           "width": "fill_container",
                           "layout": "vertical",
@@ -9058,7 +9075,7 @@
                               "content": "我們會寄送驗證碼到這個信箱。",
                               "lineHeight": 1.4,
                               "fontFamily": "Noto Sans TC",
-                              "fontSize": 13,
+                              "fontSize": 17,
                               "fontWeight": "normal"
                             }
                           ]
@@ -9499,14 +9516,12 @@
                           "alignItems": "center",
                           "children": [
                             {
-                              "type": "text",
-                              "id": "t8lPo",
-                              "name": "OTP digit",
-                              "fill": "$ink",
-                              "content": "3",
-                              "fontFamily": "Noto Sans TC",
-                              "fontSize": 22,
-                              "fontWeight": "600"
+                              "type": "rectangle",
+                              "id": "b9oCl",
+                              "name": "輸入游標",
+                              "fill": "$rose",
+                              "width": 2,
+                              "height": 26
                             }
                           ]
                         }
@@ -9967,6 +9982,134 @@
                               "fontFamily": "Noto Sans TC",
                               "fontSize": 17,
                               "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "r5vZIj",
+                      "name": "Specimen / cmp/Text Field / Error",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Dkvjd",
+                          "name": "Definition name",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Text Field / Error",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "kRiSj",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "格式錯誤；錯誤框、圖示與說明並用，提示不依賴色彩。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Y5IpAs",
+                          "name": "cmp/Text Field / Error",
+                          "reusable": true,
+                          "width": 358,
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "e2vRA",
+                              "name": "Field label",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Email 地址",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "mGxfr",
+                              "name": "Field input",
+                              "metadata": {
+                                "type": "accessibility",
+                                "role": "textbox",
+                                "accessibilityLabel": "電子郵件"
+                              },
+                              "width": "fill_container",
+                              "height": 52,
+                              "fill": "$white",
+                              "cornerRadius": 12,
+                              "stroke": "#B42318",
+                              "strokeWidth": 2,
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Nrm2n",
+                                  "name": "Field value",
+                                  "fill": "$muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "name@",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 17,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "S6bT7",
+                              "name": "錯誤說明",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "YZZF9",
+                                  "name": "錯誤",
+                                  "width": 24,
+                                  "height": 24,
+                                  "icon": "circle-alert",
+                                  "library": "lucide",
+                                  "fill": "#B42318"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "VuUFw",
+                                  "name": "修正方式",
+                                  "fill": "#B42318",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "請輸入完整的 Email 地址。",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 17,
+                                  "fontWeight": "normal"
+                                }
+                              ]
                             }
                           ]
                         }
@@ -12656,7 +12799,7 @@
                           "fill": "$muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "聚焦；53×76pt，等寬 52pt。 實測行數：1。",
+                          "content": "聚焦空格；53×76pt，2pt 寬游標；不帶數字。",
                           "lineHeight": 1.4,
                           "fontFamily": "Noto Sans TC",
                           "fontSize": 17,
@@ -12682,15 +12825,12 @@
                           "alignItems": "center",
                           "children": [
                             {
-                              "type": "text",
-                              "id": "IHFMD",
-                              "name": "OTP digit",
-                              "fill": "$ink",
-                              "content": "3",
-                              "lineHeight": 1.2,
-                              "fontFamily": "Courier Prime",
-                              "fontSize": 52,
-                              "fontWeight": "600"
+                              "type": "rectangle",
+                              "id": "PbGZq",
+                              "name": "輸入游標",
+                              "fill": "$rose",
+                              "width": 2,
+                              "height": 48
                             }
                           ]
                         }
@@ -12815,12 +12955,2956 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "a5KJv",
+                      "name": "Specimen / cmp/Text Field / Error · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NOSip",
+                          "name": "Definition name",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Text Field / Error · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "AaKH6",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "格式錯誤；錯誤框、圖示與說明並用，提示不依賴色彩。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "I1UJ5",
+                          "name": "cmp/Text Field / Error · AX3",
+                          "reusable": true,
+                          "width": 358,
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "XnTUL",
+                              "name": "Field label",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Email 地址",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "WWSHd",
+                              "name": "Field input",
+                              "metadata": {
+                                "type": "accessibility",
+                                "role": "textbox",
+                                "accessibilityLabel": "電子郵件"
+                              },
+                              "width": "fill_container",
+                              "fill": "$white",
+                              "cornerRadius": 12,
+                              "stroke": "#B42318",
+                              "strokeWidth": 2,
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "YfhZb",
+                                  "name": "Field value",
+                                  "fill": "$muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "name@",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 40,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ImSpS",
+                              "name": "錯誤說明",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "D33LW",
+                                  "name": "錯誤",
+                                  "width": 40,
+                                  "height": 40,
+                                  "icon": "circle-alert",
+                                  "library": "lucide",
+                                  "fill": "#B42318"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "W78551",
+                                  "name": "修正方式",
+                                  "fill": "#B42318",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "請輸入完整的 Email 地址。",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 40,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "uLY4S",
+          "name": "Library plate / entry",
+          "width": 1608,
+          "fill": "$bg",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 40,
+          "children": [
+            {
+              "type": "text",
+              "id": "c0XGf",
+              "name": "Library title",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "進入流程 / 內容、表單與常駐文字動作",
+              "lineHeight": 1.4,
+              "fontFamily": "Noto Sans TC",
+              "fontSize": 26,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "H6w1b6",
+              "name": "Entry specimen columns",
+              "width": "fill_container",
+              "gap": 32,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "fFqkQ",
+                  "name": "Entry column 1",
+                  "width": 358,
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gEznF",
+                      "name": "Specimen / cmp/Body Text",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n1ZHW",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Body Text",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SJWlv",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "17pt 必要說明，固定寬度／高度隨內容。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "p2NUZN",
+                          "name": "cmp/Body Text",
+                          "reusable": true,
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": 358,
+                          "content": "給家人的私密相簿",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "zuTL6",
+                      "name": "Specimen / cmp/Brand Wordmark",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "kjm0P",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Brand Wordmark",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "rIhkg",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "沿用 ev2Pc 核准蠟筆字標，不改字形。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vOzQZ",
+                          "name": "cmp/Brand Wordmark",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "accessibilityLabel": "萌芽日記",
+                            "role": "image"
+                          },
+                          "clip": true,
+                          "width": 184,
+                          "height": 48,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "assets/wordmark.png",
+                            "mode": "contain",
+                            "transform": [
+                              1.140311804,
+                              0,
+                              0,
+                              2.085470085,
+                              -0.077951002,
+                              -0.542735043
+                            ]
+                          },
+                          "layout": "none"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "U4mVf",
+                      "name": "Specimen / cmp/Button Icon / Labeled Back",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Eumkw",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Icon / Labeled Back",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Hs4SO",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "返回上一頁；常駐文字與圖示成組。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GC7Ej",
+                          "name": "cmp/Button Icon / Labeled Back",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "返回"
+                          },
+                          "width": 92,
+                          "height": 44,
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "HxARl",
+                              "name": "返回 icon",
+                              "width": 20,
+                              "height": 20,
+                              "icon": "chevron-left",
+                              "library": "lucide",
+                              "fill": "$rose"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Z8CXD",
+                              "name": "返回 label",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "返回",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RXl60",
+                      "name": "Specimen / cmp/Nav Header / Back Labeled",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "WqaeH",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Nav Header / Back Labeled",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "k2P0T0",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "入口頁返回導覽，52pt 帶高。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BGXCa",
+                          "name": "cmp/Nav Header / Back Labeled",
+                          "reusable": true,
+                          "width": 358,
+                          "height": 52,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "nmeYL",
+                              "type": "ref",
+                              "ref": "GC7Ej",
+                              "name": "返回"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "h4aBUH",
+                  "name": "Entry column 2",
+                  "width": 358,
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "cqyPl",
+                      "name": "Specimen / cmp/Button Text / Entry",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "egAMA",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Entry",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "srzsh",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "登入流程次要／法務文字鈕，44pt 命中區。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "mKsIH",
+                          "name": "cmp/Button Text / Entry",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "登出"
+                          },
+                          "width": 358,
+                          "height": 44,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "b8aveM",
+                              "name": "Action label",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "登出",
+                              "lineHeight": 1.4,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "A0xqX0",
+                      "name": "Specimen / cmp/OTP Input / Six Digits",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XH6kx",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/OTP Input / Six Digits",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "iB70r",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "六位 Email 驗證碼；空白聚焦＋游標；其餘空格。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "W0O2W",
+                          "name": "cmp/OTP Input / Six Digits",
+                          "reusable": true,
+                          "width": 358,
+                          "height": 56,
+                          "gap": 14,
+                          "children": [
+                            {
+                              "id": "E7ApI",
+                              "type": "ref",
+                              "ref": "v7CIP",
+                              "name": "第 1 位數字輸入中"
+                            },
+                            {
+                              "id": "LjGs8",
+                              "type": "ref",
+                              "ref": "ojvcu",
+                              "name": "第 2 位數字"
+                            },
+                            {
+                              "id": "WmJWM",
+                              "type": "ref",
+                              "ref": "ojvcu",
+                              "name": "第 3 位數字"
+                            },
+                            {
+                              "id": "M0gGR",
+                              "type": "ref",
+                              "ref": "ojvcu",
+                              "name": "第 4 位數字"
+                            },
+                            {
+                              "id": "I3d2VF",
+                              "type": "ref",
+                              "ref": "ojvcu",
+                              "name": "第 5 位數字"
+                            },
+                            {
+                              "id": "bvrZG",
+                              "type": "ref",
+                              "ref": "ojvcu",
+                              "name": "第 6 位數字"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YliLd",
+                      "name": "Specimen / cmp/Text Field / Invitation Code",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pwAE8",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Text Field / Invitation Code",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pDP91",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "6 位英數字，前三碼／後三碼；ABC DEF 為佔位示意。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kIyDi",
+                          "name": "cmp/Text Field / Invitation Code",
+                          "reusable": true,
+                          "width": 358,
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "z3WQ1h",
+                              "name": "Field label",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "邀請碼",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "V7QfMi",
+                              "name": "Field input",
+                              "metadata": {
+                                "type": "accessibility",
+                                "role": "textbox",
+                                "accessibilityLabel": "邀請碼，6 位英數字"
+                              },
+                              "width": "fill_container",
+                              "height": 52,
+                              "fill": "$white",
+                              "cornerRadius": 12,
+                              "stroke": "$control",
+                              "strokeWidth": 1,
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "N6fGYi",
+                                  "name": "Field value",
+                                  "fill": "$muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "ABC DEF",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 26,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "k8WMei",
+                              "name": "Field hint",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "英文字母不分大小寫",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wheRg",
+                  "name": "Entry column 3",
+                  "width": 358,
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gbqVV",
+                      "name": "Specimen / cmp/Legal Summary",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "bJouz",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Legal Summary",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "M560qR",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "EULAConsentView 四段現行原文；完整顯示，正文17pt。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "V5c53",
+                          "name": "cmp/Legal Summary",
+                          "reusable": true,
+                          "width": 358,
+                          "fill": "$white",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 12,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "b6p5G",
+                              "name": "零容忍標題",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "對冒犯性內容零容忍",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ju5td",
+                              "name": "條款 1",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "色情、暴力、騷擾、歧視、侵害他人隱私的內容一律禁止；情節重大者會永久停權，涉及未成年人安全的內容會依法通報。",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "sE4tp",
+                              "name": "條款 2",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "任何家庭成員都能在 App 內檢舉，我們與家庭管理者都會處理，並在收到後 24 小時內採取行動。",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "uI4BC",
+                              "name": "條款 3",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "你可以封鎖任何成員；對方不會收到通知，也不會受到任何影響。",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "SOTDT",
+                              "name": "條款 4",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "家庭管理者可以移除違規內容、移除成員，並處理家庭內的檢舉。",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "rOvEI",
+                  "name": "Entry column 4",
+                  "width": 358,
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GaLei",
+                      "name": "Specimen / cmp/Body Text · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "EFSiL",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Body Text · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "vNWUF",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "358pt 下完整換行；40pt 正文。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "HQQSE",
+                          "name": "cmp/Body Text · AX3",
+                          "reusable": true,
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": 358,
+                          "content": "萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。",
+                          "lineHeight": 1.2,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 40,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Pt5fK",
+                      "name": "Specimen / cmp/Button Text / Entry · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m9pKo4",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Entry · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "uvSEw",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "AX3 登出動作，40pt／64pt 命中區。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NNPpI",
+                          "name": "cmp/Button Text / Entry · AX3",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "登出"
+                          },
+                          "width": 358,
+                          "height": 64,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gI4A3",
+                              "name": "Action label",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "登出",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "rvP9v",
+                      "name": "Specimen / cmp/Button Primary / Entry · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n4Q7NV",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Primary / Entry · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "yp8nJ",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "358pt；保留兩行文字高度，不縮字。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "MDgD4",
+                          "name": "cmp/Button Primary / Entry · AX3",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "輸入邀請碼"
+                          },
+                          "width": 358,
+                          "height": 120,
+                          "fill": "$rose-soft",
+                          "cornerRadius": 12,
+                          "stroke": "$control",
+                          "strokeWidth": 1,
+                          "padding": [
+                            12,
+                            16
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "GiH2r",
+                              "name": "Action label",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "輸入邀請碼",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "q9Mxy",
+                      "name": "Specimen / cmp/Button Secondary / Entry · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "kfFpB",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Secondary / Entry · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "DxazG",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "358pt；40pt 動作，可容兩行；本例為一行。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rKJDg",
+                          "name": "cmp/Button Secondary / Entry · AX3",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "我要自己建立家庭"
+                          },
+                          "width": 358,
+                          "height": 120,
+                          "fill": "$white",
+                          "cornerRadius": 12,
+                          "stroke": "$control",
+                          "strokeWidth": 1,
+                          "padding": [
+                            12,
+                            16
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "IwDcm",
+                              "name": "Action label",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "我要自己建立家庭",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "teG5d",
+          "name": "Library plate / entry guidance",
+          "width": 1608,
+          "fill": "$bg",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 40,
+          "children": [
+            {
+              "type": "text",
+              "id": "NUURD",
+              "name": "Library title",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "進入流程 / 家人照片與加入引導",
+              "lineHeight": 1.4,
+              "fontFamily": "Noto Sans TC",
+              "fontSize": 26,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "ZwF5w",
+              "name": "Guidance columns",
+              "width": "fill_container",
+              "gap": 32,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "aCR12",
+                  "name": "Guidance column 1",
+                  "width": 358,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "z9OA0",
+                      "name": "Specimen / cmp/Entry Photo",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "HhNvt",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Entry Photo",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "JTZdP",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "進入流程的家人照片；照片是主角。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "L54Az",
+                          "name": "cmp/Entry Photo",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "image",
+                            "accessibilityLabel": "祖母抱著孫子開心笑著的合照"
+                          },
+                          "clip": true,
+                          "width": 358,
+                          "height": 200,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "assets/family-moment.jpg",
+                            "mode": "cover"
+                          },
+                          "cornerRadius": 16,
+                          "layout": "none"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "a3vJaj",
+                      "name": "Specimen / cmp/Entry Photo / Join",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "H49ZY",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Entry Photo / Join",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "diSAr",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "加入家庭卡的家人照片；卡殼負責16pt圓角。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FOvaN",
+                          "name": "cmp/Entry Photo / Join",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "image",
+                            "accessibilityLabel": "家人一起野餐的合照"
+                          },
+                          "clip": true,
+                          "width": 358,
+                          "height": 160,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "assets/family-picnic.jpg",
+                            "mode": "cover"
+                          },
+                          "layout": "none"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "U5ehb",
+                      "name": "Specimen / cmp/Body Text / Ink",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XWPue",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Body Text / Ink",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "cx4uT",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "驗證碼收件 Email 等重要識別文字。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "kBprv",
+                          "name": "cmp/Body Text / Ink",
+                          "reusable": true,
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": 358,
+                          "content": "yourname@example.com",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "y0Zdc",
+                      "name": "Specimen / cmp/Button Secondary / Envelope",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "LmDWJ",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Secondary / Envelope",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "jkPIR",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "WelcomeView 的 SecondaryButton＋envelope；白底次要動作。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "L5bTl",
+                          "name": "cmp/Button Secondary / Envelope",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "使用 Email 登入"
+                          },
+                          "width": 358,
+                          "height": 48,
+                          "fill": "$white",
+                          "cornerRadius": 12,
+                          "stroke": "$control",
+                          "strokeWidth": 1,
+                          "gap": 8,
+                          "padding": [
+                            10,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "KLvkm",
+                              "name": "Email icon",
+                              "width": 20,
+                              "height": 20,
+                              "icon": "mail",
+                              "library": "lucide",
+                              "fill": "$rose"
+                            },
+                            {
+                              "type": "text",
+                              "id": "KbI60",
+                              "name": "Email label",
+                              "fill": "$rose",
+                              "content": "使用 Email 登⁠入",
+                              "lineHeight": 1.4,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "zEz7W",
+                  "name": "Guidance column 2",
+                  "width": 358,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "zKVuu",
+                      "name": "Specimen / cmp/Card Join",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "X181Ie",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Card Join",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "oXhSr",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "ForkView joinCard 現行照片、標題、說明與加入動作。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "d6iK9",
+                          "name": "cmp/Card Join",
+                          "reusable": true,
+                          "clip": true,
+                          "width": 358,
+                          "fill": "$white",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "id": "BRJe1",
+                              "type": "ref",
+                              "ref": "FOvaN",
+                              "name": "家人合照"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "b51Fk",
+                              "name": "加入說明與動作",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 12,
+                              "padding": 16,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bpLmH",
+                                  "name": "卡片標題",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "我有邀請碼",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 22,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "NM8Aa",
+                                  "name": "邀請碼說明",
+                                  "fill": "$muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "家人給你 6 位邀請碼（英文數字混合）或邀請連結時，用這個送出加入申請。",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 17,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "id": "GqtpB",
+                                  "type": "ref",
+                                  "ref": "KQFqi",
+                                  "name": "輸入邀請碼",
+                                  "width": "fill_container",
+                                  "context": "AX label: 輸入邀請碼",
+                                  "descendants": {
+                                    "z8t9jv": {
+                                      "content": "輸入邀請碼"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "VD2Nv",
+                  "name": "Guidance column 3",
+                  "width": 358,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "MlS7Z",
+                      "name": "Specimen / cmp/Button Text / Terms Inline",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cTvnY",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Terms Inline",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "xursl",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "法務段落中的使用條款連結，44pt高。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "WWqTf",
+                          "name": "cmp/Button Text / Terms Inline",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "《使用條款》"
+                          },
+                          "width": 102,
+                          "height": 44,
+                          "layout": "vertical",
+                          "padding": [
+                            10,
+                            0,
+                            9,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "lbnBW",
+                              "name": "連結文字",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "《使用條款》",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "oZyCh",
+                              "name": "Underline",
+                              "fill": "$ink",
+                              "width": "fill_container",
+                              "height": 1
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "JuzGH",
+                      "name": "Specimen / cmp/Button Text / Privacy Inline",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "L3Cer",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Privacy Inline",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pgJDX",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "法務段落中的隱私權政策連結，44pt高。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EhhI9",
+                          "name": "cmp/Button Text / Privacy Inline",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "《隱私權政策》"
+                          },
+                          "width": 119,
+                          "height": 44,
+                          "layout": "vertical",
+                          "padding": [
+                            10,
+                            0,
+                            9,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "EHP1z",
+                              "name": "連結文字",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "《隱私權政策》",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "R7gFr",
+                              "name": "Underline",
+                              "fill": "$ink",
+                              "width": "fill_container",
+                              "height": 1
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eTcCb",
+                      "name": "Specimen / cmp/Legal Links / Welcome",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "t1wNqM",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Legal Links / Welcome",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "J0EHg9",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "一段文字自然換行；引言與連結靠左同軸，保留與字。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "WV5ws",
+                          "name": "cmp/Legal Links / Welcome",
+                          "reusable": true,
+                          "width": 358,
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mwHWc",
+                              "name": "引言",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "登入即表示你同意",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "lcemP",
+                              "name": "連結續行",
+                              "width": "fill_container",
+                              "height": 44,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "id": "s8zjTb",
+                                  "type": "ref",
+                                  "ref": "WWqTf",
+                                  "name": "使用條款"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "kUsjU",
+                                  "name": "連接詞",
+                                  "fill": "$muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": 17,
+                                  "content": "與",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Noto Sans TC",
+                                  "fontSize": 17,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "id": "iUn9z",
+                                  "type": "ref",
+                                  "ref": "EhhI9",
+                                  "name": "隱私權政策"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AqQfM",
+                      "name": "Specimen / cmp/Legal Links / EULA",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "sftxh",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Legal Links / EULA",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ZPzn7",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "EULAConsentView 原句：查看完整《使用條款》與《隱私權政策》。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jXZxc",
+                          "name": "cmp/Legal Links / EULA",
+                          "reusable": true,
+                          "width": 358,
+                          "height": 44,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bcWx7",
+                              "name": "前綴",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": 68,
+                              "content": "查看完整",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "id": "e31r6T",
+                              "type": "ref",
+                              "ref": "WWqTf",
+                              "name": "使用條款"
+                            },
+                            {
+                              "type": "text",
+                              "id": "F57Ou",
+                              "name": "連接詞",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": 17,
+                              "content": "與",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "id": "cNqzG",
+                              "type": "ref",
+                              "ref": "EhhI9",
+                              "name": "隱私權政策"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "nBnef",
+                      "name": "Specimen / cmp/Button Text / Entry Muted",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "muvCh",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Entry Muted",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "QY5OF",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "低強調退出動作；沿程式 lsTextSecondary。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "PA7lz",
+                          "name": "cmp/Button Text / Entry Muted",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "不同意，登出"
+                          },
+                          "width": 358,
+                          "height": 44,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "R5SsJI",
+                              "name": "動作標籤",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "不同意，登出",
+                              "lineHeight": 1.4,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 17,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tSb3K",
+                      "name": "Specimen / cmp/Button Text / Entry Muted · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "A3D92K",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Text / Entry Muted · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "a4pn5",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "三岔路登出；40pt文字、64pt命中區，沿用EULA的muted語意。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "F5SC1",
+                          "name": "cmp/Button Text / Entry Muted · AX3",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "登出"
+                          },
+                          "width": 358,
+                          "height": 64,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "dGEPg",
+                              "name": "Action label",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "登出",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "WYybc",
+                  "name": "Guidance column 4",
+                  "width": 358,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "CF5cf",
+                      "name": "Specimen / cmp/Button Primary / Join · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "lnFcR",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Button Primary / Join · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SQrSJ",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "40pt單行流程文案；120pt保留自然換行容量，不插入強制換行。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "SK0Rz",
+                          "name": "cmp/Button Primary / Join · AX3",
+                          "context": "原文字串輸入邀請碼，依可用寬度自然換行；本流程呈現單行，120pt保留兩行容量。",
+                          "reusable": true,
+                          "metadata": {
+                            "type": "accessibility",
+                            "role": "button",
+                            "accessibilityLabel": "輸入邀請碼"
+                          },
+                          "width": 358,
+                          "height": 120,
+                          "fill": "$rose-soft",
+                          "cornerRadius": 12,
+                          "stroke": "$control",
+                          "strokeWidth": 1,
+                          "padding": [
+                            12,
+                            16
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mDjh5",
+                              "name": "動作標籤",
+                              "fill": "$rose",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "輸入邀請碼",
+                              "lineHeight": 1.2,
+                              "textAlign": "center",
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wdu2B",
+                      "name": "Specimen / cmp/Card Join · AX3",
+                      "width": 358,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "TFxGn",
+                          "name": "Definition name",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "cmp/Card Join · AX3",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "PwfHk",
+                          "name": "Usage note",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "AX3保留說明與動作；隱藏照片，完整捲動示意。",
+                          "lineHeight": 1.4,
+                          "fontFamily": "Noto Sans TC",
+                          "fontSize": 17,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vJu6R",
+                          "name": "cmp/Card Join · AX3",
+                          "reusable": true,
+                          "clip": true,
+                          "width": 358,
+                          "fill": "$white",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 16,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bCTU8",
+                              "name": "卡片標題",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "我有邀請碼",
+                              "lineHeight": 1.2,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "fDGzB",
+                              "name": "邀請碼說明",
+                              "fill": "$muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "家人給你 6 位邀請碼（英文數字混合）或邀請連結時，用這個送出加入申請。",
+                              "lineHeight": 1.2,
+                              "fontFamily": "Noto Sans TC",
+                              "fontSize": 40,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "id": "yiwDW",
+                              "type": "ref",
+                              "ref": "SK0Rz",
+                              "name": "輸入邀請碼",
+                              "width": "fill_container"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "E2o5e",
+      "x": 5640,
+      "y": 300,
+      "name": "C / 13 歡迎",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "nsfN5",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "V0hsKr",
+          "type": "ref",
+          "ref": "vOzQZ",
+          "name": "萌芽日記字標",
+          "x": 16,
+          "y": 272,
+          "width": 184,
+          "context": "AX label: 萌芽日記",
+          "height": 48
+        },
+        {
+          "id": "bBdnc",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "定位",
+          "x": 16,
+          "y": 346,
+          "width": 358,
+          "content": "給家人的私密相簿",
+          "context": "AX label: 給家人的私密相簿；實例語意依 manifest。"
+        },
+        {
+          "id": "EVw2v",
+          "type": "ref",
+          "ref": "ySqEr",
+          "name": "家人隱私提示",
+          "x": 16,
+          "y": 382,
+          "width": 358,
+          "descendants": {
+            "jNlCc": {
+              "content": "只有你邀請的家人看得到"
+            }
+          }
+        },
+        {
+          "id": "nNNMP",
+          "type": "ref",
+          "ref": "nrKCW",
+          "name": "透過 Apple 繼續",
+          "x": 16,
+          "y": 458,
+          "width": 358
+        },
+        {
+          "id": "ZSgVZ",
+          "type": "ref",
+          "ref": "B4dIuV",
+          "name": "透過 Google 帳戶繼續操作",
+          "x": 16,
+          "y": 514,
+          "width": 358
+        },
+        {
+          "id": "iefZm",
+          "type": "ref",
+          "ref": "L5bTl",
+          "name": "使用 Email 登入",
+          "x": 16,
+          "y": 570,
+          "width": 358,
+          "context": "AX label: 使用 Email 登入"
+        },
+        {
+          "id": "Lb56R",
+          "type": "ref",
+          "ref": "L54Az",
+          "name": "祖母與孫子的合照",
+          "x": 16,
+          "y": 56,
+          "width": 358,
+          "context": "AX label: 祖母抱著孫子開心笑著的合照"
+        },
+        {
+          "id": "i2xYF",
+          "type": "ref",
+          "ref": "WV5ws",
+          "name": "法務段落",
+          "x": 16,
+          "y": 656,
+          "width": 358
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "dIi1J",
+      "x": 6110,
+      "y": 300,
+      "name": "C / 14 Email 登入",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "EgVd7",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "m4dQ6",
+          "type": "ref",
+          "ref": "BGXCa",
+          "name": "返回導覽",
+          "x": 16,
+          "y": 40,
+          "width": 358
+        },
+        {
+          "id": "X3kLH2",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 108,
+          "width": 358,
+          "content": "用 Email 登入",
+          "context": "AX label: 用 Email 登入；實例語意依 manifest。"
+        },
+        {
+          "id": "ii7yF",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "說明",
+          "x": 16,
+          "y": 156,
+          "width": 358,
+          "content": "我們會寄一組 6 位數字的驗證碼到你的信箱，不用記密碼。",
+          "context": "AX label: 我們會寄一組 6 位數字的驗證碼到你的信箱，不用記密碼。；實例語意依 manifest。"
+        },
+        {
+          "id": "XYN8L",
+          "type": "ref",
+          "ref": "rtKjT",
+          "name": "Email 地址",
+          "x": 16,
+          "y": 258,
+          "width": 358,
+          "descendants": {
+            "vYp7o": {
+              "content": "Email 地址"
+            },
+            "u26R6t": {
+              "content": "yourname@example.com"
+            },
+            "hDXqb": {
+              "content": "驗證碼會寄到這個信箱，1 小時內有效。"
+            }
+          }
+        },
+        {
+          "id": "OKjbT",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "Email 登入提示",
+          "x": 16,
+          "y": 398,
+          "width": 358,
+          "content": "沒有 Apple 帳號，或不方便用 Apple 登入時，用 Email 一樣可以登入。",
+          "context": "AX label: 沒有 Apple 帳號，或不方便用 Apple 登入時，用 Email 一樣可以登入。；實例語意依 manifest。"
+        },
+        {
+          "id": "HUnpb",
+          "type": "ref",
+          "ref": "KQFqi",
+          "name": "寄送驗證碼",
+          "x": 16,
+          "y": 748,
+          "width": 358,
+          "context": "AX label: 寄送驗證碼；實例語意依 manifest。",
+          "descendants": {
+            "z8t9jv": {
+              "content": "寄送驗證碼"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "U9pViP",
+      "x": 6580,
+      "y": 300,
+      "name": "C / 15 驗證碼",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "XxH1h",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "Hi8XA",
+          "type": "ref",
+          "ref": "BGXCa",
+          "name": "返回導覽",
+          "x": 16,
+          "y": 40,
+          "width": 358
+        },
+        {
+          "id": "w8PNZI",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 108,
+          "width": 358,
+          "content": "輸入驗證碼",
+          "context": "AX label: 輸入驗證碼；實例語意依 manifest。"
+        },
+        {
+          "id": "RNFl6",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "收信地址",
+          "x": 16,
+          "y": 156,
+          "width": 358,
+          "content": "6 位數字已寄到",
+          "context": "收信提示；完整 Email 另列 ink 文字。"
+        },
+        {
+          "id": "p3Zn7",
+          "type": "ref",
+          "ref": "W0O2W",
+          "name": "六格驗證碼",
+          "x": 16,
+          "y": 250,
+          "width": 358
+        },
+        {
+          "id": "e5UOsR",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "有效期與找信提示",
+          "x": 16,
+          "y": 338,
+          "width": 358,
+          "content": "驗證碼 1 小時內有效。找不到信時，請看一下垃圾郵件匣。",
+          "context": "AX label: 驗證碼 1 小時內有效。找不到信時，請看一下垃圾郵件匣。；實例語意依 manifest。"
+        },
+        {
+          "id": "QzTQi",
+          "type": "ref",
+          "ref": "mKsIH",
+          "name": "重寄驗證碼",
+          "x": 16,
+          "y": 436,
+          "width": 358,
+          "context": "AX label: 重新寄一次驗證碼；實例語意依 manifest。",
+          "descendants": {
+            "b8aveM": {
+              "content": "重新寄一次驗證碼"
+            }
+          }
+        },
+        {
+          "id": "qSH1X",
+          "type": "ref",
+          "ref": "KQFqi",
+          "name": "確認登入",
+          "x": 16,
+          "y": 748,
+          "width": 358,
+          "context": "AX label: 確認登入；實例語意依 manifest。",
+          "descendants": {
+            "z8t9jv": {
+              "content": "確認登入"
+            }
+          }
+        },
+        {
+          "id": "S9KtL",
+          "type": "ref",
+          "ref": "kBprv",
+          "name": "收件 Email",
+          "x": 16,
+          "y": 192,
+          "width": 358,
+          "content": "yourname@example.com"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "c1rvu",
+      "x": 7050,
+      "y": 300,
+      "name": "C / 16 同意條款",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "x2Lc9",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "qCdss",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 64,
+          "width": 358,
+          "content": "使用條款更新",
+          "context": "AX label: 使用條款更新；實例語意依 manifest。"
+        },
+        {
+          "id": "pJL2y",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "條款更新說明",
+          "x": 16,
+          "y": 112,
+          "width": 358,
+          "content": "我們更新了《使用條款》。在繼續使用萌芽日記之前，請看一下最重要的一段。",
+          "context": "AX label: 我們更新了《使用條款》。在繼續使用萌芽日記之前，請看一下最重要的一段。；實例語意依 manifest。"
+        },
+        {
+          "id": "It6Cp",
+          "type": "ref",
+          "ref": "V5c53",
+          "name": "零容忍條款摘要",
+          "x": 16,
+          "y": 204,
+          "width": 358
+        },
+        {
+          "id": "wvvrQ",
+          "type": "ref",
+          "ref": "KQFqi",
+          "name": "同意條款",
+          "x": 16,
+          "y": 720,
+          "width": 358,
+          "context": "AX label: 我已閱讀並同意；實例語意依 manifest。",
+          "descendants": {
+            "z8t9jv": {
+              "content": "我已閱讀並同意"
+            }
+          }
+        },
+        {
+          "id": "HP1TG",
+          "type": "ref",
+          "ref": "PA7lz",
+          "name": "不同意，登出",
+          "x": 16,
+          "y": 780,
+          "width": 358,
+          "context": "AX label: 不同意，登出"
+        },
+        {
+          "id": "c6GPD8",
+          "type": "ref",
+          "ref": "jXZxc",
+          "name": "完整法務段落",
+          "x": 16,
+          "y": 668,
+          "width": 358
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "T1tn3h",
+      "x": 7520,
+      "y": 300,
+      "name": "C / 17 三岔路",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "Llc9Y",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "sGM5L",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 108,
+          "width": 358,
+          "content": "歡迎，小禾媽媽",
+          "context": "AX label: 歡迎，小禾媽媽；實例語意依 manifest。"
+        },
+        {
+          "id": "Y7uwx",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "家庭加入說明",
+          "x": 16,
+          "y": 164,
+          "width": 358,
+          "content": "萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。",
+          "context": "AX label: 萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。；實例語意依 manifest。"
+        },
+        {
+          "id": "D4xNz",
+          "type": "ref",
+          "ref": "o9DR9i",
+          "name": "建立家庭",
+          "x": 16,
+          "y": 607,
+          "width": 358,
+          "context": "AX label: 我要自己建立家庭；實例語意依 manifest。",
+          "descendants": {
+            "x0pzm": {
+              "content": "我要自己建立家庭"
+            }
+          }
+        },
+        {
+          "id": "xPvmr",
+          "type": "ref",
+          "ref": "PA7lz",
+          "name": "登出",
+          "x": 16,
+          "y": 764,
+          "width": 358,
+          "context": "AX label: 登出；實例語意依 manifest。",
+          "descendants": {
+            "R5SsJI": {
+              "content": "登出"
+            }
+          }
+        },
+        {
+          "id": "epNS1",
+          "type": "ref",
+          "ref": "d6iK9",
+          "name": "邀請加入家庭卡",
+          "x": 16,
+          "y": 244,
+          "width": 358
+        },
+        {
+          "id": "CniwH",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "之後仍可建立或加入家庭",
+          "x": 16,
+          "y": 671,
+          "width": 358,
+          "content": "之後也可以再建立或加入其他家庭。"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "v9gr9",
+      "x": 7990,
+      "y": 300,
+      "name": "C / 18 建立家庭",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "VFXD4",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "v03lhn",
+          "type": "ref",
+          "ref": "BGXCa",
+          "name": "返回導覽",
+          "x": 16,
+          "y": 40,
+          "width": 358
+        },
+        {
+          "id": "mgQLJ",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 108,
+          "width": 358,
+          "content": "建立家庭",
+          "context": "AX label: 建立家庭；實例語意依 manifest。"
+        },
+        {
+          "id": "o3zciO",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "家庭名稱說明",
+          "x": 16,
+          "y": 156,
+          "width": 358,
+          "content": "先給這個家庭取個名字，例如「陳家」或「阿嬤家」。",
+          "context": "AX label: 先給這個家庭取個名字，例如「陳家」或「阿嬤家」。；實例語意依 manifest。"
+        },
+        {
+          "id": "cZO50",
+          "type": "ref",
+          "ref": "rtKjT",
+          "name": "家庭名稱",
+          "x": 16,
+          "y": 258,
+          "width": 358,
+          "descendants": {
+            "vYp7o": {
+              "content": "家庭名稱"
+            },
+            "u26R6t": {
+              "content": "陳家"
+            },
+            "hDXqb": {
+              "content": "家人加入後會看到這個名稱，之後可以再改。"
+            }
+          }
+        },
+        {
+          "id": "VK3Ay",
+          "type": "ref",
+          "ref": "KQFqi",
+          "name": "建立家庭",
+          "x": 16,
+          "y": 748,
+          "width": 358,
+          "context": "AX label: 建立家庭；實例語意依 manifest。",
+          "descendants": {
+            "z8t9jv": {
+              "content": "建立家庭"
+            }
+          }
+        },
+        {
+          "id": "v3y5uT",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "建立家庭的結果說明",
+          "x": 16,
+          "y": 668,
+          "width": 358,
+          "content": "建立後你會是這個家庭的管理者，可以邀請家人、管理內容。"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "utKde",
+      "x": 8460,
+      "y": 300,
+      "name": "C / 19 輸入邀請碼",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "CHHIE",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "qgMVj",
+          "type": "ref",
+          "ref": "BGXCa",
+          "name": "返回導覽",
+          "x": 16,
+          "y": 40,
+          "width": 358
+        },
+        {
+          "id": "zj1KH",
+          "type": "ref",
+          "ref": "geONL",
+          "name": "頁標題",
+          "x": 16,
+          "y": 108,
+          "width": 358,
+          "content": "輸入邀請碼",
+          "context": "AX label: 輸入邀請碼；實例語意依 manifest。"
+        },
+        {
+          "id": "CHKAf",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "邀請碼格式",
+          "x": 16,
+          "y": 156,
+          "width": 358,
+          "content": "6 位英數字，分前三碼、後三碼。",
+          "context": "AX label: 6 位英數字，分前三碼、後三碼。；實例語意依 manifest。"
+        },
+        {
+          "id": "NLd89",
+          "type": "ref",
+          "ref": "kIyDi",
+          "name": "邀請碼輸入",
+          "x": 16,
+          "y": 234,
+          "width": 358
+        },
+        {
+          "id": "B0XJ1j",
+          "type": "ref",
+          "ref": "p2NUZN",
+          "name": "取得邀請碼說明",
+          "x": 16,
+          "y": 426,
+          "width": 358,
+          "content": "請家人在 App 裡點「邀請家人」，把 6 位碼傳給你。\n送出後家人會收到通知，他核准你就進得來。",
+          "context": "AX label: 請家人在 App 裡點「邀請家人」，把 6 位碼傳給你。\n送出後家人會收到通知，他核准你就進得來。；實例語意依 manifest。"
+        },
+        {
+          "id": "h2ZiY",
+          "type": "ref",
+          "ref": "o9DR9i",
+          "name": "貼上邀請連結",
+          "x": 16,
+          "y": 584,
+          "width": 358,
+          "context": "AX label: 改用貼上邀請連結；實例語意依 manifest。",
+          "descendants": {
+            "x0pzm": {
+              "content": "改用貼上邀請連結"
+            }
+          }
+        },
+        {
+          "id": "Tk6s4",
+          "type": "ref",
+          "ref": "KQFqi",
+          "name": "送出加入申請",
+          "x": 16,
+          "y": 748,
+          "width": 358,
+          "context": "AX label: 送出加入申請；實例語意依 manifest。",
+          "descendants": {
+            "z8t9jv": {
+              "content": "送出加入申請"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "D6cYC",
+      "x": 8930,
+      "y": 300,
+      "name": "A11y / 17 三岔路 · AX3",
+      "clip": true,
+      "width": 390,
+      "height": 1400,
+      "fill": "$bg",
+      "layout": "none",
+      "children": [
+        {
+          "id": "l4QgaH",
+          "type": "ref",
+          "ref": "omZ3B",
+          "name": "Status Bar",
+          "x": 0,
+          "y": 12,
+          "width": 390
+        },
+        {
+          "id": "JX96Z",
+          "type": "ref",
+          "ref": "E7hep",
+          "name": "AX3 頁標題",
+          "x": 16,
+          "y": 56,
+          "width": 358,
+          "content": "歡迎，小禾媽媽",
+          "context": "AX label: 歡迎，小禾媽媽；實例語意依 manifest。"
+        },
+        {
+          "id": "ZEKwZ",
+          "type": "ref",
+          "ref": "HQQSE",
+          "name": "AX3 家庭加入說明",
+          "x": 16,
+          "y": 128,
+          "width": 358,
+          "content": "萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。",
+          "context": "AX label: 萌芽日記以「家庭」為單位。多數人是家人邀請進來的——先看看你有沒有邀請碼。；實例語意依 manifest。"
+        },
+        {
+          "id": "SLhrN",
+          "type": "ref",
+          "ref": "rKJDg",
+          "name": "AX3 建立家庭",
+          "x": 16,
+          "y": 896,
+          "width": 358,
+          "context": "AX label: 我要自己建立家庭；實例語意依 manifest。",
+          "descendants": {
+            "IwDcm": {
+              "content": "我要自己建立家庭"
+            }
+          }
+        },
+        {
+          "id": "CB8gW",
+          "type": "ref",
+          "ref": "F5SC1",
+          "name": "AX3 登出",
+          "x": 16,
+          "y": 1210,
+          "width": 358,
+          "context": "AX label: 登出；實例語意依 manifest。"
+        },
+        {
+          "id": "q0PwI",
+          "type": "ref",
+          "ref": "vJu6R",
+          "name": "AX3 邀請加入家庭說明",
+          "x": 16,
+          "y": 400,
+          "width": 358
+        },
+        {
+          "id": "trOk7",
+          "type": "ref",
+          "ref": "HQQSE",
+          "name": "AX3 之後仍可建立或加入家庭",
+          "x": 16,
+          "y": 1040,
+          "width": 358,
+          "content": "之後也可以再建立或加入其他家庭。"
         }
       ]
     }
