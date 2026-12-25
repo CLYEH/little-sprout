@@ -60,6 +60,7 @@ ROOT=$(cd "$(dirname "$common")" && pwd)
 command -v gh >/dev/null 2>&1 || { echo "⚠ ticket-query：沒有 gh，票狀態未查" >&2; exit 3; }
 cd "$ROOT" || exit 2
 
+# 只讀 issue 的狀態與標籤，不讀留言內文（留言誰都能寫，見 morning-report-facts.sh 的作者檢查）。
 # 查單一 issue：印「<state>\t<stateReason>\t<lane 標籤或空>」。查無此 issue（或該號碼是 PR）→ return 4；
 # 其他 gh 失敗 → return 1。issue 與 PR 共用編號，`gh issue view` 對 PR 號碼也會回資料，所以用 url 分辨。
 issue_row() {  # $1＝票號數字
@@ -69,7 +70,9 @@ issue_row() {  # $1＝票號數字
     --jq '[.url, .state, (.stateReason // ""), ([.labels[].name | select(startswith("lane:"))][0] // "")] | @tsv' 2>"$err")
   rc=$?
   if [ "$rc" -ne 0 ]; then
-    if grep -qiE 'could not resolve|not found' "$err"; then rm -f "$err"; return 4; fi
+    # 只有「這個號碼不是 issue／PR」才算查無此票；「Could not resolve to a Repository」（repo 改名、remote 設錯、
+    # token 看不到 repo）是查詢失敗，不能當成空結果回 exit 0（merge-review R1 m3）。
+    if grep -qiE 'could not resolve to an? (issue|pull)' "$err"; then rm -f "$err"; return 4; fi
     cat "$err" >&2; rm -f "$err"; return 1
   fi
   rm -f "$err"

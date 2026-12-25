@@ -10,6 +10,12 @@
 #   --repo   指定 repo（任一 worktree 路徑皆可；預設取腳本所在 repo，解到主 checkout）
 # 環境：MORNING_FACTS_NOW=<epoch> 覆寫「現在」（自測用）。
 #
+# **只採計可信作者的內容**（merge-review R1 M1）：repo 是 public、任何 GitHub 帳號都能開 issue 與留言，所以
+# 留言只收 authorAssociation 為 OWNER／MEMBER／COLLABORATOR 的；issue 只收作者是 repo owner 或曾以上述身分
+# 留言的帳號開的。其他作者的留言不進 latest_comment／pending_decision，其他作者開的 issue 只列編號與作者
+# （issues_external，不帶標題與內文），並各記一條 notes——外部帳號寫的【待裁】不會出現在晨報裡。
+# repo owner 查不到時一律當不可信（fail-closed：寧可晨報少一段，也不把來路不明的內容當票文）。
+#
 # 每一筆都帶可反查的 id（issue comment id、PR #號、commit sha、tag），供 report-cite-check gate 與
 # orchestrator 的抽樣反查。任何一條 git／gh 命令失敗都不中止：該段留空並把失敗的命令寫進 notes
 # （晨報要能在 gh 壞掉時照樣出 git 那一半）。只讀不寫（唯一副作用是 git fetch）。
@@ -186,6 +192,18 @@ for p in merged or []:
 
 # ---------------- 票（GitHub issue）----------------
 PENDING_MARK = "【待裁】"
+TRUSTED_ASSOC = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def trusted_comment(c):
+    return (c.get("authorAssociation") or "").upper() in TRUSTED_ASSOC  # MUT:trusted-comment
+
+
+def login_of(x):
+    return ((x or {}).get("author") or {}).get("login") or ""
+
+
+skipped_comments = {}  # 票號 -> 被略過的外部留言數
 
 
 def comment_of(c):
@@ -198,7 +216,10 @@ def comment_of(c):
 def issue_entry(it):
     labels = [l.get("name") for l in it.get("labels") or []]
     lane = next((l for l in labels if l.startswith("lane:")), "")
-    comments = it.get("comments") or []
+    all_comments = it.get("comments") or []
+    comments = [c for c in all_comments if trusted_comment(c)]
+    if len(comments) != len(all_comments):
+        skipped_comments[it.get("number")] = len(all_comments) - len(comments)
     recent = [c for c in comments if epoch(c.get("createdAt")) >= SINCE]
     latest = comment_of(recent[-1]) if recent else None
     pending = None
@@ -222,17 +243,42 @@ def issue_entry(it):
             "comment_count": len(comments), "latest_comment": latest, "pending_decision": pending}
 
 
-FIELDS = "number,title,labels,url,updatedAt,closedAt,stateReason,comments"
+FIELDS = "number,title,author,labels,url,updatedAt,closedAt,stateReason,comments"
+open_raw = gh_json(["issue", "list", "--state", "open", "--limit", "100", "--json", FIELDS]) or []
+closed_raw = gh_json(["issue", "list", "--state", "closed", "--limit", "40", "--json", FIELDS]) or []
+# 可信帳號＝repo owner＋曾以 OWNER／MEMBER／COLLABORATOR 身分留言的帳號（issue 本身的 JSON 沒有 authorAssociation）
+trusted_logins = set()
+owner = gh_json(["repo", "view", "--json", "owner"])
+owner_login = ((owner or {}).get("owner") or {}).get("login") or ""
+if owner_login:
+    trusted_logins.add(owner_login)
+else:
+    notes.append("查無：repo owner（無法判定 issue 作者是否可信，所有 issue 一律不採計）")
+for it in open_raw + closed_raw:
+    for c in it.get("comments") or []:
+        if trusted_comment(c) and login_of(c):
+            trusted_logins.add(login_of(c))
+issues_external = []
+
+
+def trusted_issue(it):
+    if login_of(it) in trusted_logins:  # MUT:trusted-issue
+        return True
+    issues_external.append({"number": it.get("number"), "url": it.get("url"), "author": login_of(it)})
+    return False
+
+
 issues_open = []
-its = gh_json(["issue", "list", "--state", "open", "--limit", "100", "--json", FIELDS])
-for it in its or []:
-    issues_open.append(issue_entry(it))
+for it in open_raw:
+    if trusted_issue(it):
+        issues_open.append(issue_entry(it))
 issues_open.sort(key=lambda e: (e["lane"] or "~", e["number"] or 0))
 
 issues_closed = []
-its = gh_json(["issue", "list", "--state", "closed", "--limit", "40", "--json", FIELDS])
-for it in its or []:
+for it in closed_raw:
     if epoch(it.get("closedAt")) < SINCE:
+        continue
+    if not trusted_issue(it):
         continue
     e = issue_entry(it)
     e["stage"] = "取消" if (it.get("stateReason") or "").upper() in ("NOT_PLANNED", "DUPLICATE") else "完成"
@@ -255,10 +301,18 @@ try:
 except OSError:
     notes.append("查無：docs/PLAN.md")
 
+if skipped_comments:
+    notes.append("查無：略過外部作者的留言 %d 則、不採計（%s）" % (
+        sum(skipped_comments.values()), "、".join("LS-%s" % n for n in sorted(skipped_comments))))
+if issues_external:
+    notes.append("查無：略過外部作者開的 issue %d 張、不採計（%s）" % (
+        len(issues_external), "、".join("#%s" % e["number"] for e in issues_external)))
+
 print(json.dumps({
     "generated_at": NOW, "window_hours": HOURS,
     "git": git, "tags_recent": tags_recent, "open_prs": open_prs, "merged_recent": merged_recent,
-    "issues_open": issues_open, "issues_closed_recent": issues_closed, "roadmap_steps": roadmap, "notes": notes,
+    "issues_open": issues_open, "issues_closed_recent": issues_closed, "issues_external": issues_external,
+    "roadmap_steps": roadmap, "notes": notes,
 }, ensure_ascii=False, indent=1))
 PY
 ) || { echo "✗ morning-report-facts：收集引擎異常中止" >&2; exit 2; }

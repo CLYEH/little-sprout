@@ -251,8 +251,21 @@ gexpect 1 '⑫d 本票票號不算（LS-63＋LS-292 只算 1 個）' '實得 1 �
 gexpect 0 '⑫e 票號＋8 位 hex id 混列、列點＋粗體＋全形冒號形狀 → 綠' 'Incidents 行列 2 個同型事故' "${T}- **Incidents：** LS-292、comment \`9f348e36\`"$'\n'
 gexpect 1 '⑫f 純數字（run id）不算 hex id' '實得 1 個' "${T}Incidents: LS-292（run 17654321987）"$'\n'
 gexpect 0 '⑫g 只新增 *.test.sh 與 lib/ 助手 → 不觸發' '' "${T}說明"$'\n' fix/LS-63-onlytests
+# R2 m1：舊池票號（LS-96／LS-354／LS-413／LS-494）不算事故——「LS-96 池項 `<id>`」只算 1 個（池停用後門檻不放寬）
+gexpect 1 '⑫i 池票號不算事故：Incidents: LS-96 池項 <id> 只算 1 個 → 紅' '實得 1 個' "${T}Incidents: LS-96 池項 \`9f348e36\`"$'\n'
+gexpect 1 '⑫i LS-494 同理 → 紅' '實得 1 個' "${T}Incidents: LS-494 池項 \`a3543543\`"$'\n'
+gexpect 1 '⑫i LS-413 同理 → 紅' '實得 1 個' "${T}Incidents: LS-413 池項 \`b4134134\`"$'\n'
+gexpect 1 '⑫i LS-354 同理 → 紅' '實得 1 個' "${T}Incidents: LS-354 池項 \`c3543543\`"$'\n'
 # R2 m2：只修改既有 gate → 不觸發
 gexpect 0 '⑫j 只修改既有 gate（base 已有 old-check.sh）→ 不觸發 (d)' '' "${T}說明"$'\n' fix/LS-63-modonly
+# ⑫k mutation（m1）：拿掉池票號排除 → ⑫i 變成算 2 個、不再紅
+mut12k="$work/pr-body-check.no-pool-exclude.sh"
+sed 's/ -e LS-494 -e LS-413 -e LS-354 -e LS-96//' "$check" > "$mut12k"
+if cmp -s "$check" "$mut12k"; then
+  echo "✗ ⑫k mutant 沒被正確合成" >&2; fail=1
+else
+  GCHECK="$mut12k" gexpect 0 '⑫k mutant（拿掉池票號排除）：⑫i 同一份 body 不再紅——證明 ⑫i 的紅來自這條排除' '' "${T}Incidents: LS-96 池項 \`9f348e36\`"$'\n'
+fi
 # ⑫l mutation（m2）：拿掉 --diff-filter=A → 只修改既有 gate 也被當成新增而紅
 mut12l="$work/pr-body-check.no-diff-filter.sh"
 sed 's/ --diff-filter=A//' "$check" > "$mut12l"

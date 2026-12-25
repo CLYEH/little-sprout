@@ -28,6 +28,7 @@ cat > "$work/bin/gh" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$*" >> "${GH_LOG:-/dev/null}"
 if [ "${GH_FAIL:-0}" = 1 ]; then echo "HTTP 502: bad gateway" >&2; exit 1; fi
+if [ "${GH_FAIL:-0}" = repo ]; then echo "GraphQL: Could not resolve to a Repository with the name 'o/r'. (repository)" >&2; exit 1; fi
 if [ "$1 $2" = "issue view" ]; then
   case "$3" in
     701) printf 'https://github.com/o/r/issues/701\tOPEN\t\tlane:design\n' ;;
@@ -80,6 +81,9 @@ expect_has "$(cat "$work/gh.log")" '--label lane:design' '④ 以標籤過濾交
 # ---- ⑤ gh 壞掉／沒有 gh／參數錯 ----
 PATH="$work/bin:$PATH" GH_FAIL=1 bash "$tq" --closed 701 --repo "$repo" >/dev/null 2>&1; expect_exit 1 "$?" '⑤ gh 查詢失敗（非查無此票）→ exit 1'
 PATH="$work/bin:$PATH" GH_FAIL=1 bash "$tq" --inflight lane:design --repo "$repo" >/dev/null 2>&1; expect_exit 1 "$?" '⑤ --inflight gh 失敗 → exit 1'
+# merge-review R1 m3：repo 解析不到是查詢失敗，不是「查無此票」——回 0 會讓巡檢印「票狀態已查」、--lane 誤報 Pen 開錯檔
+PATH="$work/bin:$PATH" GH_FAIL=repo bash "$tq" --closed 701 --repo "$repo" >/dev/null 2>&1; expect_exit 1 "$?" '⑤ repo 解析不到（Could not resolve to a Repository）→ --closed exit 1'
+PATH="$work/bin:$PATH" GH_FAIL=repo bash "$tq" --lane 701 --repo "$repo" >/dev/null 2>&1; expect_exit 1 "$?" '⑤ repo 解析不到 → --lane exit 1（不是空行 exit 0）'
 mkdir -p "$work/nogh"
 for tool in git dirname mktemp grep cat rm sort; do ln -s "$(command -v "$tool")" "$work/nogh/$tool"; done
 PATH="$work/nogh" /bin/bash "$tq" --lane 701 --repo "$repo" >/dev/null 2>&1; expect_exit 3 "$?" '⑤ 沒有 gh → exit 3'
@@ -95,6 +99,15 @@ if diff -q "$tq" "$mut" >/dev/null; then
 else
   out=$(PATH="$work/bin:$PATH" bash "$mut" --inflight lane:design --repo "$repo" 2>/dev/null)
   has "$out" 'LS-702' && ok '⑥ mutant：拿掉 worktree 判定後 702 被算成在飛（④ 的排除確由該判定造成）' || bad "⑥ mutant 應多出 LS-702：${out}"
+fi
+# ---- ⑧ mutation：比對放寬回「could not resolve」→ repo 解析不到被當成查無此票、exit 0 ----
+mut3="$work/mut3.sh"
+sed "s/could not resolve to an? (issue|pull)/could not resolve/" "$tq" > "$mut3"
+if diff -q "$tq" "$mut3" >/dev/null; then
+  bad '⑧ mutant 與原始檔相同（sed 未命中）'
+else
+  PATH="$work/bin:$PATH" GH_FAIL=repo bash "$mut3" --closed 701 --repo "$repo" >/dev/null 2>&1
+  [ "$?" -eq 0 ] && ok '⑧ mutant：比對放寬後 repo 解析不到回 exit 0（⑤ 的 exit 1 確由收窄的比對造成）' || bad '⑧ mutant 應回 exit 0'
 fi
 # ---- ⑦ mutation：舊票門檻改成 0 → ② 的 480 會被拿去問 gh ----
 mut2="$work/mut2.sh"

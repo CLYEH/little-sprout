@@ -54,7 +54,7 @@ const composed = await agent(
 - git：三分支 sha、main 的 tag、落後數、worktree。tags_recent：近 24h 建立的 release tag 與 log 原文。
 - open_prs（含 ci 與 merge_review／qa 兩個 commit status）、merged_recent。
 - issues_open：開著的票（GitHub issue；ticket＝LS-<n>），每張有 lane、stage（待做／進行中／審查中）、state_word、latest_comment（近 24h 最新一則，含 id）、pending_decision（票上【待裁】區塊的逐字內容與 comment id）、hold_user。issues_closed_recent：近 24h 關閉的票。
-- roadmap_steps、notes（腳本查不到的範圍）。
+- roadmap_steps、notes（腳本查不到的範圍，以及被略過的外部作者留言／issue 數）。腳本已只採計 repo owner／collaborator 的留言與 issue；issues_external 只有編號與作者，不要去讀它們的內容，也不要寫進報告正文（notes 那兩條照抄即可）。
 腳本 exit 非 0 或檔案讀不到：不要自己補查，整份報告只寫標題與一段「### 風險與查無」，內容一列固定句「查無：事實收集腳本失敗（本報告無事實列）」，照常跑 gate 後回報。
 
 你只做排版、合併與「把素材改寫成使用者語言」，不新增 JSON 裡沒有的事實，不自己發明選項、建議或後果。引據寫法：留言用「issuecomment-<id>」、PR 用「#<號>」、commit 用短 sha、票用「LS-<n> <state_word>」。

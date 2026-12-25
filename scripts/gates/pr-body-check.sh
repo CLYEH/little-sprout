@@ -272,20 +272,22 @@ fi
 
 # ---- --verify (d)：LS-351 新 gate 門檻——branch 對 base 的 diff **新增** `scripts/gates/<name>.sh`（直屬、非 *.test.sh；
 # lib/ 助手不算）時，body 必有 `Incidents:` 行（容 `- `／`**Incidents:**`／全形冒號）列 ≥2 個同型事故：`LS-<n>` 票號
-# 或 ≥8 位 hex id（comment id／commit SHA；純數字不算）；本票票號不算——事故是開 gate 之前發生過的那幾次。
+# 或 ≥8 位 hex id（comment id／commit SHA；純數字不算）；本票票號與四張舊待辦池票號（LS-494／LS-413／LS-354／LS-96）不算——
+# 事故是開 gate 之前發生過的那幾次；池已停用，但 repo 註解仍大量以「LS-96 池項 `<id>`」引出處，那種寫法只算 1 個（id 本身）。
 # §7「單次事故不開 gate，同型 ≥2 次才開」的機械面。base 同 (c)（解析不到整段略過，CI 以 origin/$BASE 必解得到）。
 if [ -n "${design_ref_base_sha:-}" ]; then
   new_gates=$(git diff --name-only --diff-filter=A "$design_ref_base_sha"..."$design_ref_head" -- scripts/gates 2>/dev/null \
     | grep -E '^scripts/gates/[^/]+\.sh$' | grep -vE '\.test\.sh$' | paste -s -d' ' - || true)
   if [ -n "$new_gates" ]; then
     inc_line=$(grep -m1 -E '^[[:space:]]*([-*][[:space:]]+)?(\*\*)?Incidents[[:space:]]*(:|：)' "$file" || true)
-    inc_ls=$(printf '%s' "$inc_line" | grep -oE 'LS-[1-9][0-9]*' | grep -vxF -e "$ticket" || true)
+    # R2 m1（LS-513 merge-review R1 m1 還原）：舊池票號是池項 id 的容器、不是事故——「LS-96 池項 `<id>`」只算 1 個
+    inc_ls=$(printf '%s' "$inc_line" | grep -oE 'LS-[1-9][0-9]*' | grep -vxF -e "$ticket" -e LS-494 -e LS-413 -e LS-354 -e LS-96 || true)
     inc_hex=$(hex_id_candidates "$(printf '%s' "$inc_line" | LC_ALL=C sed -E 's/LS-[0-9]+//g')" | tr ',' '\n')
     inc_n=$(printf '%s\n%s\n' "$inc_ls" "$inc_hex" | grep -v '^$' | sort -u | grep -c . || true)
     if [ "${inc_n:-0}" -ge 2 ]; then
       echo "✓ 新增 gate（${new_gates}）：Incidents 行列 ${inc_n} 個同型事故"
     else
-      echo "✗ pr-body-check：本 PR 新增 gate（${new_gates}），PR body 需有 \`Incidents:\` 行列 ≥2 個同型事故（LS-<n> 票號或 ≥8 位 hex id；本票 ${ticket} 不算），實得 ${inc_n:-0} 個——單次事故不開 gate、同型 ≥2 次才開（COLLABORATION §7，LS-351）。" >&2
+      echo "✗ pr-body-check：本 PR 新增 gate（${new_gates}），PR body 需有 \`Incidents:\` 行列 ≥2 個同型事故（LS-<n> 票號或 ≥8 位 hex id；本票 ${ticket} 與舊池票號不算），實得 ${inc_n:-0} 個——單次事故不開 gate、同型 ≥2 次才開（COLLABORATION §7，LS-351）。" >&2
       [ -n "$inc_line" ] && echo "    | ${inc_line}" >&2
       fail=1
     fi
