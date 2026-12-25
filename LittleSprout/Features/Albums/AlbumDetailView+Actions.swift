@@ -59,7 +59,7 @@ extension AlbumDetailView {
     // MARK: - 加入照片（LS-303 R2：觸發相機膠卷批次匯入，見 `AlbumDetailView.swift` 檔頭）
     //
     // LS-324（LS-321 使用者裁決 C1a，Notes `TCs7A` 定案段）：「加入照片」＝頁內主要動作，
-    // 維持 `cmp/Button Primary`（`OKSJI`，60pt、`$accent`、加號 `image-plus`），不適用
+    // 維持 `cmp/Button Primary`（加號 `image-plus`），不適用
     // `cmp/Button Import`（「同一元件＝同一角色」護欄）——改回 LS-315 之前的實心主鈕寫法。
     // Action Bar 四板（`ve8YN`／`xcGEY`／`iXdTJ`／`EZqDj`）與 iPad 行內版（`RbEqx`）稿面皆
     // ref `OKSJI`。
@@ -69,7 +69,7 @@ extension AlbumDetailView {
     }
 
     /// iPad「行內」版（Notes `rFiLJ` `RbEqx`：`width:fit_content`，不像 Action Bar 版滿版）——
-    /// `PrimaryButton` 固定 `maxWidth: .infinity`，這裡用同一套 bold／padding／minHeight 的
+    /// `PrimaryButton` 固定 `maxWidth: .infinity`，這裡用同一套字重／padding／minHeight 的
     /// `InlinePrimaryButtonLabel`（LS-445 R2：與滿版主鈕同高同字重）。
     var addPhotosInlineButton: some View {
         Button {
@@ -77,8 +77,7 @@ extension AlbumDetailView {
         } label: {
             InlinePrimaryButtonLabel(icon: "photo.badge.plus", title: "加入照片")
         }
-        .foregroundStyle(Color.lsOnAccent)
-        .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+        .primaryButtonSurface()
     }
 
     /// 刪除成功後收尾——回上一頁（列表本身仍持有舊快取，`AlbumsStore.albums` 直到下次
@@ -130,6 +129,7 @@ extension AlbumDetailView {
             } label: {
                 Text("重新載入")
                     .appFont(.body, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
                     .padding(.vertical, AppSpacing.item)
                     .padding(.horizontal, AppSpacing.item)
                     .contentShape(Rectangle())

@@ -134,7 +134,7 @@ struct FoodRecordSheet: View {
                     submit()
                 }
                 .accessibilityIdentifier("foodRecord.save")
-                textButton(title: "取消", icon: nil, color: .lsTextPrimary, action: cancel)
+                textButton(title: "取消", icon: nil, color: .lsAccent, action: cancel)
             }
             if store.isEditing && !store.isAddPhotoRecovery {
                 textButton(title: "刪除這筆記錄", icon: "trash", color: .lsDanger) {

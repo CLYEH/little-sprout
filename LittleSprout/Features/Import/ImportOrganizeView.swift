@@ -152,7 +152,7 @@ struct ImportOrganizeView: View {
                     .frame(minWidth: 44, minHeight: 48)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.lsTextPrimary)
+            .foregroundStyle(Color.lsAccent)
             Spacer(minLength: AppSpacing.label)
             Text("整理新照片").appFont(.body, weight: .bold).foregroundStyle(Color.lsTextPrimary)
                 .accessibilityAddTraits(.isHeader)

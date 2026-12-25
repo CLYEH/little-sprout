@@ -38,6 +38,8 @@ struct ChildAvatarView: View {
     /// 短效簽名 URL（`ChildrenStore.avatarURL(for:)`）；nil 時退回縮寫——呼叫端不需要自己
     /// 判斷「這個孩子有沒有頭像」，缺圖與簽名還沒回來是同一種畫面（顯示縮寫）。
     var avatarURL: URL?
+    /// 放在 `surface-2`／`accent-soft` 底（兩者同值）上時設 `true`，圓底改用 `surface`，否則圓會融進底色。
+    var sitsOnTint = false
 
     /// LS-293：`.failure` phase 該不該觸發重試的純狀態機（只重試一次）。
     @State private var retryState = ChildAvatarRetryState()
@@ -47,7 +49,7 @@ struct ChildAvatarView: View {
 
     var body: some View {
         Circle()
-            .fill(isDimmed ? Color.lsSurface2 : Color.lsAccentSoft)
+            .fill(isDimmed ? Color.lsBorder : (sitsOnTint ? Color.lsSurface : Color.lsAccentSoft))
             .frame(width: size, height: size)
             // LS-273：`AsyncImage` 刻意**不包在 `if let avatarURL` 裡**——`url` 參數本身吃
             // `URL?`，nil 時它就停在 `.empty` phase、由下面的 closure 畫縮寫，畫面結果與
@@ -87,7 +89,8 @@ struct ChildAvatarView: View {
     private var initialsText: some View {
         Text(ChildAvatarInitial.initial(for: name))
             .font(.system(size: size * 0.4, weight: .bold))
-            .foregroundStyle(isDimmed ? Color.lsTextSecondary : Color.lsTextPrimary)
+            // 灰化靠圓底（`border`）表達；字維持 `text-primary`——`text-secondary` 在 `border` 上淺色只有 4.44:1。
+            .foregroundStyle(Color.lsTextPrimary)
     }
 }
 

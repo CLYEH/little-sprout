@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// 設計語言 v3.3（`design/littlesprout.pen` Tokens 板）色彩 token，對應 Asset Catalog 的
-/// 同名 Color Set（`Assets.xcassets`）。全部走 Any/Dark 兩欄，不寫死 hex——色值本身只在
-/// Asset Catalog 裡登記一次（見 `.claude/evidence/LS-17/spec/tokens.json` 對照表）。
+/// 柔粉社群視覺 token（LS-507；`docs/design-proposals/soft-social-20261009/` 的 `skill/references/visual-system.md`
+/// 與板 `ev2Pc`），對應 Asset Catalog 的同名 Color Set（`Assets.xcassets`）。色值本身只在 Asset Catalog
+/// 登記一次；淺／深兩組值由 `DesignTokenSnapshotTests` 逐一斷言。深色值是依提案 skill 推導的（提案未給）。
 ///
-/// `print-ink`／`print-ink-secondary`／`accent-on-paper`（LS-446）是設計刻意的例外：Color Set 只登記
-/// 一份數值（Any），不隨深色模式反轉（LS-46 R11 進場條件②「紙永遠是淺表面、墨永遠是深色」）。
+/// `primary-fill`／`on-primary`（柔粉底、深玫瑰字）兩個模式同值；`on-photo`（照片上的字）亦同。
+/// `print-*`／`accent-on-paper` 沿用舊名但值與 `surface`／`text-*`／`accent` 相同（柔粉視覺沒有「紙」，深色跟著反轉）。
+///
+/// 待設計（提案沒有對應值，沿用 v3.3 舊值）：`danger`、`success`、`paper-shadow`、`photo-dim`、`home-indicator`、
+/// `photo-corner`、`corner-fold`、`mount-pool`、`mount-pool-0`（後四個只剩尚未改版的畫面裝飾在用）。
 extension Color {
     static let lsAccent = Color("accent")
     static let lsAccentOnPaper = Color("accent-on-paper")
@@ -25,12 +28,16 @@ extension Color {
     static let lsMountPool = Color("mount-pool")
     static let lsMountPoolFade = Color("mount-pool-0")
     static let lsOnAccent = Color("on-accent")
+    static let lsOnPrimary = Color("on-primary")
     static let lsOnPhoto = Color("on-photo")
     static let lsPaperEdge = Color("paper-edge")
     static let lsPaperRule = Color("paper-rule")
     static let lsPaperShadow = Color("paper-shadow")
     static let lsPhotoCorner = Color("photo-corner")
     static let lsPhotoDim = Color("photo-dim")
+    /// 照片上的徽章墊底（配 `lsOnPhoto` 白字）：畫在照片上的東西不隨外觀反轉，所以是固定的黑、不掛 Color Set。
+    static let lsPhotoScrim = Color.black.opacity(0.75)
+    static let lsPrimaryFill = Color("primary-fill")
     static let lsPrintInk = Color("print-ink")
     static let lsPrintInkSecondary = Color("print-ink-secondary")
     static let lsPrintPaper = Color("print-paper")

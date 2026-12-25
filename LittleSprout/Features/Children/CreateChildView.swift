@@ -233,7 +233,7 @@ struct CreateChildView: View {
             Button(action: skip) {
                 Text("之後再說")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsAccent)
                     .frame(maxWidth: .infinity)
                     // R1（模擬器實測抓到）：稿面 `cmp/Button Text` 的 `$ctl-pad-tap`（9.5）
                     // 量出來只有 39pt 高，低於 44pt 下限（同 SettingsView 登出鈕 LS-17 QA1
@@ -250,7 +250,7 @@ struct CreateChildView: View {
         HStack(alignment: .center, spacing: AppSpacing.section) {
             VStack(spacing: AppSpacing.label) {
                 PhotosPicker(selection: $pickedAvatarItem, matching: .images) {
-                    AvatarPrintCard(name: name, photoHeight: 504, cornerSize: 40, pickedImage: pickedAvatarPreview)
+                    AvatarPrintCard(name: name, photoHeight: 504, pickedImage: pickedAvatarPreview)
                         .overlay { avatarLoadingOverlay }
                 }
                 .buttonStyle(.plain)

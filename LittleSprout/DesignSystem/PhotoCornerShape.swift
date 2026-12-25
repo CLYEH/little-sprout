@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 相簿紙語言的 signature 元素（`cmp/Photo Corner`，LS-46 三個記憶點之一）：壓在沖印品四角
-/// 的三角形紙托。每個角是一個直角三角形，直角頂點落在照片外角，斜邊（fold line）朝內，
+/// 舊版相簿紙語言的角托（`cmp/Photo Corner`）。卡片已改用 `lsCardShell`（LS-507），只剩飲食記錄詳情、
+/// 推播前置頁、空留言這幾個尚未改版畫面的裝飾在用。每個角是一個直角三角形，直角頂點落在照片外角，斜邊（fold line）朝內，
 /// 用 `$corner-fold` 描一條淡邊表示紙的摺痕。
 ///
 /// 角托本身不吃 Dynamic Type（Handoff Notes「角托三段規則」）：呼叫端應該傳固定尺寸
@@ -63,50 +63,4 @@ struct PhotoCornerShape: Shape {
         }
         return path
     }
-}
-
-/// 一張沖印品四個角托的疊層，壓在台紙上（外擴 `AppSpacing.cornerOut`）。
-struct PhotoCornerOverlay: View {
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            ForEach(PhotoCorner.allCases, id: \.self) { corner in
-                cornerView(corner)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func cornerView(_ corner: PhotoCorner) -> some View {
-        let shape = PhotoCornerShape(corner: corner)
-        ZStack {
-            shape.fill(Color.lsPhotoCorner)
-            shape.foldEdge(in: CGRect(x: 0, y: 0, width: size, height: size))
-                .stroke(Color.lsCornerFold, lineWidth: 1.5)
-        }
-        .frame(width: size, height: size)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment(for: corner))
-        .offset(offset(for: corner))
-    }
-
-    private func alignment(for corner: PhotoCorner) -> Alignment {
-        switch corner {
-        case .topLeading: .topLeading
-        case .topTrailing: .topTrailing
-        case .bottomLeading: .bottomLeading
-        case .bottomTrailing: .bottomTrailing
-        }
-    }
-
-    private func offset(for corner: PhotoCorner) -> CGSize {
-        let out = AppSpacing.cornerOut
-        return switch corner {
-        case .topLeading: CGSize(width: -out, height: -out)
-        case .topTrailing: CGSize(width: out, height: -out)
-        case .bottomLeading: CGSize(width: -out, height: out)
-        case .bottomTrailing: CGSize(width: out, height: out)
-        }
-    }
-
 }

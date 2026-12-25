@@ -231,7 +231,7 @@ struct TimelineView: View {
             }
             .padding(.vertical, AppSpacing.controlPaddingTap)
             .padding(.horizontal, AppSpacing.item)
-            .background(Color.lsAccent, in: Capsule())
+            .primaryButtonSurface(Capsule())
             // 稿面的 pill 純用內容高度（icon 18pt／17pt 字＋9.5pt 上下 padding）估算落在
             // 44pt 邊界附近——用不可見的 `minHeight` 撐大點擊區，不改變上面已經畫好的視覺
             // pill 尺寸（`.background` 掛在 `.frame` 之前，胖的是外層透明點擊區，不是看得到
@@ -243,7 +243,6 @@ struct TimelineView: View {
             .frame(minHeight: AppSpacing.section)
             .contentShape(Rectangle())
         }
-        .foregroundStyle(Color.lsOnAccent)
     }
 
     private func feedScrollView(columns: Int) -> some View {
@@ -354,6 +353,7 @@ struct TimelineView: View {
                     } label: {
                         Text("重新載入")
                             .appFont(.body, weight: .semibold)
+                            .foregroundStyle(Color.lsAccent)
                             .padding(.vertical, AppSpacing.item)
                             .padding(.horizontal, AppSpacing.item)
                             .contentShape(Rectangle())

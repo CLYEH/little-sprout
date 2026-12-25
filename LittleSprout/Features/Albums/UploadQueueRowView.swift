@@ -279,7 +279,7 @@ struct UploadQueueRowView: View {
     }
 
     private func undoButton(padded: Bool) -> some View {
-        textAction(icon: "arrow.uturn.backward", title: "復原", color: Color.lsTextPrimary, padded: padded) {
+        textAction(icon: "arrow.uturn.backward", title: "復原", color: Color.lsAccent, padded: padded) {
             onUndo?()
             focus = .remove
         }

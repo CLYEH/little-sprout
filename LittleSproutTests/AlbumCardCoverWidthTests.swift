@@ -57,7 +57,7 @@ final class AlbumCardCoverWidthTests: XCTestCase {
 
     private func measure(cover: Image?) throws -> Measurement {
         let card = PrintPhotoCard(
-            photoHeight: Self.photoHeight, mountPoolOpacity: .card, showsImprint: false, coverImage: cover,
+            photoHeight: Self.photoHeight, showsImprint: false, coverImage: cover,
             imprintCaption: AnyView(
                 Text("2026 夏天的海邊 · 8 張相片")
                     .font(.system(size: 17, weight: .semibold))
@@ -79,19 +79,19 @@ final class AlbumCardCoverWidthTests: XCTestCase {
             let value = pixels.rgb(column: column, row: row)
             return value.y > 200 && value.x < 60 && value.z < 60
         }
-        let photoRow = Int((Self.margin + AppSpacing.printEdge + Self.photoHeight / 2) * Self.scale)
+        let photoRow = Int((Self.margin + Self.photoHeight / 2) * Self.scale)
         let columns = 0..<pixels.width
         let left = try XCTUnwrap(columns.first { !isGreen($0, photoRow) }, "照片列找不到紙左緣")
         let right = try XCTUnwrap(columns.last { !isGreen($0, photoRow) }, "照片列找不到紙右緣")
 
-        // Caption 帶：照片下緣（printEdge＋photo）之後 7 起、約一行高；避開角托（左緣內 15pt）。
-        let bandTop = Int((Self.margin + AppSpacing.printEdge + Self.photoHeight + 7) * Self.scale)
+        // Caption 帶：照片下緣之後 7 起、約一行高。
+        let bandTop = Int((Self.margin + Self.photoHeight + 7) * Self.scale)
         let bandBottom = bandTop + Int(20 * Self.scale)
         func isInk(_ column: Int, _ row: Int) -> Bool {
             let value = pixels.rgb(column: column, row: row)
             return value.x < 110 && value.y < 110 && value.z < 110
         }
-        let searchStart = left + Int(15 * Self.scale)
+        let searchStart = left + Int(4 * Self.scale)
         let inkColumn = try XCTUnwrap(
             (searchStart..<right).first { column in (bandTop..<bandBottom).contains { isInk(column, $0) } },
             "Caption 帶找不到墨色字形"

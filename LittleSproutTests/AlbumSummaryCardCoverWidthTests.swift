@@ -66,7 +66,7 @@ final class AlbumSummaryCardCoverWidthTests: XCTestCase {
             let value = pixels.rgb(column: column, row: row)
             return value.y > 200 && value.x < 60 && value.z < 60
         }
-        let photoRow = Int((Self.margin + AppSpacing.printEdge + Self.photoHeight / 2) * Self.scale)
+        let photoRow = Int((Self.margin + Self.photoHeight / 2) * Self.scale)
         let columns = 0..<pixels.width
         let left = try XCTUnwrap(columns.first { !isGreen($0, photoRow) }, "照片列找不到紙左緣")
         let right = try XCTUnwrap(columns.last { !isGreen($0, photoRow) }, "照片列找不到紙右緣")

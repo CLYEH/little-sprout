@@ -146,7 +146,8 @@ case "$1 $2" in
     if [ -n "$expr" ]; then jq -r "$expr" "${GH_RUN_LIST_JSON:?}"; else cat "${GH_RUN_LIST_JSON:?}"; fi
     ;;
   "run view")
-    cat "${GH_RUN_VIEW_JSON:?}"
+    # LS-683：rerun 之後可換另一份罐頭（模擬 run 已被別處補跑起來）
+    if [ -n "${GH_RUN_VIEW_AFTER_RERUN_JSON:-}" ] && ls "${GH_STATE_DIR:?}"/reran-* >/dev/null 2>&1; then cat "$GH_RUN_VIEW_AFTER_RERUN_JSON"; else cat "${GH_RUN_VIEW_JSON:?}"; fi
     ;;
   "run rerun")
     id="$3"
@@ -216,6 +217,19 @@ has '(b) 有呼叫 gh run rerun 7001 --failed' "$(cat "$GH_LOG")" 'run rerun 700
 has '(b) rerun 後有呼叫 gh pr merge 502' "$(cat "$GH_LOG")" 'pr merge 502 --merge'
 has '(b) 摘要印「假紅」rerun 說明' "$out" 'LS-257 判準的假紅'
 has '(b) post-status 貼上手動 note' "$(cat "$POST_STATUS_LOG")" '手動 note'
+
+# ---- (b2) LS-683：自動補跑 workflow 先補了、本腳本的 rerun 失敗，但 run 已在跑 → 續等到綠再 merge ----
+run_again=$(fx b2-run-again '{"status":"in_progress","conclusion":null,"attempt":2,"jobs":[]}')
+reset_all
+out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
+      GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" GH_RUN_VIEW_AFTER_RERUN_JSON="$run_again" \
+      bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ]; then echo "✓ (b2) rerun 失敗但 run 已在跑 → 續等 → exit 0"; else echo "✗ (b2) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+# ---- (b3) rerun 失敗且 run 仍是 completed → 維持 exit 3、不 merge ----
+reset_all
+out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
+      GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
+if [ "$rc" -eq 3 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b3) rerun 真的失敗 → exit 3、不 merge"; else echo "✗ (b3) 應 exit 3 且不 merge（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
 # ---- (c) 真紅（fail bucket）→ 不 rerun，直接退出、不 merge ----
 reset_all

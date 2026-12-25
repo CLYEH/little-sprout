@@ -301,7 +301,7 @@ struct FoodRecordReactionChip: View {
 }
 
 /// 「編輯這筆記錄」（`cmp/Button Secondary` `XggYA`）：無填色、`$control-line` 1.5 框、`$radius-md`、padding
-/// `$ctl-pad-md`／20、pencil 22＋`$fs-body` 600 `$text-primary`，全寬。
+/// `$ctl-pad-md`／20、pencil 22＋`$fs-body` 600，全寬；色與框走 `secondaryButtonSurface`。
 struct FoodRecordEditButton: View {
     let action: () -> Void
 
@@ -311,14 +311,10 @@ struct FoodRecordEditButton: View {
                 Image(systemName: "pencil").appIconFrame(.medium)
                 Text(FoodRecordDetailCopy.editTitle).appFont(.body, weight: .semibold)
             }
-            .foregroundStyle(Color.lsTextPrimary)
             .padding(.vertical, AppSpacing.controlPaddingMedium)
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
+            .secondaryButtonSurface()
             .contentShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
         }
         .buttonStyle(.plain)

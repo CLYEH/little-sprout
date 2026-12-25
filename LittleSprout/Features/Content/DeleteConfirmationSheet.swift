@@ -139,7 +139,7 @@ struct DeleteConfirmationSheet: View {
         Button(action: cancelTapped) {
             Text("取消")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .disabled(isSubmitting)

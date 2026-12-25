@@ -45,7 +45,7 @@ private struct DiaryCardBabyCaptionHost: View {
                     ),
                     taggedChildren: Self.children(for: fixture),
                     timelineStore: timelineStore, familyStore: familyStore, refId: UUID(),
-                    previewRowWidth: UIScreen.main.bounds.width - 2 * AppSpacing.screenPad - 2 * AppSpacing.insetCard
+                    previewRowWidth: UIScreen.main.bounds.width - 2 * AppSpacing.screenPad - 2 * AppSpacing.cardPadding
                 )
             }
             .padding(.horizontal, AppSpacing.screenPad)

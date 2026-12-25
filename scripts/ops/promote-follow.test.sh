@@ -157,7 +157,7 @@ out="$(GH_RUN_LIST_JSON="$work/list-b.json" GH_RUN_JSON_SEQUENCE="$b1 $b2" bash 
 if [ "$rc" -eq 0 ]; then echo "✓ ③ cancelled 無 failure 步驟 → rerun 後 success → exit 0"; else echo "✗ ③ 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '③ 有呼叫 gh run rerun 1002 --failed' "$(cat "$GH_LOG")" 'run rerun 1002 --failed'
 has '③ rerun 後有呼叫 promote.sh' "$(cat "$PROMOTE_LOG")" 'development test'
-has '③ 摘要印「假紅」rerun 說明' "$out" 'timeout-minutes 的假紅'
+has '③ 摘要印「假紅」rerun 說明' "$out" '撞 timeout-minutes 的假紅'
 
 # ---- ④ 真紅（有 failure 步驟）→ 不 rerun，直接印摘要退出、不呼叫 promote.sh ----
 reset_all
@@ -211,6 +211,33 @@ if [ "$rc" -eq 0 ]; then echo "✓ ⑥ rerun 後 stale attempt 讀值不誤判�
 has '⑥ 有呼叫 gh run rerun 1005 --failed' "$(cat "$GH_LOG")" 'run rerun 1005 --failed'
 has '⑥ 摘要印「新 attempt」已開始的訊息（證明真的等到了才往下跟，不是巧合綠）' "$out" 'rerun 後新 attempt=2'
 has '⑥ 最終有呼叫 promote.sh（沒有卡在中途 exit 3）' "$(cat "$PROMOTE_LOG")" 'development test'
+
+# ---- ⑦ LS-683：job 被 GitHub 丟棄（run 記成 failure、該 job 沒有任何 step）→ 比照假紅補跑一次 ----
+reset_all
+printf '[{"databaseId":1006,"event":"push","createdAt":"2026-12-25T00:00:00Z"}]' > "$work/list-f.json"
+f1=$(fx f-dropped '{"status":"completed","conclusion":"failure","attempt":1,"jobs":[{"databaseId":6,"conclusion":"success","steps":[{"conclusion":"success"}]},{"databaseId":7,"conclusion":"cancelled","steps":[]}]}')
+f2=$(fx f-running '{"status":"in_progress","conclusion":null,"attempt":2,"jobs":[]}')
+f3=$(fx f-success '{"status":"completed","conclusion":"success","attempt":2,"jobs":[{"databaseId":7,"conclusion":"success","steps":[{"conclusion":"success"}]}]}')
+out="$(GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1 $f2 $f3" bash "$script" development test 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ]; then echo "✓ ⑦ 被丟棄的 job → 補跑後 success → exit 0"; else echo "✗ ⑦ 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+has '⑦ 有呼叫 gh run rerun 1006 --failed' "$(cat "$GH_LOG")" 'run rerun 1006 --failed'
+
+# ---- ⑧ LS-683：自動補跑 workflow 先送了 rerun、本腳本的 rerun 失敗，但 run 已在跑 → 續跟，不 exit 3 ----
+reset_all
+out="$(GH_RERUN_EXIT=1 GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1 $f2 $f2 $f3" bash "$script" development test 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ]; then echo "✓ ⑧ 已由別處補跑 → 續跟到 success → exit 0"; else echo "✗ ⑧ 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+has '⑧ 印「已由別處補跑」' "$out" '已由別處補跑'
+
+# ---- ⑨ LS-683：rerun 失敗且 run 仍是 completed → 真的補不起來，exit 3 ----
+reset_all
+out="$(GH_RERUN_EXIT=1 GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1" bash "$script" development test 2>&1)"; rc=$?
+if [ "$rc" -eq 3 ] && [ ! -s "$PROMOTE_LOG" ]; then echo "✓ ⑨ rerun 真的失敗 → exit 3、不 promote"; else echo "✗ ⑨ 應 exit 3 且不 promote（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+
+# ---- ⑩ LS-683：名額制下 run 要等超過 60 分（這裡 150 次輪詢後才完成）→ 仍要等到 ----
+reset_all
+seq150=$(for _ in $(seq 150); do printf '%s ' "$f2"; done)
+out="$(GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="${seq150}$f3" bash "$script" development test 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ]; then echo "✓ ⑩ 第 151 次輪詢才完成仍等得到 → exit 0"; else echo "✗ ⑩ 應 exit 0（實得 ${rc}）——輪詢上限不夠" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
 if [ "$fail" -eq 0 ]; then
   echo "✓ promote-follow.test.sh 全部通過"

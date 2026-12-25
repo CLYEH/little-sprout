@@ -124,11 +124,10 @@ struct AlbumsView: View {
             }
             .padding(.vertical, AppSpacing.controlPaddingTap)
             .padding(.horizontal, AppSpacing.item)
-            .background(Color.lsAccent, in: Capsule())
+            .primaryButtonSurface(Capsule())
             .frame(minHeight: AppSpacing.section)
             .contentShape(Rectangle())
         }
-        .foregroundStyle(Color.lsOnAccent)
     }
 
     // MARK: - 內容區（可捲動）
@@ -188,6 +187,7 @@ struct AlbumsView: View {
                 } label: {
                     Text("重新載入")
                         .appFont(.body, weight: .semibold)
+                        .foregroundStyle(Color.lsAccent)
                         .padding(.vertical, AppSpacing.item)
                         .padding(.horizontal, AppSpacing.item)
                         .contentShape(Rectangle())
@@ -289,8 +289,7 @@ struct AlbumsView: View {
         .padding(.top, AppSpacing.printEdge)
         .padding(.horizontal, AppSpacing.printEdge)
         .padding(.bottom, AppSpacing.printEdgeBottom)
-        .background(Color.lsPrintPaper)
-        .overlay(PhotoCornerOverlay(size: 26))
+        .lsCardShell()
         .frame(maxWidth: 260)
         .accessibilityHidden(true)
     }
@@ -311,6 +310,7 @@ struct AlbumsView: View {
                     } label: {
                         Text("重新載入")
                             .appFont(.body, weight: .semibold)
+                            .foregroundStyle(Color.lsAccent)
                             .padding(.vertical, AppSpacing.item)
                             .padding(.horizontal, AppSpacing.item)
                             .contentShape(Rectangle())

@@ -100,9 +100,7 @@ extension DiaryEditorView {
                 .offset(x: isDragging ? dragTranslationX : 0)
                 .scaleEffect(isDragging ? 1.15 : 1)
                 .rotationEffect(.degrees(isDragging ? -6 : 0))
-                .shadow(
-                    color: isDragging ? Color.lsPrintInk.opacity(0.3) : .clear, radius: 8, x: 2, y: 8
-                )
+                .shadow(color: isDragging ? Color.black.opacity(0.3) : .clear, radius: 8, x: 2, y: 8)
                 .zIndex(isDragging ? 1 : 0)
             if dynamicTypeSize.isAccessibilitySize, let duration = photo.videoDuration {
                 Text("影片 \(DiaryDurationFormat.string(from: duration))")
@@ -141,7 +139,7 @@ extension DiaryEditorView {
                     .strokeBorder(isSelected ? Color.lsTextPrimary : Color.clear, lineWidth: 2)
             )
             if photo.isVideo, let duration = photo.videoDuration {
-                videoBadge(duration: duration)
+                DiaryVideoBadge(duration: duration)
                     .padding(6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
@@ -150,18 +148,6 @@ extension DiaryEditorView {
             }
         }
         .frame(width: 96, height: 96)
-    }
-
-    private func videoBadge(duration: TimeInterval) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "play.fill")
-            Text("影片 \(DiaryDurationFormat.string(from: duration))")
-        }
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(Color.lsOnPhoto)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color.lsPrintInk.opacity(0.75), in: Capsule())
     }
 
     private var selectedBadge: some View {
@@ -289,5 +275,22 @@ extension DiaryEditorView {
             }
         }
         store.reportUnsupportedFormatSkipped(count: unsupportedCount)
+    }
+}
+
+/// 日記編輯器縮圖上的影片時長徽章。抽成獨立 View 讓 `PhotoBadgeContrastTests` 能直接渲染它。
+struct DiaryVideoBadge: View {
+    let duration: TimeInterval
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "play.fill")
+            Text("影片 \(DiaryDurationFormat.string(from: duration))")
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(Color.lsOnPhoto)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.lsPhotoScrim, in: Capsule())
     }
 }

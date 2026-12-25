@@ -35,7 +35,7 @@ extension TimelineView {
                     content: content, taggedChildren: taggedChildren(for: entry), timelineStore: timelineStore,
                     familyStore: familyStore, refId: entry.refId,
                     onOpenComments: { openComments(kind: .diary, refId: entry.refId) },
-                    previewRowWidth: max(0, cardOuterWidth(columns: columns) - 2 * AppSpacing.insetCard)
+                    previewRowWidth: max(0, cardOuterWidth(columns: columns) - 2 * AppSpacing.cardPadding)
                 )
             }
             .buttonStyle(.plain)

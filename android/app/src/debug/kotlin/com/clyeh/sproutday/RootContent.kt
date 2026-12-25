@@ -1,8 +1,13 @@
 package com.clyeh.sproutday
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.clyeh.sproutday.debug.ComponentGallery
 import com.clyeh.sproutday.debug.DebugAuthPanel
 import com.clyeh.sproutday.debug.DebugAuthViewModel
 import com.clyeh.sproutday.supabase.AuthRepository
@@ -36,5 +41,10 @@ fun RootContent(supabase: SupabaseClient) {
                     app.pushTokenSync,
                 ),
         )
-    DebugAuthPanel(vm)
+    var showGallery by rememberSaveable { mutableStateOf(false) }
+    if (showGallery) {
+        ComponentGallery(onClose = { showGallery = false })
+    } else {
+        DebugAuthPanel(vm, onOpenGallery = { showGallery = true })
+    }
 }

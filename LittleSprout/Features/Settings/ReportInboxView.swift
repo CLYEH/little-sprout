@@ -132,9 +132,8 @@ struct ReportInboxView: View {
         } label: {
             Text("查看內容")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsOnAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Color.lsAccent, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+                .primaryButtonSurface()
         }
     }
 

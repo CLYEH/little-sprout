@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 時間軸「第一次吃到〇〇」卡片（LS-383，`cmp/Card Food First` `SBzKx`；板 05 `SLjde`／深色 `QGdHY`／AX3 `CgmBD`）。
 ///
-/// 稿面結構（由上而下，gap `$sp-group`、padding `$inset-card`）：
+/// 稿面結構（由上而下，gap `$sp-group`、padding `cardPadding`）：
 /// - Head Row（`aeP63`）：貼紙 72＋「第一次吃到〇〇」`$fs-body` 700 `$print-ink`＋反應列（臉 18＋`$fs-note` 600
 ///   `$print-ink-secondary`，沒選整列隱藏）；AX3 直排、靠左。
 /// - Note（`MR5Yu`）：`$fs-body` regular `$print-ink`，沒寫就隱藏。
@@ -11,8 +11,7 @@ import SwiftUI
 ///   `$print-ink-secondary`，點了開圖鑑並選到該類別（`TimelineRoute.foodBook(for:)`）；AX3 文字自然換行。
 /// - Sign-off Rule（`y7xar`，`$paper-rule` 1pt）＋Signature（`Wqlnp`，靠右）：utensils＋名字＋「 · 年齡」；AX3 直排、靠右。
 ///
-/// 紙卡材質（Notes `jQp2m`「同 cmp/Card Diary 材質，零角托」）：`$print-paper` 底、`$radius-lg`、`$paper-edge` 1pt
-/// 外框、`$paper-shadow` 0/3 blur 12——紙不隨深色反轉（`print-*` token 本身保證），不另寫深色分支。
+/// 卡殼走 `lsCardShell`（LS-507），同 `DiaryCardView`。
 /// v1 沒有留言／愛心列（`food_first` 不是 `content_target_type`，範圍 4）。
 ///
 /// 整張卡的導覽（點了開記錄詳情）由外層 `TimelineView.cardView(for:columns:)` 的 `NavigationLink` 負責，同
@@ -55,20 +54,9 @@ struct FoodFirstCardView: View {
                 .accessibilityHidden(true)
             signature
         }
-        .padding(AppSpacing.insetCard)
+        .padding(AppSpacing.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                .fill(Color.lsPrintPaper)
-                .shadow(color: .lsPaperShadow, radius: 6, x: 0, y: 3)
-        }
-        // 稿面 stroke `outer`：外擴 1pt 的圓角框畫在卡片外緣之外，不吃掉內容區。
-        .overlay {
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge + 1)
-                .strokeBorder(Color.lsPaperEdge, lineWidth: 1)
-                .padding(-1)
-                .accessibilityHidden(true)
-        }
+        .lsCardShell()
     }
 
     // MARK: - Head Row（`aeP63`）

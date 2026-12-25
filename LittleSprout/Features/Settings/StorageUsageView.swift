@@ -120,7 +120,7 @@ struct StorageUsageView: View {
         return HStack(spacing: 3) {
             ForEach(0..<Self.totalChips, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(index < filled ? Color.lsPhotoCorner : Color.lsPrintPaper)
+                    .fill(index < filled ? Color.lsAccent : Color.lsPrintPaper)
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
                             .strokeBorder(Color.lsPaperEdge, lineWidth: 1)

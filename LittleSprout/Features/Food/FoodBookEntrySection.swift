@@ -163,6 +163,7 @@ struct FoodBookEntrySection: View {
             } label: {
                 Text("重新載入")
                     .appFont(.body, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
                     .frame(minHeight: 48)
             }
             .accessibilityIdentifier("foodEntry.reload")

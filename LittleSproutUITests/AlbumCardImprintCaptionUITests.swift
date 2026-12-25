@@ -3,10 +3,9 @@ import XCTest
 
 /// LS-390：時間軸相簿卡（`AlbumCardView`，稿 `cmp/Card Album` `bhroo`／Imprint Row `IXmLN`）標題進白邊。
 ///
-/// 淺深 × xSmall／預設／AX3：Caption「相簿名 · N 張相片」用印品墨色畫在紙上、字起點落在紙左緣 20
-/// （printEdge 8＋sp-group 12＝日記卡 `$inset-card`，同軸）、整張卡本體是**一個** VoiceOver 元素且含張數。
-/// 改前標題畫在頁面底色（字起點 25、字色 `lsTextPrimary`）。像素量法沿用 `PhotoCardBabyCaptionUITests`
-/// 的 `InkRaster`（墨色＝低亮度且帶紅相，排除深色染料池的中性暗角）。
+/// 淺深 × xSmall／預設／AX3：Caption「相簿名 · N 張相片」畫在卡面上、字起點落在卡左緣 12
+/// （`cardPadding`，與日記卡同軸，LS-507）、整張卡本體是**一個** VoiceOver 元素且含張數。
+/// 像素量法沿用 `PhotoCardBabyCaptionUITests` 的 `InkRaster`（墨＝與卡面亮度差大的像素）。
 @MainActor
 final class AlbumCardImprintCaptionUITests: XCTestCase {
     private static let xSmall = "UICTContentSizeCategoryXS"
@@ -26,11 +25,11 @@ final class AlbumCardImprintCaptionUITests: XCTestCase {
                     1, "[\(context)] 相簿卡本體應念成一個元素且含張數（標題不重複念）"
                 )
                 let raster = try captionRaster(paper: paper, in: app, context: context)
-                let startX = 15 + (try XCTUnwrap(raster.leftmostInkX, "[\(context)] Caption 區沒有墨色字形"))
+                let startX = 4 + (try XCTUnwrap(raster.leftmostInkX, "[\(context)] Caption 區沒有墨色字形"))
                 XCTAssertGreaterThanOrEqual(
-                    startX, 19.5, "[\(context)] Caption 字起點離紙左緣 \(startX)pt，應 ≈ 20（與日記卡同軸）"
+                    startX, 11.5, "[\(context)] Caption 字起點離卡左緣 \(startX)pt，應 ≈ 12（與日記卡同軸）"
                 )
-                XCTAssertLessThan(startX, 23.5, "[\(context)] Caption 字起點離紙左緣 \(startX)pt，偏離 20 太多")
+                XCTAssertLessThan(startX, 15.5, "[\(context)] Caption 字起點離卡左緣 \(startX)pt，偏離 12 太多")
                 let lines = raster.lines()
                 if size == Self.ax3 {
                     XCTAssertGreaterThanOrEqual(
@@ -166,13 +165,12 @@ final class AlbumCardImprintCaptionUITests: XCTestCase {
         return element
     }
 
-    /// 裁出 Caption 區：照片（printEdge 8＋190）下 7 起、扣底部 printEdgeBottom 8；左緣取 15（避開角托）、
-    /// 右緣對稱。回傳的 raster 以裁切左緣為 x=0（`leftmostInkX` 需再加 15）。
+    /// 裁出 Caption 區：照片（190）下 7 起、扣底部 printEdgeBottom 8；左緣取 4（避開卡底圓角）、
+    /// 右緣對稱。回傳的 raster 以裁切左緣為 x=0（`leftmostInkX` 需再加 4）。
     private func captionRaster(paper: XCUIElement, in app: XCUIApplication, context: String) throws -> InkRaster {
-        // LS-407：卡片元素的 a11y frame＝紙面（`AlbumCardView` 用與紙同大的透明代理承載 a11y 元素，
-        // 不把染料池圓算進 frame，裁圖直接以紙面 frame 為準，不需再扣染料池半徑）。
+        // LS-407：卡片元素的 a11y frame＝卡面（`AlbumCardView` 用與卡同大的透明代理承載 a11y 元素）。
         let frame = paper.frame
-        let area = CGRect(x: frame.minX + 15, y: frame.minY + 205, width: frame.width - 30, height: frame.height - 213)
+        let area = CGRect(x: frame.minX + 4, y: frame.minY + 197, width: frame.width - 8, height: frame.height - 205)
         let screenshot = app.screenshot().image
         let cgImage = try XCTUnwrap(screenshot.cgImage, "[\(context)] 截圖沒有 cgImage")
         return try XCTUnwrap(

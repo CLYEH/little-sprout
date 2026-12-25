@@ -164,7 +164,7 @@ struct EditAlbumView: View {
         } label: {
             Text("取消")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, AppSpacing.controlPaddingMedium)
         }
