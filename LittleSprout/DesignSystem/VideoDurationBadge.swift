@@ -5,7 +5,7 @@ import SwiftUI
 /// 「影片」（尚未讀到時長／縮圖列不查）或「影片 M:SS」（讀到時長）。
 ///
 /// merge-review `443ec21a` M1：稿面規格是**固定 12pt、不吃 Dynamic Type**（同
-/// `PrintPhotoCard.imprintRow` 的 `fs-imprint` 一級，見 `Typography.swift` 檔頭註解「那是
+/// `fs-imprint` 一級，見 `Typography.swift` 檔頭註解「那是
 /// 唯一不吃 Dynamic Type 的一級」）——AX3 使用者改由呼叫端的 accessibility label 取得完整
 /// 資訊（`PhotoCardView` 既有的 `.accessibilityHidden(true)` 慣例），視覺徽章本身不需要、
 /// 也不該隨字級放大，放大只會讓本來就窄的縮圖格更容易溢出。

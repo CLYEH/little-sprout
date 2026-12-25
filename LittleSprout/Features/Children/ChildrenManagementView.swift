@@ -231,8 +231,8 @@ struct ChildrenManagementView: View {
 }
 
 /// 09 空狀態的沖印品母題（LS-67 R2 `UhhwS` F8/I7：空清單卡改換成空白沖印品，不再用
-/// image-off／相機圓形 icon）——白邊＋壓印行單一空白，同 `CreateFamilyView
-/// .FamilyPreviewCard` 的 `content:" "` 慣例，撐住行高，不因為沒有內容而讓卡片高度塌縮。
+/// image-off／相機圓形 icon）——白邊＋壓印行單一空白（`content:" "`），撐住行高，不因為沒有內容
+/// 而讓卡片高度塌縮。
 private struct EmptyChildrenCard: View {
     var body: some View {
         VStack(spacing: 7) {

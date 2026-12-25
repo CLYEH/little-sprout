@@ -111,8 +111,20 @@ final class EntryFlowContrastUITests: XCTestCase {
             XCUIDevice.shared.appearance = appearance
             let app = launch(screen)
             let scheme = appearance == .dark ? "深" : "淺"
+            // 模擬器偶爾沒有真的切到深色（量到淺色還照樣綠）：先確認左緣那條畫布的亮度對得上再量。
+            let canvas = app.screenshot().image
+            let strip = CGRect(x: 2, y: canvas.size.height * 0.3, width: 6, height: canvas.size.height * 0.3)
+            let luminance = ElementPixels(canvas, in: strip)?.background ?? -1
+            XCTAssertTrue(
+                appearance == .dark ? (0..<0.05).contains(luminance) : luminance > 0.8,
+                "\(screen.rawValue)（\(scheme)）畫布亮度 \(luminance) 不是這個外觀——以下對比量的不是\(scheme)色",
+                file: file, line: line
+            )
             for element in elements(app) {
-                XCTAssertTrue(element.waitForExistence(timeout: 5), "找不到 \(element)", file: file, line: line)
+                XCTAssertTrue(
+                    element.waitForExistence(timeout: UITestTimeouts.standard), "找不到 \(element)",
+                    file: file, line: line
+                )
                 let attachment = XCTAttachment(screenshot: element.screenshot())
                 attachment.name = "\(screen.rawValue)-\(scheme)-\(element.label)"
                 add(attachment)

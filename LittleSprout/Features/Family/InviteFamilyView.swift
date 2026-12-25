@@ -165,7 +165,6 @@ struct InviteFamilyView: View {
             VStack(alignment: .leading, spacing: AppSpacing.label) {
                 PrintPhotoCard(
                     photoHeight: 194,
-                    showsImprint: false,
                     imageName: "InviteGrandma",
                     accessibilityLabel: "家人在陽台上開心互動的合照"
                 )

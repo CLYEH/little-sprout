@@ -115,7 +115,7 @@ extension InviteFamilyView {
 
     /// `avatar_url` 有值就載入（`profiles.avatar_url` 來自 OAuth provider 的公開頭像網址，不是
     /// 簽名 URL，見 docs/API.md §3 `profiles`），失敗或沒有值就退回姓名首字——同
-    /// `FamilyPreviewCard`／既有頭像類元件「先給占位、圖到了再蓋上去」的既有慣例。
+    /// 既有頭像類元件「先給占位、圖到了再蓋上去」的既有慣例。
     @ViewBuilder
     private func applicantAvatar(_ request: PendingJoinRequest) -> some View {
         ZStack {

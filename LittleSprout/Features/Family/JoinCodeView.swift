@@ -11,6 +11,10 @@ struct JoinCodeView: View {
     @State private var code: String
     /// 碼沒填滿就按送出過——要回話「還要再填幾個字」（按鈕不變灰，全稿驗證型 disable＝0）。
     @State private var didPressSubmitEarly = false
+    /// 每次提早送出加一：回話可能正藏在鍵盤與釘底鈕後面（大字級），要把它捲進可視區。
+    @State private var earlySubmitCount = 0
+
+    private static let codeSectionID = "joinCode.codeSection"
     @State private var pasteFeedback: String?
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
@@ -34,10 +38,21 @@ struct JoinCodeView: View {
     private var remainingCount: Int { max(0, 6 - code.count) }
 
     var body: some View {
+        ScrollViewReader { scroller in
+            form
+                .onChange(of: earlySubmitCount) { _, _ in scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+                .onChange(of: phase.isError) { _, isError in
+                    if isError { scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+                }
+        }
+    }
+
+    private var form: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
                 EntryHeader(title: "輸入邀請碼", message: phase.isError ? nil : "6 位英數字，分前三碼、後三碼。")
                 codeSection
+                    .id(Self.codeSectionID)
                     .padding(.top, AppSpacing.section)
                 detailSection
                     .padding(.top, AppSpacing.section)
@@ -196,6 +211,8 @@ struct JoinCodeView: View {
     private func submit() {
         guard code.count == 6 else {
             didPressSubmitEarly = true
+            earlySubmitCount += 1
+            AccessibilityNotification.Announcement("還要再填 \(remainingCount) 個字").post()
             return
         }
         guard !isSubmitting else { return }

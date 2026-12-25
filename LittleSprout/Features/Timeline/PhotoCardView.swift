@@ -32,7 +32,6 @@ struct PhotoCardView: View {
             ZStack(alignment: .topLeading) {
                 PrintPhotoCard(
                     photoHeight: Self.photoHeight,
-                    showsImprint: false,
                     remoteURL: content.signedURL,
                     accessibilityLabel: accessibilityLabel,
                     imprintCaption: AnyView(PhotoCardSignature(children: taggedChildren, asOf: occurredAt))

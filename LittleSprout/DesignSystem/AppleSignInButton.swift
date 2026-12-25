@@ -34,7 +34,9 @@ struct AppleSignInButton: View {
     let onCompletion: (Result<ASAuthorization, Error>) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric(relativeTo: .body) private var buttonHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 44
+    /// 字級調小時 `@ScaledMetric` 會縮到 44 以下（XS 38pt），這裡守住點擊目標下限。
+    private var buttonHeight: CGFloat { max(44, scaledHeight) }
 
     var body: some View {
         ZStack {

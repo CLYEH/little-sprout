@@ -82,13 +82,15 @@ final class EntryFlowUITests: XCTestCase {
         XCTAssertGreaterThan(signOut.frame.minY, app.windows.firstMatch.frame.height * 0.8, "「登出」釘在底部")
 
         cardTitle.tap()
+        // uitest-wait-ok: 反向斷言，視窗期內不得出現下一頁
         XCTAssertFalse(
             app.buttons["送出加入申請"].waitForExistence(timeout: 2), "點卡片標題不該導頁（D2a：卡內獨立按鈕）"
         )
         app.images["家人在客廳裡團聚的合照"].tap()
+        // uitest-wait-ok: 反向斷言，視窗期內不得出現下一頁
         XCTAssertFalse(app.buttons["送出加入申請"].waitForExistence(timeout: 2), "點卡片照片不該導頁（D2a）")
         join.tap()
-        XCTAssertTrue(app.buttons["送出加入申請"].waitForExistence(timeout: 5), "卡內「輸入邀請碼」鈕要進邀請碼頁")
+        XCTAssertTrue(app.buttons["送出加入申請"].waitForExistence(timeout: UITestTimeouts.standard), "卡內「輸入邀請碼」鈕要進邀請碼頁")
     }
 
     /// `D6cYC`：大字級藏家人照片、「登出」接在捲動內容末端。
@@ -124,7 +126,7 @@ final class EntryFlowUITests: XCTestCase {
         let reply = app.staticTexts["還要再填 6 個字"]
         XCTAssertFalse(reply.exists, "還沒輸入也沒按送出時不催字數（稿面預設態）")
         submit.tap()
-        XCTAssertTrue(reply.waitForExistence(timeout: 3), "碼沒填滿就按送出要回話（按鈕不變灰）")
+        XCTAssertTrue(reply.waitForExistence(timeout: UITestTimeouts.standard), "碼沒填滿就按送出要回話（按鈕不變灰）")
     }
 
     /// 自畫「返回」列藏掉系統導覽列後，點按與邊緣右滑都要能回上一頁。
@@ -134,15 +136,15 @@ final class EntryFlowUITests: XCTestCase {
         let title = app.staticTexts["用 Email 登入"]
 
         email.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
         app.buttons["返回"].tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "「返回」要回到歡迎頁")
+        XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "「返回」要回到歡迎頁")
 
         email.tapWhenHittable()
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "邊緣右滑返回要保留")
+        XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "邊緣右滑返回要保留")
     }
 
     // MARK: - 最大字級不重疊、不超出畫面
@@ -169,7 +171,10 @@ final class EntryFlowUITests: XCTestCase {
             let width = app.windows.firstMatch.frame.width
             let list = elements(app)
             for element in list {
-                XCTAssertTrue(element.exists, "\(screen.rawValue) AX5：找不到 \(element)")
+                XCTAssertTrue(
+                    element.waitForExistence(timeout: UITestTimeouts.standard),
+                    "\(screen.rawValue) AX5：找不到 \(element)"
+                )
                 XCTAssertGreaterThanOrEqual(element.frame.minX, 0, "\(screen.rawValue)「\(element.label)」超出左緣")
                 XCTAssertLessThanOrEqual(element.frame.maxX, width, "\(screen.rawValue)「\(element.label)」超出右緣")
             }
@@ -223,7 +228,10 @@ final class EntryFlowUITests: XCTestCase {
         _ elements: [XCUIElement], file: StaticString = #filePath, line: UInt = #line
     ) {
         for element in elements {
-            XCTAssertTrue(element.waitForExistence(timeout: 5), "找不到 \(element)", file: file, line: line)
+            XCTAssertTrue(
+                element.waitForExistence(timeout: UITestTimeouts.standard), "找不到 \(element)",
+                file: file, line: line
+            )
         }
         for (above, below) in zip(elements, elements.dropFirst()) {
             XCTAssertLessThanOrEqual(
@@ -269,7 +277,7 @@ struct ElementPixels {
     }
 
     private var pixels: [RGB] = []
-    private var background = 0.0
+    private(set) var background = 0.0
 
     /// 元素截圖，四邊內縮 4pt。
     @MainActor

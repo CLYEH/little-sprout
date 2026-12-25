@@ -43,7 +43,7 @@ description: Little Sprout（萌芽日記）設計語言定案——LS-46 十一
 
 - 深色 accent 錨點：生產值 **#FCA4B5**；**#E3A9C4** 只是 D 軌歷史對照，無生產角色。
 - 字標：蠟筆四字等大「萌芽日記」，B 版式——**標題列 190pt**（iPhone，高 90.6）／247pt（iPad，1.3×）；tagline `$fs-body` 17 `$text-secondary`，字標→tagline `$sp-label` 8。深色（01c）字標＋tagline 坐在與相片同寬 361 的 `$print-paper` 紙條上（高 136.6）。
-- 「SPROUT DAY」小字：`fs-imprint` 12／字距 3.5／`$print-ink-secondary`／**只在歡迎頁家族相片白邊、水平置中**，其他 UI 不得出現英文名。
+- 「SPROUT DAY」小字：**app 內目前沒有任何畫面顯示**（LS-685 起歡迎頁照柔粉提案板改無白邊照片，原相片白邊壓印行移除）；UI 一樣不得出現英文名。規格（`fs-imprint` 12／字距 3.5）只沿用於 App Store 海報等比版（LS-234）。
 - App icon＝**photo-stack**（三張扇疊照片；`design/app-icon-photo-stack.png` 1024）。「芽」字 icon 概念已被使用者否決。
 - 實測對比（WCAG 2.1，淺／深）：print-ink on print-paper **14.92／12.55**；print-ink-secondary **9.66／8.13**；text-primary on bg 12.21／15.31；text-secondary 7.91／9.41；on-accent 7.30／9.99。
 - Legal／Status 槽 **38pt** 固定高（01／01b／01c 共用；AX3 不套槽，實測 **166pt**，見 `references/motifs.md`）。

@@ -5,10 +5,8 @@ import SwiftUI
 /// 文字），選了圖之後（LS-169：`pickedImage` 非 nil）顯示本地預覽——裁方成正方形是上傳前
 /// 才做的事（`AvatarImageProcessor`），這裡預覽用 `.scaledToFill()` + `.clipped()` 模擬
 /// 「選圖後大概會長怎樣」，不必等真正裁完。壓印行顯示即時姓名預覽（空欄位時退回單一空白，
-/// 撐住行高，同 `CreateFamilyView.FamilyPreviewCard` 的 `content:" "` 慣例）。與
-/// `PrintPhotoCard` 結構相同但相片內容／壓印文字皆不同，未重用該元件（`PrintPhotoCard`
-/// 壓印行固定印 "SPROUT DAY"，唯一出現地是歡迎頁家族，見 `little-sprout-brand` skill
-/// 進場條件④）——這裡另建一份小型、僅本畫面使用的版本。
+/// 撐住行高）。與 `PrintPhotoCard` 結構相近但相片內容／壓印文字皆不同，未重用該元件——這裡另建
+/// 一份小型、僅本畫面使用的版本。
 ///
 /// 從 `CreateChildView.swift` 拆出獨立檔案（LS-169）：加完 `PhotosPicker` 相關邏輯後那支
 /// 檔案超過 SwiftLint `file_length` 上限，理由同 `DiaryComposerStorePublishRetryTests`

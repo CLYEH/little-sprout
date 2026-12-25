@@ -10,6 +10,10 @@ struct CreateFamilyView: View {
 
     @State private var name: String
     @State private var showsEmptyNameMessage = false
+    /// 每次空欄位送出加一：回話可能正藏在鍵盤與釘底鈕後面（大字級），要把它捲進可視區。
+    @State private var emptySubmitCount = 0
+
+    private static let nameFieldID = "createFamily.nameField"
 
     init(familyStore: FamilyStore, initialName: String = "") {
         self.familyStore = familyStore
@@ -17,6 +21,16 @@ struct CreateFamilyView: View {
     }
 
     var body: some View {
+        ScrollViewReader { scroller in
+            form
+                .onChange(of: emptySubmitCount) { _, _ in scroller.scrollTo(Self.nameFieldID, anchor: .bottom) }
+                .onChange(of: isFieldError) { _, isError in
+                    if isError { scroller.scrollTo(Self.nameFieldID, anchor: .bottom) }
+                }
+        }
+    }
+
+    private var form: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
                 topSection
@@ -65,6 +79,7 @@ struct CreateFamilyView: View {
                 usesEntryMetrics: true
             )
             .disabled(isSubmitting)
+            .id(Self.nameFieldID)
         }
     }
 
@@ -93,6 +108,7 @@ struct CreateFamilyView: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             showsEmptyNameMessage = true
+            emptySubmitCount += 1
             return
         }
         showsEmptyNameMessage = false

@@ -57,7 +57,7 @@ final class AlbumCardCoverWidthTests: XCTestCase {
 
     private func measure(cover: Image?) throws -> Measurement {
         let card = PrintPhotoCard(
-            photoHeight: Self.photoHeight, showsImprint: false, coverImage: cover,
+            photoHeight: Self.photoHeight, coverImage: cover,
             imprintCaption: AnyView(
                 Text("2026 夏天的海邊 · 8 張相片")
                     .font(.system(size: 17, weight: .semibold))
