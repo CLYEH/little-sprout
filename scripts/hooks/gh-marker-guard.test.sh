@@ -64,6 +64,24 @@ deny '① bash -c 包起來' "bash -c \"gh pr comment 5 --body '$A'\""
 deny '① xargs' "echo 5 | xargs -I{} gh pr comment {} --body '$A'"
 deny '① 迴圈' "for i in 1 2; do gh pr comment \$i --body '$A'; done"
 deny '① 命令替換裡的 gh' "u=\$(gh pr comment 5 --body '$A')"
+deny '① 別名 pr new' "gh pr new --title x --body '$A'"
+deny '① 別名 issue new' "gh issue new --title x --body '$A'"
+deny '① pr merge --body' "gh pr merge 5 --squash --body '$A'"
+deny '① pr revert --body' "gh pr revert 5 --body '$A'"
+deny '① pr reopen --comment' "gh pr reopen 5 --comment '$A'"
+deny '① issue reopen -c' "gh issue reopen 5 -c '$A'"
+deny '① 字樣在同一條命令的別處也擋' "echo '$A'; gh pr comment 5 --body ok"
+deny '① gh 放在變數' "G=gh; \$G pr comment 5 --body '$A'"
+deny '① 整串 gh 命令放在變數' "C='gh pr comment 5'; \$C --body '$A'"
+deny '① \${GH:-gh}' "\${GH:-gh} pr comment 5 --body '$A'"
+deny '① printf 格式字串拼出字樣' "gh pr comment 5 --body \"\$(printf '%s-%s' ${A%-APPROVED} APPROVED)\""
+deny '① printf -v' "printf -v b '%s-APPROVED' ${A%-APPROVED}; gh pr comment 5 --body \"\$b\""
+deny '① += 拼起來' "b=${A%-APPROVED}; b+=-APPROVED; gh pr comment 5 --body \"\$b\""
+deny "① \$'…' 跳脫" "gh pr comment 5 --body \$'\\x44${A#D}'"
+deny '① python -c 呼叫 gh' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body','$A'])\""
+deny '① python heredoc 呼叫 gh' "python3 - <<'EOF'${nl}import os${nl}os.system(\"gh pr comment 5 --body '$A'\")${nl}EOF"
+deny '① node -e 呼叫 gh' "node -e \"require('child_process').execSync('gh issue comment 5 --body $A')\""
+deny '① xargs bash -c' "echo 5 | xargs -I{} bash -c \"gh pr comment {} --body '$A'\""
 deny '① 引號不平衡 → 字面比對' "gh pr comment 5 --body \"it's $A"
 
 # ---- ② 內文檔 ----
@@ -87,6 +105,18 @@ deny '② 同一條命令 cp 帶標記的檔蓋掉乾淨的內文檔' "cp $work/
 deny '② 迴圈裡 cat 檔接 stdin' "for i in 1; do cat $work/bad.md | gh pr comment \$i --body-file -; done"
 deny '② 乾淨內容附加到帶標記的檔' "echo hi >> $work/bad.md; gh pr comment 5 --body-file $work/bad.md"
 
+deny '② glob 接 stdin' "cat $work/b*.md | gh pr comment 5 -F -"
+deny '② glob 先寫成內文檔' "cat $work/b*.md > $work/g.md; gh pr comment 5 -F $work/g.md"
+deny '② \$(cat glob)' "gh pr comment 5 --body \"\$(cat $work/b*.md)\""
+deny '② xargs 把檔案內容接到 --body' "cat $work/bad.md | xargs -0 gh pr comment 5 --body"
+deny '② xargs -I 代入內文' "cat $work/bad.md | xargs -0 -I{} gh pr comment 5 --body {}"
+deny '② xargs -a 檔' "xargs -0 -a $work/bad.md gh pr comment 5 --body"
+deny '② 群組的前一段帶字樣' "{ cat $work/bad.md; echo x; } | gh pr comment 5 -F -"
+deny '② 子殼的前一段帶字樣' "(cat $work/bad.md; echo x) | gh pr comment 5 -F -"
+deny '② 子殼寫成內文檔' "(cat $work/bad.md; echo x) > $work/g2.md; gh pr comment 5 -F $work/g2.md"
+deny '② pr new -F' "gh pr new -t x -F $work/bad.md"
+deny '② 未加引號的 heredoc 內 \$(cat 檔)' "gh pr comment 5 -F - <<EOF${nl}\$(cat $work/bad.md)${nl}EOF"
+
 # ---- ③ heredoc ----
 deny '③ stdin heredoc' "gh pr comment 5 --body-file - <<'EOF'${nl}說明${nl}$A${nl}EOF"
 deny '③ $(cat <<EOF)' "gh pr comment 5 --body \"\$(cat <<'EOF'${nl}it's${nl}$A${nl}EOF${nl})\""
@@ -101,6 +131,19 @@ deny '④ 路徑是目錄' "gh pr comment 5 --body-file $work"
 deny '④ 內文由程式接進 stdin' "python3 gen.py | gh pr comment 5 --body-file -"
 deny '④ 內文檔由程式在同一條命令產生' "python3 gen.py > $work/good.md && gh pr comment 5 --body-file $work/good.md"
 deny '④ process substitution' "gh pr comment 5 --body-file <(python3 gen.py)"
+deny '④ stdin 來源看不到' "gh pr comment 5 --body-file -"
+deny '④ 迴圈重導當 stdin' "while true; do gh pr comment 5 --body-file -; done < $work/good.md"
+deny '④ glob 沒對到檔' "cat $work/zz*.md | gh pr comment 5 -F -"
+deny '④ read 帶入' "read -r x < $work/bad.md; gh pr comment 5 --body \"\$x\""
+deny '④ while read 帶入' "while read -r l; do gh pr comment 5 --body \"\$l\"; done < $work/bad.md"
+deny '④ --body 由程式產生' "gh pr comment 5 --body \"\$(python3 gen.py)\""
+deny '④ 變數由程式產生' "b=\$(python3 gen.py); gh pr comment 5 --body \"\$b\""
+deny '④ 沒賦值過的變數' "gh pr comment 5 --body \"\$LS682_UNSET_VAR\""
+deny '④ git log 內文' "gh pr comment 5 --body \"\$(git log -1 --format=%B)\""
+deny '④ 同一條命令先用程式改內文檔' "python3 fix.py $work/good.md && gh pr edit 5 --body-file $work/good.md"
+deny '④ 內嵌程式改內文檔' "python3 -c \"open('$work/good.md','a').write(x)\"; gh pr edit 5 --body-file $work/good.md"
+deny '④ 內嵌程式呼叫 gh（字樣看不到）' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body',x])\""
+deny '④ 斷詞失敗：引號不平衡且帶內文檔' "gh pr comment 5 --body-file $work/good.md --title \"x"
 hook "gh pr comment 5 --body-file $work/none.md"; expect_has "$out" '再用另一條命令' '④ 訊息寫明怎麼做'
 hook "gh pr comment 5 --body '$A'"; expect_not_has "$out" "$A" '④ deny 訊息不回顯字樣'
 
@@ -114,6 +157,15 @@ allow '⑤ --body "$(cat <<EOF)" 內文含單引號' "gh pr create --title t --b
 allow '⑤ heredoc 接 stdin' "gh pr comment 5 --body-file - <<'EOF'${nl}內文${nl}EOF"
 allow '⑤ 留言後接管線取網址' "gh issue comment 5 --body-file $work/good.md 2>&1 | tail -1"
 allow '⑤ PR 編號由命令替換取得' "gh pr comment \$(gh pr view --json number -q .number) --body ok"
+allow '⑤ --body 帶時間與 sha' "gh pr comment 5 --body \"\$(date +%H:%M) 併入 \$(git rev-parse --short HEAD)，見 \$(gh pr view 5 --json url -q .url)\""
+allow '⑤ --body 帶命令內賦值的變數' "n=5; s=完成; gh pr comment \$n --body \"第 \$n 支 \$s\""
+allow '⑤ 迴圈變數是字面' "for n in 5 6; do gh pr comment \$n --body \"#\$n 完成\"; done"
+allow '⑤ 整條命令包在子殼裡' "(cd $work && gh pr comment 5 -F good.md) 2>&1 | tail -1"
+allow '⑤ 單引號內的 \$ 是文字' "gh pr comment 5 --body 'cost \$X 與 \$(python3 x.py)'"
+allow '⑤ glob 對到乾淨檔' "cat $work/goo*.md | gh pr comment 5 -F -"
+allow '⑤ xargs 只帶編號' "gh pr list --json number -q '.[].number' | xargs -I{} gh pr comment {} --body ok"
+allow '⑤ < /dev/null' "gh pr edit 5 --body-file $work/good.md < /dev/null"
+allow '⑤ python 改文件時提到 gh 命令與字樣（沒有呼叫）' "python3 - <<'EOF'${nl}s = 'gh pr comment 5 寫 $A 會被擋'${nl}open('$work/x.txt','w').write(s)${nl}EOF"
 allow '⑤ 唯讀：在留言裡找標記' "gh pr view 5 --comments | grep -n '$A'"
 allow '⑤ 唯讀：gh api GET' "gh api repos/o/r/issues/5/comments --jq '.[].body' | grep '$A'"
 allow '⑤ 唯讀：gh api 明寫 GET 帶欄位' "gh api -X GET search/issues -f q='$A'"
@@ -132,6 +184,32 @@ done
 printf '' | bash "$guard" >/dev/null 2>&1; expect_exit 2 "$?" '⑥ stdin 空 → deny'
 printf '{bad' | bash "$guard" >/dev/null 2>&1; expect_exit 2 "$?" '⑥ JSON 壞 → deny'
 printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$guard" >/dev/null 2>&1; expect_exit 0 "$?" '⑥ 對照：一般命令放行'
+# 注入故障：改掉任一條「出事就擋」的路徑，這裡會紅
+broken() {   # broken <名稱> <python 引擎改法 old=>new>：對一條無害命令，期望仍擋
+  local d="$work/broken"; rm -rf "$d"; mkdir -p "$d"
+  cp "$guard" "${root}"/scripts/hooks/{pretool_engine.py,main_checkout_guard.py} "$d/"
+  python3 -c '
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+for e in sys.argv[3:]:
+    a, b = e.split("=>")
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+open(sys.argv[2], "w", encoding="utf-8").write(s)' "${root}/scripts/hooks/gh_marker_guard.py" "$d/gh_marker_guard.py" "${@:2}" || { fail "⑥ $1 沒建成"; return; }
+  hook "gh pr view 5" "$d/gh-marker-guard.sh"
+  expect_exit 2 "$rc" "⑥ $1 → deny"
+}
+JUDGE='def judge(cmd, cwd):'
+broken '引擎拋出未預期例外' "$JUDGE=>$JUDGE${nl}    raise ValueError(1)"; expect_has "$out" 'ValueError' '⑥ 訊息點名例外'
+broken '引擎回未知 rc' "$JUDGE=>$JUDGE${nl}    os._exit(7)"; expect_has "$out" 'rc=7' '⑥ 訊息點名 rc'
+broken '判定逾時（引擎卡住）' "$JUDGE=>$JUDGE${nl}    while True: pass" 'TIME_LIMIT = 4 =>TIME_LIMIT = 1 '; expect_has "$out" '超過 1 秒' '⑥ 訊息點名逾時'
+# 效能：刻意構造的 60 KB 單行（舊正則要 9.8 秒，逼近 hook 逾時）：不靠時限也要很快有結論
+for big in "'gh pr x ' * 7500" "'gh pr x ' * 7500 + '\"'" "'\$(' * 20000" "'\$a gh ' * 10000"; do
+  s0=$(date +%s)
+  python3 -c "import json; print(json.dumps({'tool_name':'Bash','tool_input':{'command':$big}}))" | bash "$guard" >/dev/null 2>&1; rc=$?
+  el=$(( $(date +%s) - s0 ))
+  if [ "$el" -le 2 ] && { [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; }; then ok "⑥ 60 KB 單行 ${el} 秒內有結論（exit ${rc}）"; else fail "⑥ 60 KB 單行花了 ${el} 秒（exit ${rc}）：${big}"; fi
+done
 mkdir -p "$work/nopy"; bash_bin=$(type -P bash)
 printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | PATH="$work/nopy" "$bash_bin" "$guard" >/dev/null 2>&1; expect_exit 2 "$?" '⑥ python3 缺席 → deny'
 cp "$guard" "$work/nopy/"; printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$work/nopy/gh-marker-guard.sh" >/dev/null 2>&1; expect_exit 2 "$?" '⑥ 引擎檔缺席 → deny'
@@ -141,11 +219,14 @@ wiring=$(python3 - "${root}/.claude/settings.json" <<'PY'
 import json, sys
 for e in json.load(open(sys.argv[1], encoding="utf-8"))["hooks"]["PreToolUse"]:
     for h in e["hooks"]:
-        print(e["matcher"], h["command"], sep="\t")
+        print(e["matcher"], h["command"], "onFailure=%s" % h.get("onFailure"), "timeout=%s" % h.get("timeout"), sep="\t")
 PY
 )
 line=$(grep -F 'scripts/hooks/gh-marker-guard.sh' <<<"$wiring")
 if [ "${line%%$'\t'*}" = Bash ] && has "$line" '|| exit 2'; then ok '⑦ matcher Bash、command 接 || exit 2'; else fail "⑦ 接線不符（${line:-沒有這條}）"; fi
+expect_has "$line" 'onFailure=block' '⑦ onFailure: block（hook 逾時預設是放行）'
+limit=$(sed -n 's/^TIME_LIMIT = \([0-9]*\).*/\1/p' "${root}/scripts/hooks/gh_marker_guard.py")
+if [ "$((limit * 2))" -le "$(sed -n 's/.*timeout=\([0-9]*\).*/\1/p' <<<"$line")" ]; then ok '⑦ 引擎時限小於接線逾時的一半'; else fail "⑦ 引擎時限 ${limit} 秒太接近接線逾時"; fi
 for s in pretool.sh main-checkout-guard.sh prod-push-guard.sh emu-all-guard.sh large-file-read-guard.sh fork-guard.sh; do
   expect_has "$wiring" "/$s" "⑦ 既有條目 ${s} 仍在"
 done
@@ -170,12 +251,20 @@ PY
 mut 'M1 字樣比對失效 → 命令字面放行' 'return any(m in text for m in MARKERS)=>return False' "gh pr comment 5 --body '$A'"
 mut 'M2 字樣清單漏部署 token → 放行' ', "PROD-PUSH-APPROVED-BY-USER")=>)' "gh pr comment 5 --body '$P=2026-01-01'"
 mut 'M3 不讀內文檔 → 放行' '        if has_marker(data.decode("utf-8", "replace")):=>        if False:' "gh pr comment 5 --body-file $work/bad.md"
-mut 'M4 不掃整條命令文字 → stdin heredoc 放行' '    def check_gh(self, kind, args, upstream, cur, env, writers):
-        if has_marker(self.raw):=>    def check_gh(self, kind, args, upstream, cur, env, writers):
-        if False:' "gh pr comment 5 --body-file - <<'EOF'${nl}$A${nl}EOF"
+CG='    def check_gh(self, kind, args, gh_at, pairs, upstream, cur, writers):
+'
+mut 'M4 不掃整條命令文字 → 字樣在別處時放行' "${CG}        if has_marker(self.raw):=>${CG}        if False:" "echo '$A'; gh pr comment 5 --body ok"
 mut 'M5 看不到內文時放行 → 程式產生的內文放行' '    raise Deny(f"看不到要送出的內文=>    return
     raise Deny(f"看不到要送出的內文' "python3 gen.py | gh pr comment 5 --body-file -"
-mut 'M6 不管 gh api → 放行' '("pr", "issue", "api")=>("pr", "issue")' "gh api repos/o/r/issues/5/comments -f body='$A'"
+mut 'M7 拿掉別名 new → 放行' '{"new", =>{' "gh pr new -t x -F $work/bad.md"
+mut 'M8 拿掉 reopen → 放行' '"close", "reopen", "merge"=>"close", "merge"' "gh pr reopen 5 --comment '$A'"
+mut 'M9 stdin 看不到來源時放行' '                deny_unseen("內文來自 stdin，但看不到來源")=>                pass' "gh pr comment 5 --body-file -"
+mut 'M10 斷詞失敗時放行' '            deny_unseen("命令無法斷詞，引號或括號不平衡")=>            pass' "gh pr comment 5 --body-file $work/good.md --title \"x"
+mut 'M11 變數來源不明時放行' '                deny_unseen(f"變數 {name} 的內容來源不明")=>                pass' "read -r x < $work/bad.md; gh pr comment 5 --body \"\$x\""
+mut 'M12 不追 xargs → 放行' '        if "xargs" not in before:=>        if True:' "cat $work/bad.md | xargs -0 gh pr comment 5 --body"
+mut 'M13 不看內嵌程式 → 放行' '        elif c in M.INTERPRETERS:=>        elif False:' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body',x])\""
+mut 'M14 不展開 glob → 放行' '            for f in found:=>            for f in []:' "cat $work/b*.md | gh pr comment 5 -F -"
+mut 'M6 不管 gh api → 放行' 'KINDS = ("pr", "issue", "api")=>KINDS = ("pr", "issue")' "gh api repos/o/r/issues/5/comments -f body='$A'"
 
 if [ "${selftest_helpers_fail}" -ne 0 ]; then echo "✗ gh-marker-guard.test.sh：有失敗" >&2; exit 1; fi
 echo "✓ gh-marker-guard.test.sh 通過（${selftest_helpers_n} 組）"

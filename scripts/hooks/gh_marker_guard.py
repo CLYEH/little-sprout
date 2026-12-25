@@ -9,63 +9,90 @@
 # 字樣（MARKERS）：與 destructive-approval-check.sh、migration-immutable-check.sh、prod-push-guard.sh 相同，自測從那三支腳本
 # 讀出來比對，改名會紅。只要出現就擋，不看是否獨佔一行——判斷「引用得安不安全」不值得冒險，要提到時寫「核可標記」即可。
 #
-# 管哪些命令：`gh pr|issue` 的 comment／review／create／edit／close／reopen，以及會寫入的 `gh api`（非 GET 的 method，或帶欄位／
-# --input 而沒有明寫 GET）。主 session 與 subagent 都擋。唯讀的 gh（view／list／api GET）不管。
+# 管哪些命令（gh 2.103 逐一對過 `gh pr --help`／`gh issue --help`）：`gh pr|issue` 帶 body／comment 的全部子命令——create（別名
+# new）、comment、review、edit、close、reopen、merge、revert（issue artifact create／edit 同樣命中）——以及會寫入的 `gh api`
+#（非 GET 的 method，或帶欄位／--input 而沒有明寫 GET）。主 session 與 subagent 都擋。唯讀的 gh（view／list／api GET）不管。
 #
-# 規則（G1–G3 任一命中即 deny；G0＝引擎或輸入異常，同樣 deny）：
-#   G1 命令文字（含 heredoc 內文、`$(cat <<…)`、引號拆開或變數拼起來的寫法）出現字樣。
-#   G2 內文來源檔的內容出現字樣：--body-file／-F、`gh api -F k=@檔`、--input、`< 檔`、`cat 檔 | gh … -F -`、`$(cat 檔)`、
-#      以及同一條命令裡先寫出內文檔時，寫它的那段命令所讀的檔。
-#   G3 內文來源在執行前看不到，無法確認 → 一樣擋（fail-closed）：內文檔不存在或讀不到、路徑含展不開的變數、內文由程式產生後
-#      直接接進 gh（`python x.py | gh … -F -`、`python x.py > f && gh … -F f`）。解法寫在訊息裡：先把內文寫成檔，再另一條命令留言。
+# 規則（任一命中即 deny）：
+#   G0 輸入或引擎異常、判定超過 TIME_LIMIT 秒。Claude Code 對逾時的 hook 預設是放行，所以要在它逾時之前自己先擋
+#      （接線另設 onFailure: block，管 bash 殼或 python 本身卡住）。
+#   G1 命令會執行 gh 寫入，且命令文字任何位置出現字樣——含 heredoc、引號拆開、變數拼接、`$'\x..'`、printf 格式字串。
+#   G2 內文來源檔出現字樣：--body-file／-F、`gh api -F k=@檔`、--input、`< 檔`、管線上游與命令替換所讀的檔（含 glob）、
+#      xargs 帶進來的內容、同一條命令先寫出內文檔時寫它的那段命令所讀的檔。
+#   G3 內文來源無法靜態解析：檔案不存在或讀不到、路徑或內文裡的變數查不到來源（read／while read／未賦值）、內文由程式產生
+#      （含 `--body "$(程式)"`、同一條命令先用程式碰過內文檔）、gh 寫入由 python／node 等內嵌程式呼叫、命令無法斷詞。
+#      命令替換裡輸出不會是使用者文字的命令（date、git rev-parse、gh 只取編號／網址之類）不算。
 #
-# 已知盲區（docs/COLLABORATION.md §7）：gh 包在 .sh 裡執行、`--body "$(程式)"` 或 shell 環境變數帶進來的內文、`--fill` 取自
-# commit 訊息的 PR 內文、同一條命令先用程式就地改寫既有內文檔、curl 直打 API。這道守門防的是無意間引用，不是刻意繞過。
-#
-# heredoc 剝除、斷詞、命令位置判定重用 pretool_engine／main_checkout_guard，不另寫一套。
+# 已知盲區（docs/COLLABORATION.md §7）——這道守門防的是無意間引用，不是刻意繞過：
+#   - 只管 Claude Code 的 Bash 工具。其他以同一帳號留言的管道不經過它：Codex、瀏覽器、連接器類工具、curl 直打 API。
+#   - gh 寫入包在腳本檔裡執行（`bash x.sh`、`python3 x.py`）；自訂的 gh alias／extension。
+#   - PR 內文取自 commit 訊息（--fill 系列）、範本或編輯器（--template／--recover／--editor）。
+#   - 命令執行當下才組出來的字樣：文字經 sed／tr／awk 改寫後才變成字樣、內文檔在判定之後被別的行程改掉。
+#   - `gh api` 只追 body／query 欄位的變數來源；其他欄位與標題只看命令文字。gh discussion／release 不管（核可 gate 不讀它們）。
+import glob
 import json
 import os
 import re
+import signal
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import pretool_engine as E  # noqa: E402
-import main_checkout_guard as M  # noqa: E402
+import pretool_engine as E  # noqa: E402  斷詞、保留字、賦值判定
+import main_checkout_guard as M  # noqa: E402  命令位置、位置參數、重導判定
 
 COLL_REF = "docs/COLLABORATION.md §7"
 MARKERS = ("DESTRUCTIVE-APPROVED", "MIGRATION-REWRITE-APPROVED", "PROD-PUSH-APPROVED-BY-USER")
+TIME_LIMIT = 4  # 秒；須明顯小於 settings.json 的 timeout（10）
+MAX_DEPTH = 8
 
-WRITE_VERBS = {"comment", "review", "create", "edit", "close", "reopen"}
-GH_RE = re.compile(r"(?<![\w.-])gh(?![\w.-])")
-FB_WRITE_RE = re.compile(
-    r"(?<![\w.-])gh\s+(?:[^\n;|&]*?\s)?(?:(?:pr|issue)\s[^\n;|&]*?\b(?:comment|review|create|edit|close|reopen)\b|api\s)")
-FB_FILE_RE = re.compile(r"(?:--body-file|--input|\s-F)[=\s]*(\"[^\"]*\"|'[^']*'|[^\s;|&)]+)")
-FB_CD_RE = re.compile(r"(?:^|[\n;&(]\s*)cd\s+(\"[^\"]*\"|'[^']*'|[^\s;|&)]+)")
-# `$(cat <<'EOF' … EOF)` 常包在雙引號裡，內文的單引號會讓斷詞失敗——內文已由 G1 掃過，斷詞前先拿掉
-SUB_HEREDOC_RE = re.compile(r"\$\(\s*cat\s*<<-?\s*(['\"]?)(\w+)\1[ \t]*\n(?:.*?\n)?[ \t]*\2(?=\s*\))", re.S)
-CAT_SUB_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)(\"[^\"]*\"|'[^']*'|[^\s)<]+)")
+KINDS = ("pr", "issue", "api")
+WRITE_VERBS = {"new", "create", "comment", "review", "edit", "close", "reopen", "merge", "revert"}
+GH_RE = re.compile(r"(?<![\w.-])gh(?![\w.-])|\$\S{1,60}\s+(?:pr|issue|api)\s")
+LOOSE_SPLIT_RE = re.compile(r"[\s'\",;|&()\[\]`]+")
+GH_WINDOW = 40   # 判斷是不是 gh 寫入時，gh 之後最多看這麼多個字（限制長命令的成本）
+# 內嵌程式直接呼叫 gh：["gh", "pr", …] 或 system("gh pr …")。只是在字串裡提到 gh（改文件、改票文）不算
+CALL_RE = re.compile(r"""(['"])gh\1\s*,|\b(?:run|call|check_call|check_output|getoutput|system|popen\d?|exec\w*|spawn\w*|qx)\s*[({]?\s*"""
+                     r"""[rfb]{0,2}['"`]{1,3}[^'"`\n]{0,200}?(?<![\w.-])gh\s""", re.I)
+EXEC_RE = re.compile(r"\bsubprocess\b|\bos\.(?:system|popen)|\bchild_process\b|\bsystem\s*\(")
+# 前處理把命令替換換成 $__S<n>__、heredoc 內文換成 $__H<n>__
+VAR_RE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|(__[SH]\d+__)|([A-Za-z_]\w*))")
+PARAM_RE = re.compile(r"\$\{[#!]?([A-Za-z_]\w*)[^}]+\}")   # ${x%…}、${x:-…}：值不展開，只追來源
+WHOLE_VAR_RE = re.compile(r"^\$\{?\w+\}?(?:/\S*)?$")
 FD_DUP_RE = re.compile(r"\d*>&(?:\d|-)")
-VAR_RE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
-BODY_FILE_RE = re.compile(r"^(?:--body-file(?:=(.*))?|-[dfwacre]*F(.*))$", re.S)
+APPEND_ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)\+=(.*)$", re.S)
+BODY_FILE_RE = re.compile(r"^(?:--body-file(?:=(.*))?|-[dfwacresm]*F(.*))$", re.S)
+API_TEXT_KEY_RE = re.compile(r"body|query", re.I)
+GLOB_RE = re.compile(r"[*?\[]")
+LIT = "\ue000"   # 不會展開的 `$`（單引號內、跳脫過）
+TICK = "\ue001"  # 同上，反引號
 STDIN = {"-", "/dev/stdin"}
+GROUP = ("(…)", False)
 # 內容完全由「命令文字＋所讀的檔」決定的命令：掃過這兩者就知道它會輸出什麼
 LITERAL_CMDS = {"echo", "printf"}
 CONCAT_CMDS = {"cat", "head", "tail", "cp", "mv", "tee"}
-FILTER_CMDS = {"sed", "awk", "grep", "tr", "cut", "sort", "uniq", "fold", "nl", "jq"}
+FILTER_CMDS = {"sed", "awk", "grep", "tr", "cut", "sort", "uniq", "fold", "nl", "jq", "rev", "tac", "paste"}
+# 輸出不會是使用者寫的文字
+SAFE_CMDS = {"date", "basename", "dirname", "pwd", "wc", "mktemp", "seq", "uname", "hostname", "whoami", "id", "nproc",
+             "shasum", "sha256sum", "md5", "md5sum", "true", ":", "test", "[", "cd", "pushd", "popd", "set", "sleep"}
+SAFE_GIT = {"rev-parse", "rev-list", "merge-base", "describe", "symbolic-ref", "hash-object", "branch"}
+SAFE_GH_FIELDS = {"number", "url", "state", "headRefOid", "headRefName", "baseRefName", "databaseId", "id", "conclusion",
+                  "status", "event", "createdAt", "updatedAt", "mergedAt", "closedAt", "isDraft", "mergeStateStatus",
+                  "mergeable", "mergeCommit", "additions", "deletions", "changedFiles", "attempt", "headSha"}
+VAR_READERS = {"read", "mapfile", "readarray", "getopts"}
+DECL_CMDS = {None, "export", "local", "declare", "readonly", "typeset"}
 
 
 class Deny(Exception):
     pass
 
 
+class TooSlow(Exception):
+    pass
+
+
 def has_marker(text):
     return any(m in text for m in MARKERS)
-
-
-def norm(tok):
-    """`${X}` 與 `$X` 視為同一個寫法：路徑展不開時靠字面對上「先寫檔、後引用」的兩處。"""
-    return VAR_RE.sub(lambda m: "$" + (m.group(1) or m.group(2)), tok)
 
 
 def deny_marker(where):
@@ -78,11 +105,233 @@ def deny_unseen(why):
                f"`gh … --body-file <檔>` 送出")
 
 
+def unescape(s):
+    """`$'…'`、printf 格式、echo -e 的跳脫序列。"""
+    def rep(m):
+        x = m.group(1)
+        if x[0] in "xuU" and len(x) > 1:
+            return chr(min(int(x[1:], 16), 0x10FFFF))
+        if x[0] in "01234567":
+            return chr(int(x, 8) & 0xFF)
+        return {"n": "\n", "t": "\t", "r": "\r"}.get(x, x)
+    return re.sub(r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|[0-7]{1,4}|.)", rep, s, flags=re.S)
+
+
+def norm(tok):
+    """`${X}` 與 `$X` 視為同一個寫法：路徑展不開時靠字面對上「先寫檔、後引用」的兩處。"""
+    return VAR_RE.sub(lambda m: "$" + (m.group(1) or m.group(2) or m.group(3)), tok)
+
+
+def clean(tok, quoted):
+    """同 pretool_engine.clean_tok，但不剝掉 `${X}` 的右括號與 xargs 的 `{}`。"""
+    if quoted or "{}" in tok:
+        return tok
+    return tok.lstrip("({!;&").rstrip(");&!" if "${" in tok else "){};&!")
+
+
+# ============================================================================
+# 前處理：一趟引號感知掃描，把 $(…)、反引號、<(…)、heredoc 內文抽成佔位變數（來源留在 defs），去掉註解與續行。
+# 抽掉之後引號必定平衡，斷詞才不會被內文裡的單引號弄壞。
+# ============================================================================
+class Lexer:
+    def __init__(self, defs):
+        self.defs = defs
+
+    def hold(self, kind, text):
+        name = f"__{kind}{len(self.defs)}__"
+        self.defs[name] = text
+        return "$" + name
+
+    def lex(self, s, i=0, close=None):
+        """掃到 close（None＝字串尾），回 (處理後文字, 下一個位置)。"""
+        out, pend, depth, n = [], [], 0, len(s)
+        while i < n:
+            c = s[i]
+            if c == "\\":
+                if i + 1 < n and s[i + 1] != "\n":
+                    out.append(LIT if s[i + 1] == "$" else TICK if s[i + 1] == "`" else c + s[i + 1])
+                i += 2
+            elif c == "'" or s.startswith("$'", i):
+                ansi = c == "$"
+                j = i + 1 + ansi
+                while j < n and s[j] != "'":
+                    j += 2 if ansi and s[j] == "\\" else 1
+                if j >= n:
+                    raise E.Ambiguous()
+                body = s[i + 1 + ansi:j]
+                if ansi:
+                    body = unescape(body).replace("'", "’")
+                out.append("'" + self.lit(body) + "'")
+                i = j + 1
+            elif c == '"':
+                body, i = self.dquote(s, i + 1, '"')
+                out.append('"' + body + '"')
+            elif s.startswith("$((", i):
+                _, i = self.lex(s, i + 2, ")")
+                out.append("0")
+            elif s.startswith(("$(", "<(", ">("), i):
+                inner, i = self.lex(s, i + 2, ")")
+                out.append(("" if c == "$" else " ") + self.hold("S", inner))
+            elif c == "`":
+                if close == "`":
+                    return "".join(out), i + 1
+                inner, i = self.lex(s, i + 1, "`")
+                out.append(self.hold("S", inner))
+            elif c == "#" and (not out or out[-1][-1:] in " \t\n;&|("):
+                while i < n and s[i] != "\n":
+                    i += 1
+            elif s.startswith("<<<", i):
+                out.append("<<<")
+                i += 3
+            elif s.startswith("<<", i):
+                m = re.compile(r"<<(-?)[ \t]*(?:'([^']*)'|\"([^\"]*)\"|(\\?[^\s;|&()<>'\"]+))").match(s, i)
+                if not m:
+                    raise E.Ambiguous()
+                quoted = m.group(4) is None or m.group(4).startswith("\\")
+                tag = next(g for g in m.groups()[1:] if g is not None).lstrip("\\")
+                name = self.hold("H", "")
+                pend.append((tag, bool(m.group(1)), quoted, name[1:]))
+                out.append(f"<< {name} ")
+                i = m.end()
+            elif c == "\n":
+                out.append(c)
+                i += 1
+                for tag, dash, quoted, name in pend:
+                    lines = []
+                    while i < n:
+                        j = s.find("\n", i)
+                        line = s[i:] if j < 0 else s[i:j]
+                        text = line.lstrip("\t") if dash else line
+                        if text == tag:
+                            i = n if j < 0 else j + 1
+                            break
+                        if close == ")" and text.startswith(tag + ")"):   # `EOF)` 同一行收掉命令替換
+                            i += len(line) - len(line.lstrip("\t")) + len(tag)
+                            break
+                        lines.append(line)
+                        i = n if j < 0 else j + 1
+                    body = "\n".join(lines)
+                    self.defs[name] = self.lit(body) if quoted else self.dquote(body, 0, None)[0]
+                pend = []
+            elif c == ")" and close == ")" and depth == 0:
+                return "".join(out), i + 1
+            else:
+                depth += (c == "(") - (c == ")" and depth > 0)
+                out.append(c)
+                i += 1
+        if close:
+            raise E.Ambiguous()
+        return "".join(out), i
+
+    @staticmethod
+    def lit(s):
+        return s.replace("$", LIT).replace("`", TICK)
+
+    def dquote(self, s, i, close):
+        out, n = [], len(s)
+        while i < n:
+            c = s[i]
+            if c == close:
+                return "".join(out), i + 1
+            if c == "\\" and i + 1 < n:
+                x = s[i + 1]
+                if x != "\n":
+                    out.append(LIT if x == "$" else TICK if x == "`" else c + x)
+                i += 2
+            elif s.startswith("$((", i):
+                _, i = self.lex(s, i + 2, ")")
+                out.append("0")
+            elif s.startswith("$(", i):
+                inner, i = self.lex(s, i + 2, ")")
+                out.append(self.hold("S", inner))
+            elif c == "`":
+                inner, i = self.lex(s, i + 1, "`")
+                out.append(self.hold("S", inner))
+            else:
+                out.append(c)
+                i += 1
+        if close:
+            raise E.Ambiguous()
+        return "".join(out), i
+
+
+def loose_gh_write(text):
+    """不看語法，只看字面：gh 之後不遠處有沒有寫入子命令（內嵌程式、斷詞失敗時用）。"""
+    toks = LOOSE_SPLIT_RE.split(text)
+    return any(gh_write([(x, False) for x in toks[i:i + GH_WINDOW]], {})
+               for i, t in enumerate(toks) if t.rsplit("/", 1)[-1] == "gh")
+
+
+def gh_write(pairs, env):
+    """這段若是會寫入的 gh → (kind, 其後的 token, gh 的位置)；否則 None。gh 可以在 xargs／timeout 5 之後，也可以放在變數裡。"""
+    for i, (t, q) in enumerate(pairs):
+        head, unknown = [t], False
+        if "$" in t:
+            v = expand(t, env)
+            unknown = v is None
+            head = [t] if unknown else (v.split() or [""])
+        if head[0].rsplit("/", 1)[-1] != "gh" and not unknown:
+            continue
+        args = head[1:] + [a for a, _ in pairs[i + 1:i + GH_WINDOW]]
+        if unknown and args[:1] not in [[k] for k in KINDS]:
+            continue
+        k = next((j for j, a in enumerate(args) if a in KINDS), None)
+        if k is None:
+            continue
+        if args[k] != "api":
+            if any((expand(a, env) or "") in WRITE_VERBS for a in args[k + 1:]):
+                return "body", head[1:] + [a for a, _ in pairs[i + 1:]], i
+            continue
+        method, fields = None, False
+        for j, a in enumerate(args):
+            if a in ("-X", "--method"):
+                method = args[j + 1] if j + 1 < len(args) else ""
+            elif a.startswith("--method="):
+                method = a.split("=", 1)[1]
+            elif a.startswith("-X"):
+                method = a[2:]
+            elif re.match(r"^(?:-[fF]|--field|--raw-field|--input)", a):
+                fields = True
+        if (method is None and fields) or (method is not None and method.upper() != "GET"):
+            return "api", head[1:] + [a for a, _ in pairs[i + 1:]], i
+    return None
+
+
+def expand(tok, env):
+    """展開命令內賦值過的變數與環境變數；有展不開的（未賦值、命令替換、${x%…}）回 None。"""
+    bad = bool(PARAM_RE.search(tok))
+
+    def rep(m):
+        nonlocal bad
+        name = m.group(1) or m.group(2) or m.group(3)
+        val = env[name] if name in env else os.environ.get(name)
+        if val is None:
+            bad = True
+            return ""
+        return val
+    out = VAR_RE.sub(rep, tok)
+    return None if bad else out.replace(LIT, "$").replace(TICK, "`")
+
+
+def strip_reserved(pairs):
+    """do／then／if／{ 之後才是命令。"""
+    while pairs and not pairs[0][1] and pairs[0][0] in E.RESERVED_KEYWORDS | {""}:
+        pairs = pairs[1:]
+    return pairs
+
+
 class Guard:
     def __init__(self, raw):
         self.raw = raw
+        self.defs = {}    # 變數／佔位 → 來源（處理後的文字）
+        self.env = {}     # 變數 → 展開後的值；None＝展不開
+        self.touched = [] # 被程式碰過的 token：之後的內文檔若是它，內容不可信
+        self.code = []    # 執行過的內嵌程式原文：裡面提到內文檔路徑同樣算碰過
 
+    # ---- 檔案 ----
     def scan_file(self, path, label):
+        if path == "/dev/null":
+            return
         try:
             if not os.path.isfile(path):
                 deny_unseen(f"{label} 不存在或不是一般檔案")
@@ -93,23 +342,8 @@ class Guard:
         if has_marker(data.decode("utf-8", "replace")):
             deny_marker(f"內文來源檔 {label} ")
 
-    @staticmethod
-    def expand(tok, env):
-        """展開命令內賦值過的變數與環境變數；有展不開的（或命令替換）回 None。"""
-        bad = []
-
-        def rep(m):
-            name = m.group(1) or m.group(2)
-            val = env[name] if name in env else os.environ.get(name)
-            if val is None:
-                bad.append(name)
-                return ""
-            return val
-        out = VAR_RE.sub(rep, tok)
-        return None if bad or "`" in out or "$(" in out else out
-
-    def path_of(self, tok, cur, env):
-        p = self.expand(tok, env)
+    def path_of(self, tok, cur):
+        p = expand(tok, self.env)
         if not p:
             return None
         p = os.path.expanduser(p)
@@ -119,252 +353,369 @@ class Guard:
             p = os.path.join(cur, p)
         return os.path.normpath(p)
 
-    def scan_args(self, toks, cur, env):
-        for t in toks:
-            p = self.path_of(t, cur, env)
-            if p and os.path.isfile(p):
-                self.scan_file(p, t)
-
-    # ---- 產生內文的命令（pipeline 上游，或同一條命令裡先寫出內文檔的那段）----
-    def check_producers(self, stages, cur, env):
-        for pairs in stages:
-            cmd, idx = M.find_cmd(pairs)
-            args = [t for t, _ in pairs[idx + 1:]] if cmd else []
-            if cmd in LITERAL_CMDS:
-                self.check_tokens(args, env)
-            elif cmd in CONCAT_CMDS or cmd in FILTER_CMDS:
-                if cmd in CONCAT_CMDS:
-                    for t in M.positionals(pairs[idx + 1:]):
-                        if "$" in t and self.path_of(t, cur, env) is None:
-                            deny_unseen(f"{cmd} 的來源 {t} 展不開")
-                self.scan_args(args, cur, env)
-            else:
-                deny_unseen(f"內文由 {cmd or '複合命令'} 產生")
-
-    def check_tokens(self, toks, env):
-        """引號拆開（DES""TR…）或變數拼起來的字樣：看斷詞、展開後的 token。"""
-        for t in toks:
-            if has_marker(t) or has_marker(self.expand(t, env) or ""):
-                deny_marker("命令文字")
-
-    def check_source(self, tok, cur, env, writers):
+    def check_source(self, tok, cur, writers):
+        """內文檔：同一條命令先寫過它就追寫它的命令，否則掃現在的內容。"""
         tok = norm(tok)
-        p = self.path_of(tok, cur, env)
+        label = self.render(tok) or "（空路徑）"
+        p = self.path_of(tok, cur)
+        for t in self.touched:
+            if norm(t) == tok or (p and self.path_of(t, cur) == p):
+                deny_unseen(f"{label} 在同一條命令裡先被程式處理過")
+        if p and any(p in c for c in self.code):
+            deny_unseen(f"{label} 在同一條命令裡先被內嵌程式處理過")
         hits = [w for w in writers if (p and w["path"] == p) or w["tok"] == tok]
+        rest = [w for w in writers if w not in hits]
         for w in hits:
-            self.check_producers(w["stages"], w["cur"], env)
+            self.check_producers(w["stages"], w["cur"], rest)
         if hits and not any(w["append"] for w in hits):
             return
         if p is None:
             if not hits:
-                deny_unseen(f"路徑 {tok or '（命令替換）'} 展不開")
+                deny_unseen(f"路徑 {label} 展不開")
+        elif GLOB_RE.search(p) and not os.path.exists(p):
+            found = glob.glob(p, recursive=True)
+            if not found:
+                deny_unseen(f"{label} 沒有對到任何檔")
+            for f in found:
+                self.scan_file(f, f)
         elif not hits or os.path.exists(p):
-            self.scan_file(p, tok)
+            self.scan_file(p, label)
+
+    # ---- 文字與變數的來源 ----
+    def render(self, tok, depth=0):
+        """把佔位變數還原成原文，供字面比對與重新解析。"""
+        if depth > MAX_DEPTH:
+            return ""
+
+        def rep(m):
+            n = m.group(2)
+            if not n or n not in self.defs:
+                return m.group(0)
+            body = self.render(self.defs[n], depth + 1)
+            return f"$({body})" if n.startswith("__S") else body
+        return VAR_RE.sub(rep, tok).replace(LIT, "$").replace(TICK, "`")
+
+    def check_text(self, tok, cur, writers, seen=frozenset()):
+        """要送出的文字：字面、每個變數的來源、每個命令替換都要看得到。"""
+        if has_marker(self.render(tok)) or has_marker(expand(tok, self.env) or ""):
+            deny_marker("命令文字")
+        names = [m.group(1) or m.group(2) or m.group(3) for m in VAR_RE.finditer(tok)]
+        for name in names + [m.group(1) for m in PARAM_RE.finditer(tok)]:
+            if name in seen:
+                continue
+            if name.startswith("__S"):
+                self.check_sub(self.defs[name], cur, writers)
+            elif name in self.defs:
+                self.check_text(self.defs[name], cur, writers, seen | {name})
+            elif name in self.env or name not in os.environ:
+                deny_unseen(f"變數 {name} 的內容來源不明")
+
+    def check_sub(self, text, cur, writers):
+        """命令替換的輸出會進到內文：每條管線的最後輸出都要看得到。"""
+        pipeline = []
+        for pairs, piped, last, group in self.segments(text):
+            pipeline = (pipeline if piped else []) + [group + strip_reserved(pairs)]
+            if last:
+                self.check_producers(pipeline, cur, writers)
+
+    @staticmethod
+    def is_safe(cmd, args):
+        """輸出不會帶使用者文字的命令。"""
+        if cmd in SAFE_CMDS:
+            return True
+        if cmd == "git":
+            sub = M.positionals([(a, False) for a in args if a not in ("-C",)])
+            if any(s in SAFE_GIT for s in sub[:2]):
+                return True
+            fmt = next((a for a in args if a.startswith(("--format=", "--pretty="))), "")
+            return "log" in sub[:2] and bool(fmt) and re.fullmatch(r"(?:[^%]|%[hHatci][tsIdrD]?)*", fmt.split("=", 1)[1]) is not None
+        if cmd == "gh" and any(a in ("create", "new", "comment") for a in args[1:2]):
+            return True   # 只印網址；它自己的內文另外檢查
+        if cmd == "gh" and "--json" in args:
+            fields = args[args.index("--json") + 1:][:1]
+            return bool(fields) and set(fields[0].split(",")) <= SAFE_GH_FIELDS
+        return False
+
+    def check_producers(self, stages, cur, writers):
+        """產生內文的命令：管線上游、命令替換，或同一條命令裡先寫出內文檔的那段。"""
+        for n in range(len(stages) - 1, -1, -1):
+            pairs = stages[n]
+            cmd, idx = M.find_cmd(pairs)
+            rest = pairs[idx + 1:] if cmd else []
+            if cmd == "<":   # $(< 檔)
+                cmd, rest = "cat", pairs[idx:]
+            args = [t for t, _ in rest]
+            if any(t for t, _ in pairs) and cmd in DECL_CMDS and all(E.ASSIGN_RE.match(t) for t, _ in pairs if t and t != cmd):
+                continue
+            if self.is_safe(cmd, args):
+                return   # 最後一段的輸出就不含使用者文字，上游不必看
+            files, texts = self.operands(cmd, rest)
+            for t in texts:
+                self.check_text(t, cur, writers)
+            if cmd in LITERAL_CMDS:
+                self.check_text(" ".join(args), cur, writers)
+                self.check_printf(args)
+                return   # 不讀 stdin
+            if cmd in CONCAT_CMDS:
+                for t in files:
+                    self.check_source(t, cur, writers)
+            elif cmd in FILTER_CMDS:
+                for t in files:
+                    p = self.path_of(t, cur)
+                    known = p and (os.path.isfile(p) or (GLOB_RE.search(p) and glob.glob(p)))
+                    if known or any(w["tok"] == norm(t) or (p and w["path"] == p) for w in writers) or (p is None and WHOLE_VAR_RE.match(t)):
+                        self.check_source(t, cur, writers)
+            else:
+                deny_unseen(f"內文由 {self.render(cmd) if cmd and not M.REDIR_RE.match(cmd) else '複合命令'} 產生")
+
+    @staticmethod
+    def operands(cmd, rest):
+        """(檔案參數, 直接當成文字的參數)：排除旗標、重導目標；heredoc／here-string 是文字。"""
+        files, texts = [], []
+        skip = False
+        for i, (t, q) in enumerate(rest):
+            nxt = rest[i + 1][0] if i + 1 < len(rest) else ""
+            if skip:
+                skip = False
+            elif not q and t in ("<<", "<<<"):
+                texts.append(nxt)
+                skip = True
+            elif not q and t == "<":
+                files.append(nxt)
+                skip = True
+            elif not q and M.REDIR_RE.match(t):
+                skip = not M.REDIR_RE.match(t).group(3)
+            elif cmd in ("head", "tail") and t in ("-n", "-c", "--lines", "--bytes"):
+                skip = True
+            elif t in STDIN or t == "" or (t.startswith("-") and not q):
+                continue
+            elif cmd != "tee":
+                files.append(t)
+        return files, texts
+
+    def check_printf(self, args):
+        """格式字串拼出來的字樣：printf '…%s…' x、echo -e、\\x 跳脫。"""
+        vals = [expand(a, self.env) or "" for a in args if not a.startswith("-")]
+        if vals:
+            it = iter(vals[1:])
+            text = re.sub(r"%[-+ 0#]*\d*(?:\.\d+)?[sbdq]", lambda m: next(it, ""), unescape(vals[0]))
+            if has_marker(text) or has_marker(unescape(" ".join(vals))):
+                deny_marker("命令文字")
 
     # ---- gh 寫入段 ----
-    @staticmethod
-    def gh_write(pairs):
-        """這段若是會寫入的 gh → (kind, gh 之後的 token)；否則 None。gh 可以在 xargs／do／timeout 5 之後。"""
-        for i, (t, _) in enumerate(pairs):
-            if t.rsplit("/", 1)[-1] != "gh":
-                continue
-            args = [a for a, _ in pairs[i + 1:]]
-            k = next((j for j, a in enumerate(args) if a in ("pr", "issue", "api")), None)
-            if k is None:
-                continue
-            if args[k] != "api":
-                if any(a in WRITE_VERBS for a in args[k + 1:]):
-                    return "body", args
-                continue
-            method, fields = None, False
-            for j, a in enumerate(args):
-                if a in ("-X", "--method"):
-                    method = args[j + 1] if j + 1 < len(args) else ""
-                elif a.startswith("--method="):
-                    method = a.split("=", 1)[1]
-                elif a.startswith("-X"):
-                    method = a[2:]
-                elif re.match(r"^(?:-[fF]|--field|--raw-field|--input)", a):
-                    fields = True
-            if (method is None and fields) or (method is not None and method.upper() != "GET"):
-                return "api", args
-        return None
-
-    @staticmethod
-    def sources(kind, args):
-        """gh 參數裡的內文來源 token（檔案路徑，或 `-`＝stdin）。"""
-        out = []
+    def check_gh(self, kind, args, gh_at, pairs, upstream, cur, writers):
+        if has_marker(self.raw):
+            deny_marker("命令文字")
+        for t in args:
+            if has_marker(self.render(t)) or has_marker(expand(t, self.env) or ""):
+                deny_marker("命令文字")
+        files, texts, stdin_seen = [], [], False
+        close = any(a in ("close", "reopen") for a in args)
         for j, a in enumerate(args):
             nxt = args[j + 1] if j + 1 < len(args) else ""
             if a == "<":
-                out.append(nxt)
+                files.append(nxt)
+                stdin_seen = True
+            elif a in ("<<", "<<<"):
+                texts.append(nxt)
+                stdin_seen = True
             elif kind == "body":
                 m = BODY_FILE_RE.match(a)
                 if m:
                     v = m.group(1) if m.group(1) is not None else m.group(2)
-                    out.append(v.lstrip("=") if v else nxt)
+                    files.append(v.lstrip("=") if v else nxt)
+                elif a in ("-b", "--body", "--comment") or (a == "-c" and close):
+                    if a != "--comment" or close:
+                        texts.append(nxt)
+                elif a.startswith(("--body=", "--comment=")):
+                    texts.append(a.split("=", 1)[1])
+                elif re.match(r"^-b.", a) or (close and re.match(r"^-c.", a)):
+                    texts.append(a[2:])
             elif a == "--input":
-                out.append(nxt)
+                files.append(nxt)
             elif a.startswith("--input="):
-                out.append(a.split("=", 1)[1])
+                files.append(a.split("=", 1)[1])
             else:
-                if a in ("-F", "--field"):
-                    a = nxt
-                elif a.startswith("--field="):
-                    a = a.split("=", 1)[1]
-                elif a.startswith("-F"):
-                    a = a[2:]
-                else:
+                m = re.match(r"^(?:(-f|-F|--field|--raw-field)|(-[fF]|--field=|--raw-field=)(.+))$", a, re.S)
+                if not m:
                     continue
-                if "=@" in a:
-                    out.append(a.split("=@", 1)[1])
-        return out
-
-    def check_gh(self, kind, args, upstream, cur, env, writers):
-        if has_marker(self.raw):
-            deny_marker("命令文字")
-        self.check_tokens(args, env)
-        for tok in self.sources(kind, args):
-            if tok not in STDIN:
-                self.check_source(tok, cur, env, writers)
+                flag, val = m.group(1) or m.group(2).rstrip("="), m.group(3) or nxt
+                key, _, v = val.partition("=")
+                if flag in ("-F", "--field") and v.startswith("@"):
+                    files.append(v[1:])
+                elif API_TEXT_KEY_RE.search(key):
+                    texts.append(v)
+        for t in texts:
+            self.check_text(t, cur, writers)
+        for t in files:
+            if t not in STDIN:
+                self.check_source(t, cur, writers)
             elif upstream:
-                self.check_producers(upstream, cur, env)
-            elif not any(a in ("<", "<<", "<<<") for a in args):
+                self.check_producers(upstream, cur, writers)
+            elif not stdin_seen:
                 deny_unseen("內文來自 stdin，但看不到來源")
-        for m in CAT_SUB_RE.finditer(self.raw):
-            self.scan_args([m.group(1).strip("\"'")], cur, env)
+        self.check_xargs([t for t, _ in pairs[:gh_at]], args, texts + files, upstream, cur, writers)
+
+    def check_xargs(self, before, args, values, upstream, cur, writers):
+        """`cat 檔 | xargs … gh … --body`：接在尾端、或以 {} 代入內文的內容來自上游（或 -a 檔）。"""
+        if "xargs" not in before:
+            return
+        repl = None
+        for i, t in enumerate(before):
+            if re.match(r"^(-I|--replace|-i)", t):
+                repl = re.sub(r"^(-I|--replace=?|-i)", "", t) or (before[i + 1] if t == "-I" and i + 1 < len(before) else "{}")
+        # 結尾是等著收值的 -b／--body-file 之類，或內文含代入符號
+        flows = any(repl in v for v in values) if repl else "" in values
+        if not flows:
+            return
+        for i, t in enumerate(before):
+            if t in ("-a", "--arg-file") and i + 1 < len(before):
+                self.check_source(before[i + 1], cur, writers)
+                return
+        if not upstream:
+            deny_unseen("內文由 xargs 帶入，但看不到來源")
+        self.check_producers(upstream, cur, writers)
 
     # ---- 走訪命令 ----
-    def walk(self, cmd, cur, env, depth=0):
-        """回傳這段命令（含遞迴）有沒有 gh 寫入。"""
-        if depth > E.MAX_DEPTH:
-            return False
-        cmd = SUB_HEREDOC_RE.sub("$(cat", cmd)
-        bodies = M.heredoc_bodies(cmd)
-        text, bad = E.strip_heredocs(cmd)
-        text = FD_DUP_RE.sub("", text.replace(">|", "> ").replace("&>", ">"))
-        try:
-            if bad:
-                raise E.Ambiguous()
-            segs, subs = E.tokenize_segments(text)
-        except E.Ambiguous:
-            return self.fallback(cmd, cur, env)
-        found = False
-        pos = 0
-        pipeline, writers = [], []
-        prev_pipe = False
+    def segments(self, text):
+        """[(token 對, 是否接在管線之後, 是否為該管線最後一段, 群組記號)]。text 已經過 Lexer。
+        群組記號：這段收掉前面開的 `(`——它的輸出是整個群組的，不只這一段，當內文來源時不能只看這段。"""
+        text = FD_DUP_RE.sub("", text.replace(">|", "> ").replace("&>", ">")).replace("|&", "|")
+        segs, _ = E.tokenize_segments(text)
+        out, pos, piped = [], 0, False
         for seg in segs:
-            pairs = [(E.clean_tok(t, q), q) for t, q in seg["tokens"]]
-            start = text.find(seg["raw"], pos)
-            pos = start + len(seg["raw"])
-            pipeline = pipeline if prev_pipe else []
-            prev_pipe = text[pos:pos + 1] == "|" and text[pos:pos + 2] != "||"
-            seg_bodies = [bodies.pop(0) for t, q in pairs if t == "<<" and not q and bodies]
-            while pairs and not pairs[0][1] and pairs[0][0] in E.RESERVED_KEYWORDS | {""}:
-                pairs = pairs[1:]   # do／then／if／{ 之後才是命令
-            has_sub = "$(" in seg["raw"] or "`" in seg["raw"]
+            pos = text.find(seg["raw"], pos) + len(seg["raw"])
+            pipe = text[pos:pos + 1] == "|" and text[pos:pos + 2] != "||"
+            pairs = [(clean(t, q), q) for t, q in seg["tokens"]]
+            flat = "".join(t for t, q in seg["tokens"] if not q)
+            group = [GROUP] if flat.count(")") > flat.count("(") else []
+            out.append((pairs, piped, not pipe, group))
+            piped = pipe
+        return out
 
+    def assign(self, name, val):
+        self.defs[name] = val
+        self.env[name] = expand(val, self.env)
+
+    def note_vars(self, pairs, c, args):
+        if c in DECL_CMDS:
+            for t, _ in pairs:
+                m = APPEND_ASSIGN_RE.match(t)
+                if m:
+                    self.assign(m.group(1), self.defs.get(m.group(1), "") + m.group(2))
+                elif E.ASSIGN_RE.match(t):
+                    self.assign(*t.split("=", 1))
+        elif c == "printf" and args[:1] == [("-v", False)] and len(args) > 2:
+            words = " ".join("'" + t.replace("'", "’") + "'" for t, _ in args[2:])
+            self.assign(args[1][0], Lexer(self.defs).hold("S", "printf " + words))
+        elif c in VAR_READERS:
+            for t in M.positionals(args):
+                self.defs.pop(t, None)
+                self.env[t] = None
+
+    def walk(self, text, cur, depth=0):
+        """走訪一段處理過的命令文字，遇到 gh 寫入就檢查。"""
+        if depth > MAX_DEPTH:
+            deny_unseen("命令巢狀過深")
+        pipeline, writers = [], []
+        for pairs, piped, _, group in self.segments(text):
+            pipeline = pipeline if piped else []
+            for t, _ in pairs:
+                self.walk_subs(t, cur, depth)
+            if pairs and pairs[0] == ("for", False) and len(pairs) > 2:   # for x in a b：值就是字面
+                name = pairs[1][0]
+                self.defs[name] = " ".join(t for t, _ in pairs[3:])
+                self.env[name] = pairs[3][0] if len(pairs) == 4 and "$" not in pairs[3][0] else None
+                continue
+            pairs = strip_reserved(pairs)
             c, idx = M.find_cmd(pairs)
-            if c in (None, "export", "local", "declare", "readonly"):
-                for t, _ in pairs:
-                    if E.ASSIGN_RE.match(t):
-                        name, val = t.split("=", 1)
-                        env[name] = None if has_sub else self.expand(val, env)
             args = pairs[idx + 1:] if c else []
+            m = APPEND_ASSIGN_RE.match(pairs[0][0]) if pairs else None
+            self.note_vars(pairs, None if m else c, args)
             if c in ("cd", "pushd"):
                 dst = M.positionals(args)
-                cur = self.path_of(dst[0], cur, env) if dst else os.path.expanduser("~")
+                cur = self.path_of(dst[0], cur) if dst else os.path.expanduser("~")
             elif c == "popd":
                 cur = None
 
-            gh = self.gh_write(pairs)
+            gh = gh_write(pairs, self.env)
             if gh:
-                found = True
-                self.check_gh(gh[0], gh[1], pipeline, cur, env, writers)
-            pipeline = pipeline + [pairs]
-            self.note_writes(pairs, c, args, pipeline, cur, env, writers)
+                self.check_gh(gh[0], gh[1], gh[2], pairs, pipeline, cur, writers)
+            pipeline = pipeline + [group + pairs]
+            self.note_writes(pairs, c, args, pipeline, cur, writers)
+            for i, (t, _) in enumerate(pairs):   # 也涵蓋 xargs／timeout／find -exec 之後的 bash -c
+                self.walk_payloads(t.rsplit("/", 1)[-1], pairs[i + 1:], cur, depth)
 
-            if c in M.SHELLS:
-                payloads = list(seg_bodies) + [
-                    args[i + 1][0] for i, (t, q) in enumerate(args[:-1])
-                    if not q and (t == "<<<" or (E.BASH_SHORT_FLAG_RE.match(t) and "c" in t))]
-            elif c == "eval":
-                payloads = [" ".join(t for t, _ in args)]
-            else:
-                payloads = []
+    def walk_subs(self, tok, cur, depth):
+        for m in VAR_RE.finditer(tok):
+            n = m.group(2) or ""
+            if n.startswith("__S"):
+                self.walk(self.defs[n], cur, depth + 1)
+            elif n in self.defs:
+                self.walk_subs(self.defs[n], cur, depth)
+
+    def walk_payloads(self, c, args, cur, depth):
+        """bash -c／eval 遞迴重評；python／node 等內嵌程式只能看字面。"""
+        def after(pred):
+            return [args[i + 1][0] for i, (t, q) in enumerate(args[:-1]) if not q and (t in ("<<", "<<<") or pred(t))]
+        if c in M.SHELLS or c == "eval":
+            payloads = after(lambda t: E.BASH_SHORT_FLAG_RE.match(t) and "c" in t) if c != "eval" else [" ".join(t for t, _ in args)]
             for p in payloads:
-                found = self.walk(p, cur, dict(env), depth + 1) or found
-        for sub in subs:
-            found = self.walk(sub, cur, dict(env), depth + 1) or found
-        if found:   # $(sed … 檔)／BODY=$(head 檔) 之類：命令替換所讀的檔一併掃
-            for sub in subs:
-                self.scan_sub(sub, cur, env)
-        return found
+                p = self.render(expand(p, self.env) if expand(p, self.env) is not None else p)
+                self.walk(Lexer(self.defs).lex(p)[0], cur, depth + 1)
+        elif c in M.INTERPRETERS:
+            for p in after(lambda t: t in M.PAYLOAD_FLAGS):
+                code = self.render(p)
+                if EXEC_RE.search(code) and has_marker(self.raw) and loose_gh_write(code):
+                    deny_marker("命令文字")
+                if CALL_RE.search(code) and loose_gh_write(code):
+                    deny_unseen(f"gh 由 {c} 內嵌程式呼叫")
+            self.code += [self.render(p) for p in after(lambda t: t in M.PAYLOAD_FLAGS)]
+            self.touched += [t for t, q in args if not t.startswith("-") and t not in ("<", "<<", "<<<")]
 
-    def scan_sub(self, sub, cur, env):
-        try:
-            segs, _ = E.tokenize_segments(E.strip_heredocs(sub)[0])
-        except E.Ambiguous:
-            return
-        for seg in segs:
-            pairs = [(E.clean_tok(t, q), q) for t, q in seg["tokens"]]
-            c, idx = M.find_cmd(pairs)
-            if c in CONCAT_CMDS or c in FILTER_CMDS or c == "<":
-                self.scan_args([t for t, _ in pairs[idx + 1:]], cur, env)
-
-    def note_writes(self, pairs, c, args, stages, cur, env, writers):
+    def note_writes(self, pairs, c, args, stages, cur, writers):
         """記下這段寫出的檔（重導、tee、cp／mv 目的地），供之後同一條命令的 gh 讀它時追來源。"""
         targets = []
         for i, (t, q) in enumerate(pairs):
             m = None if q else M.REDIR_RE.match(t)
             if m:
-                targets.append((m.group(3) or (pairs[i + 1][0] if i + 1 < len(pairs) else ""), m.group(2) == ">>", i))
+                targets.append((m.group(3) or (pairs[i + 1][0] if i + 1 < len(pairs) else ""), m.group(2) == ">>", False))
         if c == "tee":
             append = any(t in ("-a", "--append") for t, _ in args)
-            targets += [(t, append, None) for t in M.positionals(args)]
+            targets += [(t, append, False) for t in M.positionals(args)]
         elif c in ("cp", "mv"):
-            targets.append((M.dest_of(c, args) or "", False, None))
-        for tok, append, i in targets:
+            targets.append((M.dest_of(c, args) or "", False, True))
+        for tok, append, is_dest in targets:
             tok = norm(tok)
             if not tok:
                 continue
-            own = stages[-1]
-            if i is not None:   # 重導與其目標不是命令的來源參數
-                own = [x for j, x in enumerate(own) if j != i and not (j == i + 1 and not M.REDIR_RE.match(pairs[i][0]).group(3))]
-            elif c == "tee":
-                own = [("cat", False)]
-            else:
-                own = [x for x in own if norm(x[0]) != tok]
-            path = self.path_of(tok, cur, env)
+            own = [x for x in stages[-1] if norm(x[0]) != tok] if is_dest else stages[-1]
+            path = self.path_of(tok, cur)
             if not append:
                 writers[:] = [w for w in writers if not ((path and w["path"] == path) or w["tok"] == tok)]
+                self.touched = [t for t in self.touched if norm(t) != tok]
             writers.append({"tok": tok, "path": path, "append": append, "stages": stages[:-1] + [own], "cur": cur})
 
-    def fallback(self, cmd, cur, env):
-        """斷詞失敗（引號不平衡等）：字面比對；內文檔找不到就擋。"""
-        if not FB_WRITE_RE.search(cmd):
-            return False
-        if has_marker(self.raw):
-            deny_marker("命令文字")
-        for m in FB_CD_RE.finditer(cmd):
-            cur = self.path_of(m.group(1).strip("\"'"), cur, env)
-        for m in FB_FILE_RE.finditer(cmd):
-            tok = m.group(1).strip("\"'")
-            if "=@" in tok:
-                tok = tok.split("=@", 1)[1]
-            elif "=" in tok:
-                continue   # gh api -F k=v
-            if tok in STDIN:
-                if "<<" not in cmd:
-                    deny_unseen("命令無法斷詞、內文來自 stdin")
-                continue
-            p = self.path_of(tok, cur, env)
-            if p is None:
-                deny_unseen(f"路徑 {tok} 展不開")
-            self.scan_file(p, tok)
-        for m in CAT_SUB_RE.finditer(self.raw):
-            self.scan_args([m.group(1).strip("\"'")], cur, env)
-        return True
+
+def judge(cmd, cwd):
+    """放行回 None；擋回理由。"""
+    if not GH_RE.search(cmd):
+        return None
+    g = Guard(cmd.replace("\\\n", ""))
+    try:
+        g.walk(Lexer(g.defs).lex(cmd)[0], cwd)
+    except Deny as e:
+        return str(e)
+    except (E.Ambiguous, RecursionError):
+        if not loose_gh_write(cmd):
+            return None
+        try:
+            if has_marker(g.raw):
+                deny_marker("命令文字")
+            deny_unseen("命令無法斷詞，引號或括號不平衡")
+        except Deny as e:
+            return str(e)
+    return None
 
 
 def main():
@@ -375,21 +726,28 @@ def main():
     except (ValueError, AttributeError):
         print(f"G0：hook JSON 無法解析（fail-closed，見 {COLL_REF}）")
         return 2
-    if not isinstance(cmd, str) or not GH_RE.search(cmd):
+    if not isinstance(cmd, str):
         return 0
-    raw = cmd.replace("\\\n", "")
-    try:
-        Guard(raw).walk(raw, str(d.get("cwd") or "") or os.getcwd(), {})
-    except Deny as e:
-        # 理由會被 bash 殼直接嵌進 JSON 字串：路徑裡的引號／反斜線／換行先換掉
-        print(re.sub(r'["\\\x00-\x1f]', "'", f"LS-682：{e}（{COLL_REF}）"))
-        return 2
-    return 0
+
+    def on_alarm(*_):
+        raise TooSlow()
+    signal.signal(signal.SIGALRM, on_alarm)
+    signal.setitimer(signal.ITIMER_REAL, TIME_LIMIT)
+    why = judge(cmd, str(d.get("cwd") or "") or os.getcwd())
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    if why is None:
+        return 0
+    # 理由會被 bash 殼直接嵌進 JSON 字串：路徑裡的引號／反斜線／換行先換掉
+    print(re.sub(r'["\\\x00-\x1f]', "'", f"LS-682：{why}（{COLL_REF}）"))
+    return 2
 
 
 if __name__ == "__main__":
     try:
         rc = main()
+    except TooSlow:
+        print(f"G0：判定超過 {TIME_LIMIT} 秒，fail-closed。命令太長時先把內文寫成檔，再用另一條命令送出，見 {COLL_REF}")
+        rc = 2
     except Exception as e:  # noqa: BLE001 — 任何未預期錯誤都 fail-closed
         print(f"G0：gh_marker_guard.py 執行異常（{type(e).__name__}），fail-closed，見 {COLL_REF}")
         rc = 2
