@@ -5,7 +5,9 @@
 # hosted even after multiple attempts」——沒有執行任何 step，與程式無關，此前要人工 `gh run rerun --failed`。
 #
 # 以下全部成立才補跑：
-#   1. run 已結束、輪數未到 MAX_ATTEMPT；
+#   1. run 已結束，且輪數未到 MAX_ATTEMPT——或已到，但距上次補跑（本輪開始時間 run_started_at）至少 RETRY_GAP_MIN 分鐘（LS-682：
+#      缺貨可持續數小時，4 輪不夠。被丟棄的 job 都先排隊約 15 分以上，所以缺貨時會一直補；短時間內連續失敗的才停下等人）。
+#      另有總時限：從 run 首次建立（created_at，補跑不會改變）起滿 MAX_TOTAL_HOURS 小時就不再補，等人決定；
 #   2. 沒有任何 job 是 failure／timed_out；
 #   3. 至少一個 job 被取消，且**每一個**被取消的 job 都帶上面那條 annotation。混有其他取消就不補：新 commit／PR 關閉／人工取消
 #      不該復活；job 撞 timeout-minutes 時 GitHub 也記成 cancelled（不是 timed_out），同樣在這裡擋下；
@@ -19,16 +21,23 @@ set -uo pipefail
 run=${1:-}; repo=${GITHUB_REPOSITORY:-}
 case "$run" in ''|*[!0-9]*) echo "✗ rerun-dropped：run id 須為整數（得到「${run}」）" >&2; exit 2 ;; esac
 [ -n "$repo" ] || { echo "✗ rerun-dropped：缺 GITHUB_REPOSITORY" >&2; exit 2; }
-MAX_ATTEMPT=4
+MAX_ATTEMPT=4      # 前幾輪不看間隔
+RETRY_GAP_MIN=10   # 到 MAX_ATTEMPT 之後，距上次補跑至少這麼多分鐘才再補
+MAX_TOTAL_HOURS=12 # run 首次建立後滿這麼多小時就不再補（不論輪數）
 die() { echo "✗ rerun-dropped：$*" >&2; exit 1; }
 skip() { echo "→ rerun-dropped：$*，不補跑"; exit 0; }
 
 info=$(gh api "repos/${repo}/actions/runs/${run}" \
-  --jq '[.run_attempt, .status, .event, .head_sha, .head_branch, (.head_repository.owner.login // "-")] | @tsv') || die "查 run ${run} 失敗"
-IFS=$'\t' read -r attempt status event sha branch owner <<<"$info"
+  --jq '[.run_attempt, .status, .event, .head_sha, .head_branch, (.head_repository.owner.login // "-"), ((now - (.run_started_at | fromdateiso8601)) / 60 | floor), ((now - (.created_at | fromdateiso8601)) / 60 | floor)] | @tsv') || die "查 run ${run} 失敗"
+IFS=$'\t' read -r attempt status event sha branch owner age total <<<"$info"
 [ "$status" = completed ] || skip "run ${run} 還在跑（${status}，可能已有人補跑）"
-if [ "$attempt" -ge "$MAX_ATTEMPT" ]; then
-  echo "::warning::rerun-dropped：run ${run} 已到第 ${attempt} 輪，不再自動補跑（runner 持續缺貨，需人工決定）"; exit 0
+case "$age" in ''|*[!0-9]*) die "run ${run} 的本輪開始時間讀不到（${age}）" ;; esac
+case "$total" in ''|*[!0-9]*) die "run ${run} 的建立時間讀不到（${total}）" ;; esac
+if [ "$total" -ge $((MAX_TOTAL_HOURS * 60)) ]; then   # RERUN-TOTAL
+  echo "::warning::rerun-dropped：run ${run} 首次建立至今已 $((total / 60)) 小時（上限 ${MAX_TOTAL_HOURS} 小時）、第 ${attempt} 輪仍有 job 拿不到 runner，不再自動補跑，需人工決定：之後手動 gh run rerun ${run} --failed，或先停下"; exit 0
+fi
+if [ "$attempt" -ge "$MAX_ATTEMPT" ] && [ "$age" -lt "$RETRY_GAP_MIN" ]; then   # RERUN-GAP
+  echo "::warning::rerun-dropped：run ${run} 已到第 ${attempt} 輪、距上次補跑才 ${age} 分（不到 ${RETRY_GAP_MIN} 分），不再自動補跑，需人工決定"; exit 0
 fi
 
 jobs=$(gh api --paginate "repos/${repo}/actions/runs/${run}/jobs?per_page=100" --jq '.jobs[] | [.id, .conclusion, .name] | @tsv') \

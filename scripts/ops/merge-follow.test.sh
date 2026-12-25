@@ -231,6 +231,21 @@ out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RE
       GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
 if [ "$rc" -eq 3 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b3) rerun 真的失敗 → exit 3、不 merge"; else echo "✗ (b3) 應 exit 3 且不 merge（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
+# ---- (b4) LS-682：rerun 失敗、之後查 run 狀態也失敗（空輸出）→ exit 3、不續等 ----
+run_empty="$work/b4-empty.json"; : > "$run_empty"
+b4() {   # b4 <腳本>：狀態查詢回空；續等的話 view 序列會走到 CLEAN 而 merge
+  reset_all
+  GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
+    GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" GH_RUN_VIEW_AFTER_RERUN_JSON="$run_empty" bash "$1" 502 --note "手動 note" 2>&1
+}
+out="$(b4 "$script")"; rc=$?
+if [ "$rc" -eq 3 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b4) 狀態查不到 → exit 3、不續等"; else echo "✗ (b4) 應 exit 3（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+has '(b4) 印查不到狀態' "$out" 'run 狀態：查不到'
+sed 's/\[ -n "\$restat" \] && //' "$script" > "$work/b4-mut.sh"
+if cmp -s "$script" "$work/b4-mut.sh"; then echo "✗ (b4) mutant 沒建成" >&2; fail=1; fi
+b4 "$work/b4-mut.sh" >/dev/null || true
+if grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b4) mutant：拿掉空值判斷 → 續等到 merge（證明樣本真的踩到）"; else echo "✗ (b4) mutant 應續等" >&2; fail=1; fi
+
 # ---- (c) 真紅（fail bucket）→ 不 rerun，直接退出、不 merge ----
 reset_all
 v_open=$(fx c-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-3-z","headRefOid":"cccccccccccccccccccccccccccccccccccccc","mergeCommit":null}')

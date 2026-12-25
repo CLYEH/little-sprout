@@ -135,9 +135,11 @@ for _attempt_outer in $(seq 1 6); do
     attempt_before=$(printf '%s' "${json}" | jq -r '.attempt // empty')
     log "${conclusion} 且無 failure／timed_out 步驟（撞 timeout-minutes 的假紅或 runner 缺貨被丟棄，LS-257／LS-683）→ gh run rerun ${run} --failed 一次（rerun 前 attempt=${attempt_before:-?}）"
     if ! gh run rerun "${run}" --failed; then
-      # LS-683：ci-rerun-dropped.yml 可能先補跑了同一個 run（後送的 rerun 會失敗）——run 已不是 completed 就照常跟
-      if [ "$(run_json "${run}" | jq -r '.status // "completed"')" = completed ]; then
-        echo "✗ promote-follow：gh run rerun ${run} --failed 失敗。" >&2; exit 3
+      # LS-683：ci-rerun-dropped.yml 可能先補跑了同一個 run（後送的 rerun 會失敗）——run 已不是 completed 就照常跟。
+      # LS-682：查不到狀態（gh 也失敗、jq 對空輸入印空字串）不算已補跑，否則會空等到輪詢上限
+      restat=$(run_json "${run}" | jq -r '.status // empty')
+      if [ -z "${restat}" ] || [ "${restat}" = completed ]; then
+        echo "✗ promote-follow：gh run rerun ${run} --failed 失敗（run 狀態：${restat:-查不到}）。" >&2; exit 3
       fi
       log "run ${run} 已由別處補跑，續跟"
     fi
