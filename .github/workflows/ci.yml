@@ -1421,7 +1421,7 @@ jobs:
           ios_runtime_pin="$(tr -d '[:space:]' < .ios-runtime)"
           # LS-211 I-b（來源 LS-96 池項 edbc460c）：找不到釘住版時的 fallback 改用
           # scripts/gates/pick-ipad-runtime.sh——舊版 `find_ipad_udid ""` 直接抓「第一個找到的」，
-          # 實務上等於永遠退回最舊的 runtime（`.ios-runtime` 釘 26.2、runner 只有 17.0/18.0/26.0 時
+          # 實務上等於永遠退回最舊的 runtime（例：`.ios-runtime` 釘的版本 runner 沒有、runner 只有 17.0/18.0/26.0 時
           # 會選到 17.0，比選任一新版本都離釘住版更遠）；新腳本優先選 >= 釘住版裡最接近的一個，
           # 完全沒有更新版本時才退回所有可用版本裡最新的一個。merge-review R1 M4 既有裁決不變：
           # 對 runtime 不一致只印 ::warning:: 不擋（runner image 升版是排程性事件，不該讓當次 PR 紅）；
