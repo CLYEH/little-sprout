@@ -99,7 +99,8 @@ if ! grep -qxF "$avd" <<<"$avd_list"; then
     exit 1
   fi
   say "建 AVD ${avd}（${pkg}，pixel_8）"
-  if ! created=$(echo no | "$avdmanager" create avd -n "$avd" -k "$pkg" -d pixel_8 2>&1); then
+  # LS-683：用 here-string 不用 `echo no |`——avdmanager 沒讀 stdin 就結束時 echo 會寫入失敗，pipefail 把成功誤判成建 AVD 失敗
+  if ! created=$("$avdmanager" create avd -n "$avd" -k "$pkg" -d pixel_8 2>&1 <<<no); then
     echo "✗ detect-emulator：avdmanager create avd ${avd} 失敗：${created}" >&2
     exit 1
   fi

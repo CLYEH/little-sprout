@@ -19,15 +19,15 @@
 # 步驟：(a) git fetch origin，取 origin/<from> tip
 #       (b) 找 tip 的 push run（gh run list --branch <from> --commit <tip> --json databaseId,event,createdAt，
 #           篩 event=="push"、取最新一筆）；找不到最多等 5 分鐘（10 次 × 30s）
-#       (c) 等 run 跑完（最多 60 次 × 60s）；等待中 origin/<from> 前進就改跟新 tip（整個 (a)-(c) 重來，
+#       (c) 等 run 跑完（最多 POLL_MAX＝180 次 × 60s，LS-683）；等待中 origin/<from> 前進就改跟新 tip（整個 (a)-(c) 重來，
 #           上限 6 輪，見 (f)）
 #       (d) run 完成後看 conclusion：
 #           - success → 進 (e)
-#           - cancelled 且沒有任何 failure／timed_out 步驟 → gh run rerun <run> --failed 一次；R1
+#           - cancelled（或 failure——job 被 GitHub 丟棄時 run 記成 failure，LS-683）且沒有任何 failure／timed_out 步驟 → gh run rerun <run> --failed 一次；R1
 #             merge-review M2：rerun 送出後 GitHub 端翻成新 attempt 有短暫延遲，先等 `attempt` 欄位
 #             真的前進**且** status≠completed（最多 10 次 × 30s）才進入下一輪完成輪詢，避免在這個窗口
 #             讀到舊 attempt 的 completed／cancelled 就誤判「rerun 後仍未綠」；等到新 attempt 或逾時都
-#             會照常往下走完成輪詢（最多 60 次 × 60s），再看一次 conclusion；仍非 success 就印失敗
+#             會照常往下走完成輪詢（最多 POLL_MAX 次 × 60s），再看一次 conclusion；仍非 success 就印失敗
 #             摘要、exit 3
 #           - 其他（真的有步驟紅）→ 不 rerun，印失敗摘要、exit 3
 #       (e) 呼叫 promote.sh <from> <to>（路徑見 promote_sh()）；失敗且期間 tip 前進就改跟新 tip
@@ -42,6 +42,10 @@
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# LS-683：60 → 180 分。macOS job 改 3 個名額排隊後，單一 run 理想約 53 分，最重的名額照各 job timeout-minutes 算是 100 分
+# （ci 50＋ci-ui-2 50），前面再排一個 run 約 53 分，加上等 runner 的時間。
+POLL_MAX=180
 
 usage() { echo "用法：promote-follow.sh <from> <to>（development test ／ test main）" >&2; exit 2; }
 [ $# -eq 2 ] || usage
@@ -110,7 +114,7 @@ for _attempt_outer in $(seq 1 6); do
 
   moved=0
   json=""
-  for i in $(seq 1 60); do
+  for i in $(seq 1 "$POLL_MAX"); do
     json=$(run_json "${run}")
     status=$(printf '%s' "${json}" | jq -r '.status // empty')
     [ "${status}" = completed ] && break
@@ -127,10 +131,16 @@ for _attempt_outer in $(seq 1 6); do
   conclusion=$(printf '%s' "${json}" | jq -r '.conclusion // empty')
   log "run ${run} conclusion=${conclusion}"
 
-  if [ "${conclusion}" = cancelled ] && no_failure_steps "${json}"; then
+  if { [ "${conclusion}" = cancelled ] || [ "${conclusion}" = failure ]; } && no_failure_steps "${json}"; then
     attempt_before=$(printf '%s' "${json}" | jq -r '.attempt // empty')
-    log "cancelled 且無 failure／timed_out 步驟（撞 timeout-minutes 的假紅，LS-257）→ gh run rerun ${run} --failed 一次（rerun 前 attempt=${attempt_before:-?}）"
-    gh run rerun "${run}" --failed || { echo "✗ promote-follow：gh run rerun ${run} --failed 失敗。" >&2; exit 3; }
+    log "${conclusion} 且無 failure／timed_out 步驟（撞 timeout-minutes 的假紅或 runner 缺貨被丟棄，LS-257／LS-683）→ gh run rerun ${run} --failed 一次（rerun 前 attempt=${attempt_before:-?}）"
+    if ! gh run rerun "${run}" --failed; then
+      # LS-683：ci-rerun-dropped.yml 可能先補跑了同一個 run（後送的 rerun 會失敗）——run 已不是 completed 就照常跟
+      if [ "$(run_json "${run}" | jq -r '.status // "completed"')" = completed ]; then
+        echo "✗ promote-follow：gh run rerun ${run} --failed 失敗。" >&2; exit 3
+      fi
+      log "run ${run} 已由別處補跑，續跟"
+    fi
     # R1 merge-review M2：GitHub 端把 run 翻成新 attempt 有短暫延遲——先等 attempt 真的前進且
     # status≠completed，避免這個窗口內讀到舊 attempt 的 completed／cancelled 就誤判「rerun 後仍未綠」。
     new_attempt_seen=0
@@ -146,7 +156,7 @@ for _attempt_outer in $(seq 1 6); do
       sleep 30
     done
     [ "${new_attempt_seen}" = 1 ] || log "等了 5 分鐘仍未見新 attempt 前進——照常往下跟目前讀到的狀態（可能 GitHub 端延遲較久，或此 run 從未真的被重跑）"
-    for i in $(seq 1 60); do
+    for i in $(seq 1 "$POLL_MAX"); do
       json=$(run_json "${run}")
       status=$(printf '%s' "${json}" | jq -r '.status // empty')
       [ "${status}" = completed ] && break

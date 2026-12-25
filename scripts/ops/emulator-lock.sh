@@ -3,7 +3,7 @@
 #
 # 把任意命令包在一把鎖內執行：兩個 agent／worktree 同時對同一台 emulator 跑 connected test 或 UI 操作會互踩
 # （LS-83 在 iOS 上的同型事故），所以操作某台 emulator 的整段指令都應該包進來。演算法最小複製自
-# simulator-lock.sh／supabase-lock.sh（mkdir 原子性、holder 檔記 pid、死鎖以 mv 先搬走再核對避免誤殺剛重新取得的活鎖、
+# simulator-lock.sh／supabase-lock.sh（mkdir 原子性＋`claim` symlink 宣告持有（LS-683）、holder 檔記 pid、死鎖以 mv 先搬走再核對避免誤殺剛重新取得的活鎖、
 # INT／TERM／HUP 顯式 trap 成 exit 才會觸發 EXIT 釋放）；拿掉的部分：simctl ui 字級調整（Android 無對應）、
 # `--dir` 任意路徑（見下「鎖目錄」）。
 #
@@ -125,8 +125,13 @@ reclaim() {   # 0＝已回收／已讓出（呼叫端立刻重試 mkdir）；1�
   return 0
 }
 
+# LS-683：不能只靠 mkdir 的 exit code。uutils coreutils（ubuntu-26.04 runner 的預設；0.10.0 實測）的 mkdir 在兩個行程
+# 同時搶同一路徑時兩邊都回 0，兩邊都會進臨界區（detect-emulator 自測 ⑭ 間歇挑到同一個 port 的根因）。
+# 建好目錄後再以 `ln -s` 宣告持有：symlink(2) 已存在必失敗，GNU／uutils 皆互斥，輸的一方照常等待。
+acquire() { mkdir "$lock" 2>/dev/null && ln -s "$$" "$lock/claim" 2>/dev/null; }   # LOCK-CLAIM
+
 started=$(date +%s); announced=0; last_msg=0
-while ! mkdir "$lock" 2>/dev/null; do
+while ! acquire; do
   waited=$(( $(date +%s) - started ))
   if [ "$waited" -ge "$timeout" ]; then
     echo "✗ emulator-lock：等待 ${timeout}s 逾時，放棄。持有者：$(holder_line)" >&2
@@ -145,7 +150,9 @@ done
 if ! printf 'pid=%s\nstarted=%s\n' "$$" "$(date +%s)" > "$lock/holder.$$.tmp" 2>/dev/null \
    || ! mv "$lock/holder.$$.tmp" "$lock/holder" 2>/dev/null; then
   echo "✗ emulator-lock：holder 寫入失敗（被其他等待者誤搬／目錄被搬走／磁碟滿）——不帶匿名鎖執行，放棄。" >&2
-  rm -f "$lock/holder.$$.tmp" 2>/dev/null; rmdir "$lock" 2>/dev/null
+  rm -f "$lock/holder.$$.tmp" 2>/dev/null
+  [ "$(readlink "$lock/claim" 2>/dev/null)" = "$$" ] && rm -f "$lock/claim"
+  rmdir "$lock" 2>/dev/null
   exit 2
 fi
 

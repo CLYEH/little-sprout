@@ -158,7 +158,8 @@ wait_and_merge() {
             rj=$(run_json "$run")
             if [ -n "$rj" ] && no_failure_steps "$rj"; then
               log "#${prnum} cancelled 且無 failure／timed_out 步驟（LS-257 判準的假紅）→ gh run rerun ${run} --failed 一次"
-              if gh run rerun "${run}" --failed; then
+              # LS-683：rerun 失敗但 run 已不是 completed＝ci-rerun-dropped.yml 先補跑了，照常續等
+              if gh run rerun "${run}" --failed || [ "$(run_json "${run}" | jq -r '.status // "completed"')" != completed ]; then
                 rerun_done=1
                 sleep 30
                 continue

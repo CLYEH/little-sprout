@@ -19,8 +19,9 @@ on:
   # release-build-dispatch.yml（job 名不撞 required checks）。
   workflow_dispatch:
 
+# LS-683：PR 用 `ci-pr-<編號>` 分組，與 ci-cancel-closed-pr.yml 共用（PR 關閉即取消進行中的 run；不能用 github.ref 的理由見該檔）。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: true
 
 # LS-458：UITest 慢 runner 判定。XCUITest 的測試 runner 行程不繼承 xcodebuild 的環境，只有 `TEST_RUNNER_` 前綴的變數會被剝掉前綴傳進去；
@@ -205,7 +206,7 @@ jobs:
       # R2（merge-review R1 fd783f6c I2）：用 `!cancelled()` 而非 `always()`——`always()` 連 job 被取消（例如撞
       # timeout-minutes）也會硬跑，等於逾時取消後還讓這步再跑一輪自測，浪費時間又不會有結果；`!cancelled()`
       # 涵蓋「前面步驟失敗但 job 沒被取消」這個真正要解的情境，job 被取消時就不跑。
-      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／brand-skill-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／large-file-read-guard／fork-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／handoff-evidence-check／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-dup-helper-check／pipefail-grep-q-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
+      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／brand-skill-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／large-file-read-guard／fork-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／ci-path-scope／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／handoff-evidence-check／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-dup-helper-check／pipefail-grep-q-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
         if: ${{ !cancelled() }}
         run: |
           # LS-54 N5：每支各收各的 rc、最後一起 exit——run: 預設 bash -e 會在第一支紅時
@@ -256,6 +257,8 @@ jobs:
           bash scripts/gates/ui-test-shards.test.sh || rc=1
           # LS-350：CI 去重判定（tree 相同→命中／tree 不同→未命中／混改→不略過＋mutation）
           bash scripts/gates/ci-cache-check.test.sh || rc=1
+          # LS-683：PR 路徑範圍判定（ios／android；含從 ci.yml／project.yml 反查相關清單、漏列即紅＋mutation）
+          bash scripts/gates/ci-path-scope.test.sh || rc=1
           bash scripts/gates/design-landing-check.test.sh || rc=1
           bash scripts/gates/design-evidence-check.test.sh || rc=1
           # LS-168：Notes 板節點 id 存在性 gate 自測（合成 repo：活 id／死 id／沿革標記三案＋mutation）
@@ -279,6 +282,8 @@ jobs:
           # LS-186：db job 的 db reset 包裝（54322 port 綁定競態才重試一次；假 supabase／sleep 驗呼叫序列與 exit code，不碰容器）
           bash scripts/ci/db-reset-retry.test.sh || rc=1
           bash scripts/ci/db-start-retry.test.sh || rc=1
+          # LS-683：被 GitHub 丟棄的 macOS job 自動補跑（假 gh：只有丟棄→補跑／混真失敗→不補／手動取消→不補／次數上限＋mutation）
+          bash scripts/ci/rerun-dropped.test.sh || rc=1
           # LS-392：db job 映像快取的 docker load／save 包裝（假 docker 驗 hit／miss 兩路徑、只收 <registry>/supabase/*、
           # load／save 失敗降級 warning＋mutation：拿掉 registry 過濾）
           bash scripts/ci/db-image-cache.test.sh || rc=1
@@ -717,7 +722,9 @@ jobs:
   # LS-350：CI 去重判定（ubuntu，約 20 秒）。輸出給 db／lint／ci／ci-ipad 決定要不要真的跑：
   #   mode=hit          同 tree（git rev-parse HEAD^{tree}）已有完整全綠 run（ci-tree-<tree> artifact，見 ci-tree-record）
   #                     → db／lint／ci／ci-ipad 改在 ubuntu 上只印「沿用 run <id>（tree <sha>）」即 success
-  #   mode=harness-skip PR diff 全在 harness 路徑、未動 macOS job 機制檔 → lint／ci／ci-ipad 同上略過，db 照跑
+  #   mode=path-skip    PR diff 與 iOS 無關（ci-path-scope.sh --platform ios，LS-683）→ lint／ci／ci-ui／ci-ipad／archive 同上略過，db 照跑
+  #   skip_ui           ci-ui／ci-ipad 用：skip_macos，或本 PR 不需要跑 UITests（LS-683；這兩個 job 自己的判定照留，只是不再為了
+  #                     印一行「略過」去借一台 macOS runner）
   #   mode=blocked      workflow_dispatch 打在工作分支 → 各 job 第一步紅
   #   mode=full         其餘；workflow_dispatch（保護分支）一律 full＝強制全跑
   # 判定細節與「為何用 artifact 而非 actions/cache／commit status」見 scripts/gates/ci-cache-check.sh 檔頭。
@@ -736,6 +743,7 @@ jobs:
       source_run: ${{ steps.decide.outputs.source_run }}
       skip_macos: ${{ steps.decide.outputs.skip_macos }}
       skip_db: ${{ steps.decide.outputs.skip_db }}
+      skip_ui: ${{ steps.decide.outputs.skip_ui }}
       record: ${{ steps.decide.outputs.record }}
       message: ${{ steps.decide.outputs.message }}
     steps:
@@ -771,7 +779,7 @@ jobs:
       SUPABASE_CLI_VERSION: 2.115.0
       DB_IMAGE_REGISTRY: public.ecr.aws
     steps:
-      # LS-350：同 tree 沿用／harness-only 略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
+      # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
         if: needs.ci-dedup.outputs.skip_db == 'true'
         env:
@@ -960,13 +968,17 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # LS-683：lint 改在 ubuntu 跑官方 SwiftLint 容器，不佔 macOS runner（實跑只要 0.4 分，卻常排隊 15–57 分後被丟棄）。
+  # 等價性實測（0.65.1，macOS brew 版 vs 本容器）：全 repo `--strict` 皆 0 違規；換成刻意收緊的設定逼出 42,161 條違規，
+  # 兩邊逐行相同；257 條規則的啟用表相同；唯一啟用且用 SourceKit 的 statement_position 兩邊都抓得到。
+  # 映像以 digest 釘住；升版時一起改註解的版本，並重做上面的比對（push gate 用本機 brew 版）。
   lint:
     needs: ci-dedup
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # LS-350：同 tree 沿用／harness-only 略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
+      # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
         if: needs.ci-dedup.outputs.skip_macos == 'true'
         env:
@@ -984,18 +996,30 @@ jobs:
             echo "無 Swift 檔，略過"
             exit 0
           fi
-          brew install swiftlint
-          swiftlint lint --strict
+          img="ghcr.io/realm/swiftlint@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057"   # 0.65.1
+          for i in 1 2 3; do
+            docker pull -q "$img" && break
+            [ "$i" -lt 3 ] || { echo "::error::拉不到 SwiftLint 映像（環境性，請 rerun）"; exit 1; }
+            sleep $((i * 20))
+          done
+          docker run --rm -v "$PWD:/work" -w /work "$img" lint --strict
 
   # LS-385：UITests（點擊目標 gate）已拆到 ci-ui job，這裡剩 XcodeGen 漂移／Build & Test（單元測試）／Release 編譯，
   # 約 13 分；timeout-minutes 從範圍 1 止血的 75 回到 50（patrol「ci job 耗時 ≥40 分」⚠＝逼近上限的預警）。
   ci:
     needs: ci-dedup
     if: ${{ !cancelled() }}
+    # LS-683 macOS 名額：帳號上限 5 台（GitHub 文件，Free／Pro／Team 同值），但 12-25 實測常只給 3 台，排隊的 job 約 15 分後就可能被
+    # GitHub 丟棄（annotation「not acquired by Runner」）。所以全 repo 只放 3 個 macOS job 出去搶，其餘在 concurrency 佇列等（不會被丟）。
+    # 三個名額依實跑中位數分配：1＝ci 11＋ci-ui-2 42 分、2＝ci-ui-3 43＋archive 4 分、3＝ci-ui-1 27＋ci-ipad 20 分。
+    # queue: max＝先進先出、最多排 100 個（預設只留一個 pending，會取消別的 run）。不需要 macOS 時落在只屬於本 run 的組，不排隊。
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'ci') || 'macos-slot-1' }}
+      queue: max
     runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 50
     steps:
-      # LS-350：同 tree 沿用／harness-only 略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
+      # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
         if: needs.ci-dedup.outputs.skip_macos == 'true'
         env:
@@ -1234,16 +1258,23 @@ jobs:
     needs: ci-dedup
     if: ${{ !cancelled() }}
     name: ci-ui-${{ matrix.shard }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && format('ci-nomac-{0}-{1}', github.run_id, matrix.shard) || format('macos-slot-{0}', matrix.slot) }}
+      queue: max
+    runs-on: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
+        include:   # macOS 名額分配（LS-683，見 ci job）
+          - {shard: 1, slot: 3}
+          - {shard: 2, slot: 1}
+          - {shard: 3, slot: 2}
     steps:
-      # LS-350：同 tree 沿用／harness-only 略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
+      # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
-        if: needs.ci-dedup.outputs.skip_macos == 'true'
+        if: needs.ci-dedup.outputs.skip_ui == 'true'
         env:
           MODE: ${{ needs.ci-dedup.outputs.mode }}
           MSG: ${{ needs.ci-dedup.outputs.message }}
@@ -1252,12 +1283,12 @@ jobs:
           [ "$MODE" != blocked ]
       # full history：觸發判定要對 PR 的 base ref 做 git diff（同 ci job 的 LS-95 merge-review R1 m3）。
       - uses: actions/checkout@v4
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         with:
           fetch-depth: 0
 
       - name: xcode-select（讀 .xcode-version 單一來源，同 ci job，LS-106）
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           pin="$(tr -d '[:space:]' < .xcode-version)"
           dev="/Applications/Xcode_${pin}.app/Contents/Developer"
@@ -1267,7 +1298,7 @@ jobs:
 
       - name: 點擊目標 gate＋UITests 分片（LS-95：≥44pt，長輩硬約束；LS-385 分片）
         id: tap_target_gate
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
@@ -1340,7 +1371,7 @@ jobs:
       # LS-257 的耗時列印（理由與 always() 取捨見 ci job 同名步驟），這裡印本片 LittleSproutUITests 的耗時——
       # 三片的數字並排看，就知道分配表是否失衡、該不該調分片數（LS-385）。
       - name: 印 test bundle 耗時（LittleSproutUITests 本片，LS-257／LS-385）
-        if: ${{ always() && needs.ci-dedup.outputs.skip_macos != 'true' }}
+        if: ${{ always() && needs.ci-dedup.outputs.skip_ui != 'true' }}
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
@@ -1362,12 +1393,15 @@ jobs:
   ci-ipad:
     needs: ci-dedup
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'ci-ipad') || 'macos-slot-3' }}
+      queue: max
+    runs-on: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 30
     steps:
-      # LS-350：同 tree 沿用／harness-only 略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
+      # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
-        if: needs.ci-dedup.outputs.skip_macos == 'true'
+        if: needs.ci-dedup.outputs.skip_ui == 'true'
         env:
           MODE: ${{ needs.ci-dedup.outputs.mode }}
           MSG: ${{ needs.ci-dedup.outputs.message }}
@@ -1375,12 +1409,12 @@ jobs:
           echo "$MSG"
           [ "$MODE" != blocked ]
       - uses: actions/checkout@v4
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         with:
           fetch-depth: 0
 
       - name: xcode-select（讀 .xcode-version 單一來源，同 ci job，LS-106）
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           pin="$(tr -d '[:space:]' < .xcode-version)"
           dev="/Applications/Xcode_${pin}.app/Contents/Developer"
@@ -1390,7 +1424,7 @@ jobs:
 
       - name: iPad 回歸測試（LS-209：機型 iPad Air 11-inch (M3)，測試清單由 scripts/gates/list-ipad-tests.sh 自動產生）
         id: ipad_test
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           if ! ls -d ./*.xcodeproj >/dev/null 2>&1 && ! ls -d ./*.xcworkspace >/dev/null 2>&1; then
             echo "::warning::尚未建立 Xcode 專案，略過（Phase 0-1 完成後生效）"
@@ -1483,10 +1517,14 @@ jobs:
   # LS-466（LS-25 子票）：iphoneos SDK archive 乾跑——Release 組態、generic/platform=iOS、不簽章，只確認
   # 真機 SDK 編得過、`release-version.sh` 注入的版本號設定可用（TestFlight 上傳前的前置保險）。
   # 不是 required check（protection-apply.sh 的 contexts 不含 archive，branch protection 不動）、
-  # 不進 ci-tree-record 的 needs：紅了只是提醒，不擋併入。跟 ci／ci-ipad 同樣吃 ci-dedup 的略過判定。
+  # 但在 ci-tree-record 的 needs 裡（LS-683）：PR 一併入就會取消還在排隊的 archive，若不算進去，同 tree 的 push run 會沿用快取、
+  # archive 從頭到尾沒跑過。紅了只是提醒，不擋併入。跟 ci／ci-ipad 同樣吃 ci-dedup 的略過判定。
   archive:
     needs: ci-dedup
     if: ${{ !cancelled() }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'archive') || 'macos-slot-2' }}
+      queue: max
     runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 30
     steps:
@@ -1532,9 +1570,9 @@ jobs:
   # 這兩個 job **永遠建立 check-run**（沒有 job 層 if——job 被 skipped 時 promote.sh 拒收、純 iOS PR 也不能被卡住），
   # 無 android 相關變更時由下面的「判定是否需要跑」step 設 run=false，其餘 step 全部跳過 → job success（同 ci-dedup 的早退精神，但
   # 判定在 step 層、不靠 needs）。
-  # 路徑過濾：pull_request 只在 diff 含 android/**、.jdk-version／.android-api／.gradle-version 或本檔時實跑，
-  # 其餘印「略過」仍 success；push／dispatch 一律實跑（ubuntu 成本低，寧可多跑，且 promote.sh 查的是 push 到 test／main 的 SHA）。
-  # diff 取不到時 files 為空 → 保守實跑。JDK 版本讀 .jdk-version（單一來源），Gradle 快取由 setup-gradle 管。
+  # 路徑過濾：pull_request 由 scripts/gates/ci-path-scope.sh --platform android 判定（LS-683；exit 3 才略過，其餘照跑），
+  # 略過時仍 success；push／dispatch 一律實跑（ubuntu 成本低，寧可多跑，且 promote.sh 查的是 push 到 test／main 的 SHA）。
+  # JDK 版本讀 .jdk-version（單一來源），Gradle 快取由 setup-gradle 管。
   android-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -1552,13 +1590,11 @@ jobs:
         run: |
           run=true
           if [ "$EVENT" = pull_request ]; then
-            files=$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF...HEAD") || files=
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -Eq '^(android/|\.jdk-version$|\.android-api$|\.gradle-version$|\.github/workflows/ci\.yml$)'; then
-              run=false
-            fi
+            rc=0; bash scripts/gates/ci-path-scope.sh --platform android --base "origin/$BASE_REF" || rc=$?
+            if [ "$rc" -eq 3 ]; then run=false; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          if [ "$run" = true ]; then echo "→ android-lint：執行"; else echo "→ android-lint：略過（本 PR 未動 android/**、釘住檔、ci.yml）"; fi
+          if [ "$run" = true ]; then echo "→ android-lint：執行"; else echo "→ android-lint：略過（判定見上一行）"; fi
       - uses: actions/setup-java@v4
         if: steps.scope.outputs.run == 'true'
         with:
@@ -1597,13 +1633,11 @@ jobs:
         run: |
           run=true
           if [ "$EVENT" = pull_request ]; then
-            files=$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF...HEAD") || files=
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -Eq '^(android/|\.jdk-version$|\.android-api$|\.gradle-version$|\.github/workflows/ci\.yml$)'; then
-              run=false
-            fi
+            rc=0; bash scripts/gates/ci-path-scope.sh --platform android --base "origin/$BASE_REF" || rc=$?
+            if [ "$rc" -eq 3 ]; then run=false; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          if [ "$run" = true ]; then echo "→ android-unit：執行"; else echo "→ android-unit：略過（本 PR 未動 android/**、釘住檔、ci.yml）"; fi
+          if [ "$run" = true ]; then echo "→ android-unit：執行"; else echo "→ android-unit：略過（判定見上一行）"; fi
       - uses: actions/setup-java@v4
         if: steps.scope.outputs.run == 'true'
         with:
@@ -1651,13 +1685,11 @@ jobs:
         run: |
           run=true
           if [ "$EVENT" = pull_request ]; then
-            files=$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF...HEAD") || files=
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -Eq '^(android/|\.jdk-version$|\.android-api$|\.gradle-version$|\.github/workflows/ci\.yml$)'; then
-              run=false
-            fi
+            rc=0; bash scripts/gates/ci-path-scope.sh --platform android --base "origin/$BASE_REF" || rc=$?
+            if [ "$rc" -eq 3 ]; then run=false; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          if [ "$run" = true ]; then echo "→ android-connected：執行"; else echo "→ android-connected：略過（本 PR 未動 android/**、釘住檔、ci.yml）"; fi
+          if [ "$run" = true ]; then echo "→ android-connected：執行"; else echo "→ android-connected：略過（判定見上一行）"; fi
       - uses: actions/setup-java@v4
         if: steps.scope.outputs.run == 'true'
         with:
@@ -1770,13 +1802,13 @@ jobs:
           retention-days: 7
 
   # LS-350：登記 tree 快取——只在「完整 run」（ci-dedup mode=full 且 record=true：push／dispatch，或 PR 且
-  # ui-test-trigger 判定要跑 UITests）且 db／lint／ci／ci-ui（matrix 全片，LS-385）／ci-ipad 全 success 時，上傳名為 ci-tree-<tree> 的
+  # ui-test-trigger 判定要跑 UITests）且 db／lint／ci／ci-ui（matrix 全片，LS-385）／ci-ipad／archive（LS-683）全 success 時，上傳名為 ci-tree-<tree> 的
   # artifact；之後同 tree 的 run（FF 晉升、空 merge commit、PR 併入後 base 未動的 development merge commit）由
   # ci-dedup 查到即沿用。沿用 run 本身不再登記（mode=hit）。本 job 不是 required check，skipped 無妨。
   # retention 14 天：晉升鏈（PR → development → test → main）通常一兩天內走完，過期只代表多跑一次，不影響正確性。
   ci-tree-record:
-    needs: [ci-dedup, db, lint, ci, ci-ui, ci-ipad]
-    if: ${{ !cancelled() && needs.ci-dedup.outputs.mode == 'full' && needs.ci-dedup.outputs.record == 'true' && needs.db.result == 'success' && needs.lint.result == 'success' && needs.ci.result == 'success' && needs.ci-ui.result == 'success' && needs.ci-ipad.result == 'success' }}
+    needs: [ci-dedup, db, lint, ci, ci-ui, ci-ipad, archive]
+    if: ${{ !cancelled() && needs.ci-dedup.outputs.mode == 'full' && needs.ci-dedup.outputs.record == 'true' && needs.db.result == 'success' && needs.lint.result == 'success' && needs.ci.result == 'success' && needs.ci-ui.result == 'success' && needs.ci-ipad.result == 'success' && needs.archive.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

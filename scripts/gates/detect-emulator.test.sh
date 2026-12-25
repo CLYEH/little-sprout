@@ -185,6 +185,10 @@ RN=$(mkrepo LS-130); rm "$RN/.android-api"
 run "$RN" --
 expect_exit 1 "$rc" "⑬b 缺 .android-api → exit 1"
 
+# ⑬c LS-683：avdmanager 不讀 stdin 就成功結束，不得誤判成建 AVD 失敗（原本 `echo no |` 在 pipefail 下偶發 EPIPE）。
+# 時序不可控，改驗寫法：建 AVD 那行不得再把 stdin 接成管線
+if grep -vE '^[[:space:]]*#' "$R1/scripts/gates/detect-emulator.sh" | grep -E '\|[[:space:]]*"\$avdmanager"' >/dev/null; then fail "⑬c 不得用管線餵 avdmanager 的 stdin（pipefail＋EPIPE 誤判）"; else ok "⑬c avdmanager 的 stdin 不走管線"; fi
+
 # ⑭ 併發：兩個 worktree 同時起機，alloc 鎖讓它們挑到不同 port（fake emulator 延遲註冊 1 秒，沒有鎖時兩邊都會看到 5554 空著）
 race() {  # race <腳本根目錄> → 設 p1 p2（兩邊挑到的 serial）
   reset_state

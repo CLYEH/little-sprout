@@ -5,8 +5,7 @@
 # ③ harness＋Swift 混改→不略過。另補：harness-only→略過、harness-only 但動到 ci.yml→不略過、dispatch 在保護分支
 # →強制全跑（即使快取有）、dispatch 在工作分支→blocked、gh 失敗→照跑、過期 artifact 不算、PR 且 UI 觸發判定略過
 # →record=false、參數錯 exit 2。
-# mutation：key 改成 commit sha（HEAD）→ ① 必翻成未命中；混改判定改成「任一 harness 即略過」→ ③b 必翻成略過；
-# 不可略過清單拿掉 docs/legal／.swift → R1 M1 兩夾具必翻成略過。
+# mutation：key 改成 commit sha（HEAD）→ ① 必翻成未命中。路徑規則自己的 mutation 在 ci-path-scope.test.sh（LS-683）。
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -113,21 +112,22 @@ pr_case mixed scripts/ops/x.sh LittleSprout/A.swift
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "③ 混改：mode=full（不略過）" || fail=1
 expect_has "$outs" "skip_macos=false" "③ 混改：skip_macos=false" || fail=1
-expect_has "$out" "非 harness-only（含 LittleSprout/A.swift）" "③ 混改：點名非 harness 檔" || fail=1
+expect_has "$out" "相關路徑 LittleSprout/A.swift" "③ 混改：點名相關檔" || fail=1
 expect_has "$outs" "record=true" "③ 混改含 Swift：UI 觸發判定要跑→完整集合可登記" || fail=1
+expect_has "$outs" "skip_ui=false" "③ 混改含 Swift：ci-ui／ci-ipad 要跑" || fail=1
 
-# ③b 混改（非 Swift 的非 harness 檔：project.yml）→ 不略過。③ 的 Swift 檔自 R1 M1 起也會被不可略過清單的 .swift
-# 擋下（雙重保護），M2 要單獨證明「混改規則」本身，所以用這個不含 .swift 的夾具
+# ③b 混改（非 Swift 的 iOS 檔：project.yml）→ 不略過
 pr_case mixed2 scripts/ops/x.sh project.yml
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "③b 混改（project.yml）：mode=full（不略過）" || fail=1
-expect_has "$out" "非 harness-only（含 project.yml）" "③b 混改：點名非 harness 檔" || fail=1
+expect_has "$out" "相關路徑 project.yml" "③b 混改：點名相關檔" || fail=1
 
 # harness-only → 略過 macOS，db 照跑
 pr_case harness scripts/ops/x.sh docs/d.md CLAUDE.md .claude/agents/a.md
 run "$checker" --event pull_request --base main
-expect_has "$outs" "mode=harness-skip" "harness-only：mode=harness-skip" || fail=1
+expect_has "$outs" "mode=path-skip" "harness-only：mode=path-skip" || fail=1
 expect_has "$outs" "skip_macos=true" "harness-only：skip_macos=true" || fail=1
+expect_has "$outs" "skip_ui=true" "harness-only：skip_ui 跟著 true" || fail=1
 expect_has "$outs" "skip_db=false" "harness-only：db 照跑" || fail=1
 expect_has "$outs" "record=false" "harness-only：不登記" || fail=1
 
@@ -135,29 +135,29 @@ expect_has "$outs" "record=false" "harness-only：不登記" || fail=1
 pr_case mech scripts/ops/x.sh .github/workflows/ci.yml
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "機制檔：不略過" || fail=1
-expect_has "$out" "不可略過檔 .github/workflows/ci.yml" "機制檔：點名" || fail=1
+expect_has "$out" "相關路徑 .github/workflows/ci.yml" "機制檔：點名" || fail=1
 expect_has "$outs" "record=false" "機制檔：PR 無 UI 變更→非完整集合不登記" || fail=1
 
 # LS-385：只動分片腳本（ci-ui job 在 macOS 上執行它）→ 不略過，否則分片機制改壞的 PR 走 harness-skip、ci-ui 不跑就綠
 pr_case shards scripts/gates/ui-test-shards.sh
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "機制檔（ui-test-shards.sh）：不略過" || fail=1
-expect_has "$out" "不可略過檔 scripts/gates/ui-test-shards.sh" "機制檔（ui-test-shards.sh）：點名" || fail=1
+expect_has "$out" "相關路徑 scripts/gates/ui-test-shards.sh" "機制檔（ui-test-shards.sh）：點名" || fail=1
 
 # R1 M1：harness 目錄下但 macOS job 會讀到的檔 → 不略過
 pr_case legal docs/legal/terms-of-service.md
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "不可略過：docs/legal/ 改動不略過（app bundle＋LegalMarkdownDocumentTests）" || fail=1
-expect_has "$out" "不可略過檔 docs/legal/terms-of-service.md" "不可略過：點名 docs/legal 檔" || fail=1
+expect_has "$out" "相關路徑 docs/legal/terms-of-service.md" "不可略過：點名 docs/legal 檔" || fail=1
 pr_case swift scripts/ops/review-demo-genvideo.swift docs/d.md
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "不可略過：scripts/ 下的 .swift 不略過（swiftlint --strict 範圍）" || fail=1
-expect_has "$out" "不可略過檔 scripts/ops/review-demo-genvideo.swift" "不可略過：點名 .swift 檔" || fail=1
+expect_has "$out" "相關路徑 scripts/ops/review-demo-genvideo.swift" "不可略過：點名 .swift 檔" || fail=1
 
 # LS-477：android/** 與三個釘住檔視同 harness（macOS job 不讀）→ Android-only PR 略過 macOS；混 iOS 路徑則不略過
 pr_case android android/app/src/main/kotlin/A.kt android/gradle/libs.versions.toml .android-api .jdk-version .gradle-version
 run "$checker" --event pull_request --base main
-expect_has "$outs" "mode=harness-skip" "Android-only（android/** ＋三個釘住檔）：mode=harness-skip" || fail=1
+expect_has "$outs" "mode=path-skip" "Android-only（android/** ＋三個釘住檔）：mode=path-skip" || fail=1
 expect_has "$outs" "skip_macos=true" "Android-only：skip_macos=true" || fail=1
 expect_has "$outs" "skip_db=false" "Android-only：db 照跑" || fail=1
 pr_case android-mixed android/app/src/main/kotlin/A.kt LittleSprout/Views/B.swift
@@ -165,16 +165,50 @@ run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "Android＋iOS 混改：不略過" || fail=1
 pr_case android-mixed2 android/app/src/main/kotlin/A.kt project.yml
 run "$checker" --event pull_request --base main
-expect_has "$out" "非 harness-only（含 project.yml）" "Android＋project.yml 混改：點名非 harness 檔" || fail=1
+expect_has "$out" "相關路徑 project.yml" "Android＋project.yml 混改：點名相關檔" || fail=1
 pr_case android-lookalike androidx/foo.txt
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "鄰近路徑 androidx/ 不算 android/（前綴比對含斜線）" || fail=1
+
+# LS-683：設計稿-only（#677 的形狀）→ 略過；路徑判定腳本壞掉／拿不到 diff → 照全跑
+pr_case design design/evidence/LS-1-r1-overflow.json docs/design-proposals/x.pen
+run "$checker" --event pull_request --base main
+expect_has "$outs" "mode=path-skip" "設計稿-only：mode=path-skip" || fail=1
+run "$checker" --event pull_request --base no-such-ref
+expect_exit 0 "$rc" "拿不到 diff：exit 0" || fail=1
+expect_has "$outs" "skip_macos=false" "拿不到 diff：照全跑" || fail=1
+expect_has "$outs" "record=false" "拿不到 diff：不登記" || fail=1
+# push 不套路徑過濾：同一個設計稿-only tree 以 push 事件判定仍全跑
+run "$checker" --event push --ref refs/heads/development
+expect_has "$outs" "skip_macos=false" "push：設計稿-only 也全跑" || fail=1
 
 # 非 harness、非 UI（supabase/）→ 全跑但不登記
 pr_case db supabase/migrations/1.sql
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "supabase-only：全跑" || fail=1
 expect_has "$outs" "record=false" "supabase-only：UI 判定略過→不登記" || fail=1
+expect_has "$outs" "skip_macos=false" "supabase-only：ci／archive 仍在 macOS 跑" || fail=1
+expect_has "$outs" "skip_ui=true" "supabase-only：ci-ui／ci-ipad 不借 macOS（LS-683）" || fail=1
+# skip_ui 不得比 ci.yml 內 ci-ui／ci-ipad 自己的判定更寬：那兩條 regex 認得的每一個檔，這裡都必須 skip_ui=false
+hits=$(grep -oE "_job_diff\" \| grep -E -m1 '[^']+'" "${root}/.github/workflows/ci.yml" | sed "s/.*-m1 '//; s/'$//")
+[ "$(grep -c . <<<"$hits")" -eq 2 ] || fail "ci.yml 內 ci-ui／ci-ipad 的機制檔判定應有 2 條（形狀變了，對帳失效）"
+mechs=$(cd "$root" && git ls-files | grep -E "$(paste -sd'|' - <<<"$hits")")
+[ "$(grep -c . <<<"$mechs")" -ge 7 ] || fail "機制檔對帳只撈到：${mechs}"
+i=0
+while IFS= read -r f; do
+  i=$((i + 1)); pr_case "uimech$i" "$f"
+  run "$checker" --event pull_request --base main
+  expect_has "$outs" "skip_ui=false" "ci-ui／ci-ipad 機制檔 ${f}：skip_ui=false" || fail=1
+done <<<"$mechs"
+run "$checker" --event push --ref refs/heads/development
+expect_has "$outs" "skip_ui=false" "push：ci-ui／ci-ipad 照跑" || fail=1
+
+# LS-683 R1 m2：hit 會略過 archive，所以登記快取必須以 archive 成功為條件（needs 與 if 都要有）
+rec=$(awk '/^  ci-tree-record:/{p=1} p' "${root}/.github/workflows/ci.yml")
+for j in db lint ci ci-ui ci-ipad archive; do
+  expect_has "$rec" "needs.${j}.result == 'success'" "ci-tree-record 條件含 ${j}" || fail=1
+  if grep -E '^    needs:' <<<"$rec" | tr -d '[],' | tr ' ' '\n' | grep -xF "$j" >/dev/null; then ok "ci-tree-record needs 含 ${j}"; else fail "ci-tree-record needs 缺 ${j}"; fi
+done
 
 # 參數錯
 run "$checker" --event bogus
@@ -183,8 +217,8 @@ run "$checker" --event pull_request
 expect_exit 2 "$rc" "參數錯：PR 缺 --base exit 2" || fail=1
 
 # ---- mutation ----
-# mutant 放 $work/gates/，旁邊擺一份 ui-test-trigger.sh（checker 以自身目錄找它），不在 repo 內留檔
-mkdir -p "${work}/gates"; cp "${root}/scripts/gates/ui-test-trigger.sh" "${work}/gates/"
+# mutant 放 $work/gates/，旁邊擺一份 ui-test-trigger.sh 與 ci-path-scope.sh（checker 以自身目錄找它們），不在 repo 內留檔
+mkdir -p "${work}/gates"; cp "${root}/scripts/gates/ui-test-trigger.sh" "${root}/scripts/gates/ci-path-scope.sh" "${work}/gates/"
 mut="${work}/gates/ci-cache-check.sh"
 # M1：key 改成 commit sha → ① 空 commit 必翻成未命中
 sed '/# CI-CACHE-KEY$/s/HEAD\^{tree}/HEAD/' "$checker" > "$mut"
@@ -193,30 +227,6 @@ git -C "$repo" checkout -q main; git -C "$repo" reset -q --hard "$base_sha"
 git -C "$repo" commit -q --allow-empty -m empty2
 run "$mut" --event push --ref refs/heads/test
 expect_not_has "$outs" "mode=hit" "M1 key 改 commit sha：① 翻成未命中（證明 ① 釘住 tree key）" || fail=1
-# M2：混改判定改「任一 harness 即略過」→ ③ 必翻成略過
-sed '/# CI-CACHE-MIXED$/s/grep -Ev "\$harness"/grep -E "^$"/' "$checker" > "$mut"
-if ! grep -q 'grep -E "^\$" | grep -m1' "$mut"; then fail "M2 mutant 沒建成（CI-CACHE-MIXED 行形狀變了）"; fi
-git -C "$repo" checkout -q pr-mixed2
-run "$mut" --event pull_request --base main
-expect_has "$outs" "mode=harness-skip" "M2 混改判定放寬：③b 翻成略過（證明 ③b 釘住混改規則）" || fail=1
-
-# M3：不可略過清單拿掉 docs/legal 與 .swift → 兩個 R1 M1 夾具必翻成略過
-sed '/# CI-CACHE-MECH$/s/|docs\/legal\/\.\*|\.\*\\\.swift)/)/' "$checker" > "$mut"
-if grep -q 'docs/legal' <(grep 'CI-CACHE-MECH$' "$mut"); then fail "M3 mutant 沒建成（CI-CACHE-MECH 行形狀變了）"; fi
-git -C "$repo" checkout -q pr-legal
-run "$mut" --event pull_request --base main
-expect_has "$outs" "mode=harness-skip" "M3 拿掉 docs/legal：legal 夾具翻成略過（證明夾具釘住該規則）" || fail=1
-git -C "$repo" checkout -q pr-swift
-run "$mut" --event pull_request --base main
-expect_has "$outs" "mode=harness-skip" "M3 拿掉 .swift：swift 夾具翻成略過（證明夾具釘住該規則）" || fail=1
-
-# M4（LS-477）：harness 清單拿掉 android/ 與三個釘住檔 → Android-only 夾具必翻成 mode=full（證明夾具釘住該規則）
-sed '/# CI-CACHE-HARNESS$/s/|android\/|\\\.jdk-version\$|\\\.android-api\$|\\\.gradle-version\$)/)/' "$checker" > "$mut"
-if grep -q 'android/' <(grep 'CI-CACHE-HARNESS$' "$mut"); then fail "M4 mutant 沒建成（CI-CACHE-HARNESS 行形狀變了）"; fi
-git -C "$repo" checkout -q pr-android
-run "$mut" --event pull_request --base main
-expect_has "$outs" "mode=full" "M4 拿掉 android/ 與釘住檔：Android-only 夾具翻成 mode=full（證明夾具釘住該規則）" || fail=1
-
 if [ "$fail" -ne 0 ]; then
   echo "✗ ci-cache-check.test.sh：有失敗" >&2
   exit 1
