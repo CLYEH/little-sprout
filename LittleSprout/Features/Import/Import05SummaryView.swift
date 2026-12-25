@@ -127,9 +127,9 @@ struct Import05SummaryView: View {
                 HStack(spacing: AppSpacing.label) {
                     Image(systemName: "checkmark.circle.fill").appIconFrame(.large).foregroundStyle(Color.lsSuccess)
                     VStack(alignment: .leading, spacing: 0) {
-                        // 05 R2（LS-251 Notes「字級」段）：成功統計數字改用 $fs-display（與失敗
-                        // 統計不對稱設計，主角數字要認得出主角）。
-                        Text("\(count) 張").appNumericFont(.display, weight: .bold)
+                        // 05 R2（LS-251 Notes「字級」段）：成功統計數字是主角（與失敗統計不對稱），
+                        // 用大數值級距 `.figure`。
+                        Text("\(count) 張").appNumericFont(.figure, weight: .bold)
                             .foregroundStyle(Color.lsTextPrimary)
                         Text("已成功匯入").appFont(.note).foregroundStyle(Color.lsTextSecondary)
                     }

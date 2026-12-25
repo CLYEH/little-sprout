@@ -40,6 +40,7 @@ struct ForkView: View {
     @State var isSigningOut = false
     @State var signOutErrorMessage: String?
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -193,7 +194,7 @@ struct ForkView: View {
                 .appIconFrame(.medium)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, AppSpacing.controlPaddingCTA)
+        .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
         // LS-462（LS-454 C1a #3）：卡底列補 `PrimaryButton.minHeight` 下限；整張卡是 Button，這裡不換元件。
         .frame(minHeight: PrimaryButton.minHeight)
         .primaryButtonSurface(Rectangle())

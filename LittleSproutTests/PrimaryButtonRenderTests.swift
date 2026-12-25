@@ -30,7 +30,7 @@ final class PrimaryButtonRenderTests: XCTestCase {
 
     /// 主鈕文字要渲染成 semibold（稿 600）：墨量與同字級 semibold 參考文字一致，且與 bold／regular 分得開。
     /// 墨量＝每像素與底色亮度差的總和；字重越重筆畫越粗、總量越大，與字形位置的次像素偏移無關。
-    func test_label_rendersBold() throws {
+    func test_label_rendersSemibold() throws {
         let primary = try inkOfPrimaryButton()
         let bold = try inkOfReferenceLabel(weight: .bold)
         let semibold = try inkOfReferenceLabel(weight: .semibold)

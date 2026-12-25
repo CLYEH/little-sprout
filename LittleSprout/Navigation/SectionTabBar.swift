@@ -7,7 +7,8 @@ import SwiftUI
 /// 選中＝`accent` icon＋粗體標籤＋指示條；未選中＝`text-secondary`、指示條透明（保留高度，切換不跳動）。
 ///
 /// 標籤字級跟著 Dynamic Type 到 AX2 為止：稿面 AX3 是兩字標籤 40pt，本 app 的「時間軸」三字放進四分之一
-/// 螢幕寬，AX2（33pt）是四顆能維持同一字級的上限；更大字級由長按的 large content viewer 補足。
+/// 螢幕寬，AX2（33pt）在 375pt 以上四顆能維持同一字級（320pt 寬時只有「時間軸」會再縮）；更大字級由
+/// 長按的 large content viewer 補足。
 struct SectionTabBar: View {
     @Binding var selection: AppSection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

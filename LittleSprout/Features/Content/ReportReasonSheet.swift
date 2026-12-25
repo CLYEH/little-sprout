@@ -130,7 +130,7 @@ struct ReportReasonSheet: View {
         } label: {
             Text("取消")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .disabled(isSubmitting)
@@ -142,7 +142,7 @@ struct ReportReasonSheet: View {
         } label: {
             Text("關閉")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
     }

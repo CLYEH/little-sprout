@@ -108,7 +108,7 @@ enum WelcomeButtonTitle {
 
 /// `cmp/Button Secondary`（`o9DR9i`）：白底、深玫瑰字、`control-line` 外框——次要動作樣式，不是停用
 /// 樣式（Handoff Notes 通用節「全稿『看起來不能用』掃描」）。`isDimmed` 對應 01b 登入中時
-/// Google／Email 鍵轉 `$surface-2` 的暫時態，不是永久的 disabled 視覺語彙。
+/// Google／Email 鍵轉灰的暫時態，不是永久的 disabled 視覺語彙。
 ///
 /// 字級／字重：預設照稿 `XggYA`（`.body` 半粗 600，LS-450／LS-449 C1a），全 app 其餘呼叫端吃預設。
 /// 歡迎頁登入三鈕是具名豁免（tokens.md 具名豁免⑦）：官方 `SignInWithAppleButton` 不開放自訂字型
@@ -140,7 +140,7 @@ struct SecondaryButton: View {
             .padding(.horizontal, 20)
             .frame(minHeight: minHeight)
         }
-        .secondaryButtonSurface(fill: isDimmed ? Color.lsSurface2 : Color.lsSurface)
+        .secondaryButtonSurface(isDimmed: isDimmed)
         .disabled(isDimmed)
     }
 }
@@ -172,7 +172,7 @@ struct GoogleSignInButton: View {
         }
         .foregroundStyle(Color.lsGoogleForeground)
         .background(
-            isDimmed ? Color.lsSurface2 : Color.lsGoogleBackground,
+            isDimmed ? Color.lsBackground : Color.lsGoogleBackground,
             in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
         )
         .overlay(

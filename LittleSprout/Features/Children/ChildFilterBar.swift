@@ -90,7 +90,11 @@ struct ChildFilterBar: View {
     private func segment(child: Child, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: AppSpacing.tight) {
-                ChildAvatarView(name: child.name, size: 28, avatarURL: childrenStore.avatarURL(for: child))
+                // 軌道是 `surface-2`、選中段是 `surface`：圓底跟著取另一色。
+                ChildAvatarView(
+                    name: child.name, size: 28, avatarURL: childrenStore.avatarURL(for: child),
+                    sitsOnTint: !isSelected
+                )
                 Text(child.name)
                     .appFont(.body, weight: .semibold)
                     .foregroundStyle(isSelected ? Color.lsTextPrimary : Color.lsTextSecondary)
@@ -187,7 +191,10 @@ struct ChildFilterBar: View {
     private func menuRow(child: Child, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: AppSpacing.label) {
-                ChildAvatarView(name: child.name, size: 28, avatarURL: childrenStore.avatarURL(for: child))
+                ChildAvatarView(
+                    name: child.name, size: 28, avatarURL: childrenStore.avatarURL(for: child),
+                    sitsOnTint: isSelected
+                )
                 Text(child.name)
                     .appFont(.body, weight: isSelected ? .bold : .semibold)
                     .foregroundStyle(Color.lsTextPrimary)

@@ -18,10 +18,12 @@ extension View {
     }
 
     /// `cmp/Button Secondary`（`o9DR9i`）：白底、深玫瑰字、1pt `control-line` 外框。
-    func secondaryButtonSurface(fill: Color = .lsSurface) -> some View {
+    /// `isDimmed`（暫時不可按）：畫面底色、`text-secondary` 字、`border` 細框——不能用柔粉系，否則
+    /// 看起來像主鈕。
+    func secondaryButtonSurface(isDimmed: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-        return foregroundStyle(Color.lsAccent)
-            .background(fill, in: shape)
-            .overlay(shape.strokeBorder(Color.lsControlLine, lineWidth: 1))
+        return foregroundStyle(isDimmed ? Color.lsTextSecondary : Color.lsAccent)
+            .background(isDimmed ? Color.lsBackground : Color.lsSurface, in: shape)
+            .overlay(shape.strokeBorder(isDimmed ? Color.lsBorder : Color.lsControlLine, lineWidth: 1))
     }
 }

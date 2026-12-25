@@ -35,6 +35,8 @@ extension Color {
     static let lsPaperShadow = Color("paper-shadow")
     static let lsPhotoCorner = Color("photo-corner")
     static let lsPhotoDim = Color("photo-dim")
+    /// 照片上的徽章墊底（配 `lsOnPhoto` 白字）：畫在照片上的東西不隨外觀反轉，所以是固定的黑、不掛 Color Set。
+    static let lsPhotoScrim = Color.black.opacity(0.75)
     static let lsPrimaryFill = Color("primary-fill")
     static let lsPrintInk = Color("print-ink")
     static let lsPrintInkSecondary = Color("print-ink-secondary")

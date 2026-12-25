@@ -106,6 +106,7 @@ struct FoodFamilyPhotoPickerSheet: View {
                     Task { await load() }
                 } label: {
                     Text("重新載入").appFont(.body, weight: .semibold).frame(minHeight: 48)
+                        .foregroundStyle(Color.lsAccent)
                 }
             }
             .foregroundStyle(Color.lsTextPrimary)
@@ -198,7 +199,7 @@ struct FoodFamilyPhotoPickerSheet: View {
             } label: {
                 Text("取消")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }

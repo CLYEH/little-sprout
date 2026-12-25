@@ -128,7 +128,7 @@ struct MustTransferOwnershipFirstView: View {
         } label: {
             Text("返回設定")
                 .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextPrimary)
+                .foregroundStyle(Color.lsAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, AppSpacing.controlPaddingMedium)
                 .frame(minHeight: 48)

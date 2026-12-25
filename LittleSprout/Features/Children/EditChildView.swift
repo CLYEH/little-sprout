@@ -249,7 +249,7 @@ struct EditChildView: View {
             } label: {
                 Text("取消")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsAccent)
                     .frame(maxWidth: .infinity)
                     // R1（模擬器實測抓到）：`$ctl-pad-tap` 量出來只有 39pt 高，低於 44pt
                     // 下限，同 `CreateChildView` 之後再說鈕的理由。
@@ -347,7 +347,7 @@ private struct DeleteChildSheet: View {
                 } label: {
                     Text("取消")
                         .appFont(.body, weight: .semibold)
-                        .foregroundStyle(Color.lsTextPrimary)
+                        .foregroundStyle(Color.lsAccent)
                         .frame(maxWidth: .infinity)
                         // R1（模擬器實測抓到）：同上，`$ctl-pad-tap` 撐不到 44pt。
                         .padding(.vertical, AppSpacing.controlPaddingMedium)

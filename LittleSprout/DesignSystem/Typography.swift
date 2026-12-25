@@ -11,6 +11,8 @@ import SwiftUI
 enum AppFontToken {
     /// 22pt，畫面標題（`cmp/Nav Header` `xA9mr`），每畫面最多 1 個。
     case display
+    /// 26pt，食物名稱與大數值（提案「成長大數值／食物名稱 26」）。
+    case figure
     /// 22pt，唯一主卡或區塊標題。
     case lead
     /// 17pt，正文／按鈕標籤／欄位值／清單列。
@@ -29,6 +31,7 @@ enum AppFontToken {
 
     var size: CGFloat {
         switch self {
+        case .figure: 26
         case .display, .lead: 22
         case .body, .note: 17
         case .meta: 13
@@ -39,6 +42,7 @@ enum AppFontToken {
 
     var relativeStyle: Font.TextStyle {
         switch self {
+        case .figure: .title
         case .display, .lead: .title2
         case .body, .note: .body
         case .meta: .footnote
@@ -58,7 +62,7 @@ enum AppFontToken {
     var maxScaledSize: CGFloat? {
         switch self {
         case .code: 72
-        case .display, .lead, .body, .note, .meta, .otp: nil
+        case .display, .figure, .lead, .body, .note, .meta, .otp: nil
         }
     }
 

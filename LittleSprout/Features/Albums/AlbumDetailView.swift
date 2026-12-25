@@ -253,6 +253,7 @@ struct AlbumDetailView: View {
             } label: {
                 Text("重新載入")
                     .appFont(.body, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
                     .padding(.vertical, AppSpacing.item)
                     .padding(.horizontal, AppSpacing.item)
                     .contentShape(Rectangle())

@@ -235,7 +235,7 @@ struct DiaryEditorView: View {
                 Image(systemName: "chevron.left")
                 Text("取消").appFont(.body, weight: .bold)
             }
-            .foregroundStyle(Color.lsTextPrimary)
+            .foregroundStyle(Color.lsAccent)
             // R1（模擬器實測抓到）：工具列自訂 Button 不會像系統預設返回鈕那樣自動撐出 44pt
             // 熱區——`frame(minHeight:)` 在 ToolbarItem 內對量測結果沒有效果（nav bar 用自己的
             // intrinsic content size 決定 bar button 高度，忽略內層 frame 的 minHeight）。改用
@@ -262,6 +262,7 @@ struct DiaryEditorView: View {
 struct DiaryDatePickerSheet: View {
     @Binding var selection: Date
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: AppSpacing.block) {
@@ -283,7 +284,7 @@ struct DiaryDatePickerSheet: View {
                 Text("完成")
                     .appFont(.body, weight: .bold)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppSpacing.controlPaddingCTA)
+                    .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
                     .frame(minHeight: 48)
                     .secondaryButtonSurface()
                     .contentShape(Rectangle())
