@@ -82,10 +82,11 @@ final class EntryFlowUITests: XCTestCase {
         XCTAssertGreaterThan(signOut.frame.minY, app.windows.firstMatch.frame.height * 0.8, "「登出」釘在底部")
 
         cardTitle.tap()
-        app.images["家人在客廳裡團聚的合照"].tap()
         XCTAssertFalse(
-            app.buttons["送出加入申請"].waitForExistence(timeout: 2), "點卡片的照片或標題不該導頁（D2a：卡內獨立按鈕）"
+            app.buttons["送出加入申請"].waitForExistence(timeout: 2), "點卡片標題不該導頁（D2a：卡內獨立按鈕）"
         )
+        app.images["家人在客廳裡團聚的合照"].tap()
+        XCTAssertFalse(app.buttons["送出加入申請"].waitForExistence(timeout: 2), "點卡片照片不該導頁（D2a）")
         join.tap()
         XCTAssertTrue(app.buttons["送出加入申請"].waitForExistence(timeout: 5), "卡內「輸入邀請碼」鈕要進邀請碼頁")
     }
