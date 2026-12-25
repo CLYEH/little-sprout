@@ -94,6 +94,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.compose.ui.test.junit4) // LS-679：Robolectric 上跑元件測試（src/testDebug）
 
     // LS-478：instrumented 測試（TapTargetGateTest、QaDriver）。ui-test-manifest 提供 createComposeRule 要啟動的 ComponentActivity。
     debugImplementation(libs.compose.ui.test.manifest)

@@ -38,7 +38,10 @@ import java.util.UUID
  * 除錯用登入面板（LS-479）：純文字按鈕，只為手動驗證資料層——不是產品畫面、不對 .pen、不進 tap-target 登記。
  */
 @Composable
-fun DebugAuthPanel(viewModel: DebugAuthViewModel) {
+fun DebugAuthPanel(
+    viewModel: DebugAuthViewModel,
+    onOpenGallery: () -> Unit,
+) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     Column(
         modifier =
@@ -51,6 +54,7 @@ fun DebugAuthPanel(viewModel: DebugAuthViewModel) {
     ) {
         Text("Sprout Day — 除錯登入面板", style = MaterialTheme.typography.titleMedium)
         Text(authLine(ui.auth), modifier = Modifier.testTag("auth-state"))
+        DebugButton("元件預覽", true, "open-gallery", onOpenGallery)
         SignInSection(viewModel, enabled = !ui.busy)
         FamilySection(viewModel, ui, enabled = !ui.busy)
         UploadSection(viewModel, ui, enabled = !ui.busy)
