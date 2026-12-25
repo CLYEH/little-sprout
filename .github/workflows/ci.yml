@@ -36,9 +36,10 @@ jobs:
   # head_ref 為空、自然不跑；純檔案比對與自測 step 兩種事件都跑。
   rules:
     runs-on: ubuntu-latest
-    # LS-207 R2（fd783f6c F1）：10 分鐘上限太緊——實測本 job 已跑到 370s（step 9／13 兩支自測）；15 分鐘（900s）
-    # 留出實際餘裕。
-    timeout-minutes: 15
+    # LS-207 R2（fd783f6c F1）：10 分鐘上限太緊，當時實測 370s 改 15 分鐘。LS-513：自測逐票累加後 15 分鐘也不夠——
+    # development 的 run 51708150369 實測「Gate 腳本自測」484s、「Ops 腳本自測」跑了 417s 仍未完（跑到一半撞 900s 上限
+    # 整個 job 被取消，後面的 Migration／Design／.pen gate 全部沒跑）。改 30 分鐘；撞上限＝該拆平行，不是再加。
+    timeout-minutes: 30
     # LS-123：核可標記改認使用者本人的 PR comment——approval-comment-check.sh 以 gh api 讀 issue comments，
     # GITHUB_TOKEN 要有 issues／pull-requests 的讀權（repo 預設 token 是受限模式時只有 contents: read，讀 comment
     # 會 403「Resource not accessible by integration」）；其餘一律唯讀，本 job 沒有任何寫入。
@@ -1028,6 +1029,10 @@ jobs:
       # 前饋規則「改 project.yml 須重跑 xcodegen 一併 commit」的機械 gate（§7）；
       # 生成物 byte-identical（LS-5 review 實證），不會 flaky。反向漂移（GUI 改
       # .xcodeproj 沒回填 project.yml）同樣會被抓到。
+      # LS-513：XcodeGen 版本釘在 `.xcodegen-version`（第 1 行版本、第 2 行官方 release `xcodegen.zip` 的 sha256）。
+      # 此前 `brew install xcodegen` 裝當下最新版——2.49.1 對同一份 project.yml 多寫 `LastUpgradeCheck = 1600` 與
+      # scheme 的 `buildArchitectures`，沒有人改 project.yml 這一步也紅（development run 51708150369）。
+      # 升版：改 `.xcodegen-version` 兩行＋本機裝同版重跑 `xcodegen generate` 一併 commit。
       - name: XcodeGen 漂移檢查（project.yml ↔ .xcodeproj）
         if: needs.ci-dedup.outputs.skip_macos != 'true'
         run: |
@@ -1035,8 +1040,13 @@ jobs:
             echo "無 project.yml，略過"
             exit 0
           fi
-          brew install xcodegen
-          xcodegen generate
+          xg_ver=$(sed -n 1p .xcodegen-version)
+          xg_sha=$(sed -n 2p .xcodegen-version)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/${xg_ver}/xcodegen.zip"
+          echo "${xg_sha}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           # LS-10：先 git add -A 再對 staged 內容 diff，涵蓋 xcodegen 產生的全新
           # untracked 檔（例如新 target 的 .xcscheme）。單純 `git diff --exit-code`
           # 只比對「已追蹤檔案」的工作目錄與 index 差異，看不到全新的 untracked

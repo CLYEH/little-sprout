@@ -141,9 +141,10 @@ elif [ -f project.yml ]; then
     echo "✗ push gate：repo 內有 project.yml 但未安裝 xcodegen（brew install xcodegen）。" >&2
     exit 1
   fi
-  # CI 用 `brew install xcodegen` 裝當下最新版、未鎖版號，沒有固定值可比對——只印本機版本供人判斷，
-  # 不擋（版本差異若真的造成產物不同，會直接反映在下面的 diff 結果上）。
-  echo "→ push gate：本機 xcodegen（$(xcodegen --version 2>/dev/null | tr '\n' ' ')）；CI 以 brew install xcodegen 裝當下最新版、未鎖版號，可能不同" >&2
+  # LS-513：CI 用 `.xcodegen-version` 釘住的版本——本機版本不同只印提醒、不擋（版本差異若真的造成產物不同，
+  # 會直接反映在下面的 diff 結果上；那時先把本機裝成釘住的版本再判斷是不是真的漂移）。
+  xg_pin=$(sed -n 1p .xcodegen-version 2>/dev/null || true)
+  echo "→ push gate：本機 xcodegen（$(xcodegen --version 2>/dev/null | tr '\n' ' ')）；CI 釘 ${xg_pin:-（無 .xcodegen-version）}——不同版本的產物可能不同" >&2
   xg_work=$(mktemp -d)
   # R1 I5：ln -s 中途失敗（set -e）或 Ctrl-C 時暫存目錄先前不會被清掉——trap 一設好就涵蓋接下來
   # 所有離開路徑；成功路徑結尾用 `trap - EXIT` 收掉，讓後面 section 2 的模擬器 shutdown trap
