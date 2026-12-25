@@ -233,6 +233,19 @@ reset_all
 out="$(GH_RERUN_EXIT=1 GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1" bash "$script" development test 2>&1)"; rc=$?
 if [ "$rc" -eq 3 ] && [ ! -s "$PROMOTE_LOG" ]; then echo "✓ ⑨ rerun 真的失敗 → exit 3、不 promote"; else echo "✗ ⑨ 應 exit 3 且不 promote（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
+# ---- ⑪ LS-682：rerun 失敗、之後查 run 狀態也失敗（空輸出）→ 不得當成「別處已補跑」續等 ----
+reset_all
+: > "$work/fixtures/empty.json"
+out="$(GH_RERUN_EXIT=1 GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1 $work/fixtures/empty.json" bash "$script" development test 2>&1)"; rc=$?
+if [ "$rc" -eq 3 ] && ! grep -qF '已由別處補跑' <<<"$out"; then echo "✓ ⑪ 狀態查不到 → exit 3、不續等"; else echo "✗ ⑪ 應 exit 3 且不續等（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+has '⑪ 印查不到狀態' "$out" 'run 狀態：查不到'
+# mutation：拿掉「空字串」判斷 → 同一樣本翻成續等
+sed 's/if \[ -z "\${restat}" \] || /if /' "$script" > "$work/mut.sh"
+if cmp -s "$script" "$work/mut.sh"; then echo "✗ ⑪ mutant 沒建成" >&2; fail=1; fi
+rm -rf "$GH_STATE_DIR"; mkdir -p "$GH_STATE_DIR"
+out="$(GH_RERUN_EXIT=1 GH_RUN_LIST_JSON="$work/list-f.json" GH_RUN_JSON_SEQUENCE="$f1 $work/fixtures/empty.json" bash "$work/mut.sh" development test 2>&1)"
+has '⑪ mutant：拿掉空值判斷 → 誤判已補跑（證明樣本真的踩到）' "$out" '已由別處補跑'
+
 # ---- ⑩ LS-683：名額制下 run 要等超過 60 分（這裡 150 次輪詢後才完成）→ 仍要等到 ----
 reset_all
 seq150=$(for _ in $(seq 150); do printf '%s ' "$f2"; done)
