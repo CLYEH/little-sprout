@@ -1,8 +1,8 @@
 #!/bin/bash
 # large-file-read-guard.sh／large_file_read_guard.py 自測（LS-239 範圍 2；R2 merge-review R1
 # B1/M1/M2 修正後重寫）。CI rules job 每個 PR 都跑。「前饋必有反饋」對 gate 本身也適用：若
-# (a) 身分判斷（agent_id）、(b) tasks/*.output 有界／無界判斷、(c) 大檔＋無 offset/limit 判斷、
-# (d) 圖片／PDF 排除任一退化，這裡會紅。同 pretool.test.sh／background-bash-guard.test.sh 的
+# (a) 身分判斷（agent_id）、(b) tasks/*.output 有界／無界判斷任一退化，這裡會紅；LS-513 移除
+# 「大檔一律委派」規則後另釘「大檔無 offset/limit 也放行」（④），防該規則被悄悄加回來。同 pretool.test.sh 的
 # 慣例：純 bash 3.2，不用陣列／${var,,}。
 set -uo pipefail
 
@@ -31,8 +31,6 @@ tasks_output="$work/proj/tasks/abc123.output"
 printf '%s' "small enough" > "$tasks_output"
 big_png="$work/proj/big.png"
 head -c 20000 /dev/zero > "$big_png"
-big_pdf="$work/proj/BIG.PDF"
-head -c 20000 /dev/zero > "$big_pdf"
 dir_path="$work/proj"
 
 # ---- payload builders ----
@@ -134,16 +132,11 @@ expect '③f Read tasks/*.output limit="40"（deny，字串型別不採信）' 2
   "$(read_json_limit_raw "$tasks_output" '"40"')"
 
 # ============================================================
-# ④ M1：圖片／PDF 排除 H-LF(b)，不受 4 KB／offset／limit 規則約束
+# ④ LS-513：「大檔一律委派」規則已移除——非 tasks/*.output 的檔案不論大小、有無 offset／limit 一律放行
 # ============================================================
-expect '④a Read 大 .png 無 offset/limit（allow，圖片排除）' 0 "$(read_json "$big_png")"
-expect '④b Read 大 .PDF（大寫）無 offset/limit（allow，副檔名比對不分大小寫）' 0 "$(read_json "$big_pdf")"
-expect '④c 對照：Read 大 .txt 無 offset/limit（deny，非圖片仍套規則）' 2 "$(read_json "$big_file")"
-
-# ============================================================
-# ⑤ i5：Read 目錄不觸發大檔規則（不是一般檔案）
-# ============================================================
-expect '⑤a Read 目錄路徑（allow，非一般檔案，交給 Read 工具自己報錯）' 0 "$(read_json "$dir_path")"
+expect '④a 主 session Read 大 .txt 無 offset/limit（allow，大檔規則已移除）' 0 "$(read_json "$big_file")"
+expect '④b 主 session Read 大 .png 無 offset/limit（allow）' 0 "$(read_json "$big_png")"
+expect '④c 主 session Read 目錄路徑（allow，交給 Read 工具自己報錯）' 0 "$(read_json "$dir_path")"
 
 # ============================================================
 # ⑥ M2：身分判準改用 agent_id（不是 agent_type）
@@ -160,14 +153,14 @@ expect '⑥e Bash 側同樣看 agent_id（allow，subagent 裸 cat 也放行）'
 
 # ⑥f／⑥g 身分不明放行＋stderr（agent_id 存在但不可採信：空字串／非字串型別）
 errfile=$(mktemp)
-out=$(printf '%s' "$(read_json_agent_id '""' "$big_file")" | "$bash_bin" "$guard" 2>"$errfile")
+out=$(printf '%s' "$(read_json_agent_id '""' "$tasks_output")" | "$bash_bin" "$guard" 2>"$errfile")
 got=$?
 if [ "$got" -eq 0 ] && [ -z "$out" ] && grep -qF '無法採信' "$errfile"; then
   ok '⑥f 身分不明（agent_id 空字串）：allow 且 stderr 含「無法採信」註記'
 else
   bad "⑥f 應 allow＋stderr 註記（實得 exit ${got}，stdout=${out}，stderr=$(cat "$errfile"))"
 fi
-out=$(printf '%s' "$(read_json_agent_id '123' "$big_file")" | "$bash_bin" "$guard" 2>"$errfile")
+out=$(printf '%s' "$(read_json_agent_id '123' "$tasks_output")" | "$bash_bin" "$guard" 2>"$errfile")
 got=$?
 if [ "$got" -eq 0 ] && [ -z "$out" ] && grep -qF '無法採信' "$errfile"; then
   ok '⑥g 身分不明（agent_id 為數字非字串）：allow 且 stderr 含「無法採信」註記'
@@ -180,7 +173,6 @@ rm -f "$errfile"
 # ⑦ 其餘負樣本（沿用 R1，確認基本情境無回歸）
 # ============================================================
 expect '⑦a 主 session Read 小檔、無 offset／limit（allow）' 0 "$(read_json "$small_file")"
-expect '⑦b 主 session Read 大檔、帶 offset（allow，已限縮讀取範圍）' 0 "$(read_json "$big_file" 1)"
 expect '⑦c 主 session Read 不存在的檔案（allow，交給 Read 工具自己報錯）' 0 \
   "$(read_json "$work/nope-does-not-exist.txt")"
 expect '⑦d 非 Read／Bash 工具（Write，allow）' 0 \
@@ -207,7 +199,7 @@ out=$(printf '%s' "$(read_json "$small_file")" | PATH="$work/badpy:/usr/bin:/bin
 [ "$got" -eq 2 ] && case "$out" in *'"permissionDecision":"deny"'*) ok '⑧d python3 以異常 rc 結束（deny，fail-closed）' ;; *) bad "⑧d 應 deny：${out}" ;; esac || bad "⑧d 應 exit 2（實得 ${got}）"
 
 # ============================================================
-# ⑨ mutation：五組，逐一證明關鍵判斷確實是造成 allow/deny 的原因
+# ⑨ mutation：三組，逐一證明關鍵判斷確實是造成 allow/deny 的原因
 # ============================================================
 
 # ⑨a：拿掉身分判斷（agent_id 一律視為缺席）→ ⑥a（subagent）翻成 deny
@@ -244,56 +236,22 @@ else
 fi
 rm -rf "$mut2"
 
-# ⑨c：拿掉圖片／PDF 排除 → ④a（大 .png）翻成 deny
-mut3=$(mktemp -d)
-cp "$guard" "$engine_py" "${root}/scripts/hooks/pretool_engine.py" "$mut3/"
-anchor3=$(esc 'if ext in IMAGE_PDF_EXTS:')
-if ! grep -qF 'if ext in IMAGE_PDF_EXTS:' "$engine_py"; then
-  bad "⑨c mutation 錨點（圖片排除）不在 large_file_read_guard.py"
-else
-  sed "s/${anchor3}/if False:/" "$engine_py" > "$mut3/large_file_read_guard.py"
-  if ! diff -q "$engine_py" "$mut3/large_file_read_guard.py" >/dev/null 2>&1; then
-    expect '⑨c mutant：拿掉圖片排除後，④a（大 .png）變成 deny（原本的 allow 確由該判斷造成）' 2 \
-      "$(read_json "$big_png")" "$mut3/large-file-read-guard.sh"
-  else
-    bad '⑨c mutant 與原始檔完全相同（sed 未命中，mutation 測試本身無效）'
-  fi
-fi
-rm -rf "$mut3"
-
-# ⑨d：拿掉 Read 側 tasks/*.output 的 limit 上限判斷（一律放行）→ ③c（無 limit，應 deny）翻成 allow
+# ⑨c：拿掉 Read 側 tasks/*.output 的 limit 上限判斷（一律放行）→ ③c（無 limit，應 deny）翻成 allow
 mut4=$(mktemp -d)
 cp "$guard" "$engine_py" "${root}/scripts/hooks/pretool_engine.py" "$mut4/"
 anchor4=$(esc 'if _valid_bounded_limit(limit_val, TASKS_OUTPUT_LIMIT_MAX):')
 if ! grep -qF 'if _valid_bounded_limit(limit_val, TASKS_OUTPUT_LIMIT_MAX):' "$engine_py"; then
-  bad "⑨d mutation 錨點（tasks/*.output limit 上限）不在 large_file_read_guard.py"
+  bad "⑨c mutation 錨點（tasks/*.output limit 上限）不在 large_file_read_guard.py"
 else
   sed "s/${anchor4}/if True:/" "$engine_py" > "$mut4/large_file_read_guard.py"
   if ! diff -q "$engine_py" "$mut4/large_file_read_guard.py" >/dev/null 2>&1; then
-    expect '⑨d mutant：拿掉 tasks/*.output limit 上限後，③c（無 limit）變成 allow（原本的 deny 確由該判斷造成）' 0 \
+    expect '⑨c mutant：拿掉 tasks/*.output limit 上限後，③c（無 limit）變成 allow（原本的 deny 確由該判斷造成）' 0 \
       "$(read_json "$tasks_output")" "$mut4/large-file-read-guard.sh"
   else
-    bad '⑨d mutant 與原始檔完全相同（sed 未命中，mutation 測試本身無效）'
+    bad '⑨c mutant 與原始檔完全相同（sed 未命中，mutation 測試本身無效）'
   fi
 fi
 rm -rf "$mut4"
-
-# ⑨e：拿掉大檔＋無 offset/limit 判斷（H-LF(b)）→ ④c（大 .txt）翻成 allow
-mut5=$(mktemp -d)
-cp "$guard" "$engine_py" "${root}/scripts/hooks/pretool_engine.py" "$mut5/"
-anchor5=$(esc 'if _large_without_window(file_path, ti.get("offset"), ti.get("limit")):')
-if ! grep -qF 'if _large_without_window(file_path, ti.get("offset"), ti.get("limit")):' "$engine_py"; then
-  bad "⑨e mutation 錨點（大檔判斷）不在 large_file_read_guard.py"
-else
-  sed "s/${anchor5}/if False:/" "$engine_py" > "$mut5/large_file_read_guard.py"
-  if ! diff -q "$engine_py" "$mut5/large_file_read_guard.py" >/dev/null 2>&1; then
-    expect '⑨e mutant：拿掉大檔判斷後，④c（大 .txt）變成 allow（原本的 deny 確由該判斷造成）' 0 \
-      "$(read_json "$big_file")" "$mut5/large-file-read-guard.sh"
-  else
-    bad '⑨e mutant 與原始檔完全相同（sed 未命中，mutation 測試本身無效）'
-  fi
-fi
-rm -rf "$mut5"
 
 # ============================================================
 # ⑪ R3（merge-review R2 major＋m1）：chain 切分的兩個洞＋ls/stat 首段放行
@@ -368,7 +326,7 @@ fi
 rm -rf "$mut8"
 
 # ============================================================
-# ⑭ settings.json 接線斷言（只加不刪：既有三條 PreToolUse 仍在）
+# ⑭ settings.json 接線斷言（既有 pretool／main-checkout-guard 條目仍在）
 # ============================================================
 settings_json="${root}/.claude/settings.json"
 if [ -n "$real_jq" ]; then
@@ -396,14 +354,12 @@ esac
 if [ -n "$real_jq" ]; then
   old1=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep") | .hooks[0].command' "$settings_json" 2>/dev/null)
   old2=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash|Write|Edit|MultiEdit|NotebookEdit") | .hooks[0].command' "$settings_json" 2>/dev/null)
-  old3=$("$real_jq" -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[0].command' "$settings_json" 2>/dev/null)
   case "$old1" in *pretool.sh*) ok '⑭③ 既有 Bash|Read|Grep（pretool.sh）條目仍在' ;; *) bad "⑭③ pretool.sh 條目消失（實得：${old1}）" ;; esac
   case "$old2" in *main-checkout-guard.sh*) ok '⑭④ 既有 Bash|Write|Edit|MultiEdit|NotebookEdit（main-checkout-guard.sh）條目仍在' ;; *) bad "⑭④ main-checkout-guard.sh 條目消失（實得：${old2}）" ;; esac
-  case "$old3" in *background-bash-guard.sh*) ok '⑭⑤ 既有 Bash（background-bash-guard.sh）條目仍在' ;; *) bad "⑭⑤ background-bash-guard.sh 條目消失（實得：${old3}）" ;; esac
 else
   # LS-256（LS-96 池項 a7e9e910 i2）：jq 缺席不再靜默少跑——印 SKIP＋計數，收工總結帶出來
-  echo "SKIP 3 組（無 jq）：⑭③–⑭⑤ settings.json 既有三條 PreToolUse 接線斷言未跑"
-  skipped=$((skipped + 3))
+  echo "SKIP 2 組（無 jq）：⑭③–⑭④ settings.json 既有兩條 PreToolUse 接線斷言未跑"
+  skipped=$((skipped + 2))
 fi
 
 rm -rf "$work"
