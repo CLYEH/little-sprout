@@ -20,7 +20,7 @@ final class EntryFlowContrastUITests: XCTestCase {
     func testWelcome_contrast() {
         assertReadable(.welcome) { app in [
             app.images["萌芽日記"], app.staticTexts["給家人的私密相簿"], app.staticTexts["只有你邀請的家人看得到"].firstMatch,
-            appleButton(app), app.buttons["透過 Google 帳戶繼續操作"], app.buttons["使用 Email 登入"],
+            app.appleSignInButton, app.buttons["透過 Google 帳戶繼續操作"], app.buttons["使用 Email 登入"],
             app.buttons["以帳號密碼登入"], app.staticTexts["登入即表示你同意"], app.links["《使用條款》"]
         ] }
     }
@@ -96,11 +96,6 @@ final class EntryFlowContrastUITests: XCTestCase {
         let app = TapTargetMeasurement.launch(screen)
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app
-    }
-
-    /// 官方 `.continue` 鈕的標籤由系統給（zh-Hant：「透過 Apple 繼續」，空白寫法不固定）。
-    private func appleButton(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label MATCHES %@", "透過\\s?Apple\\s?繼續")).firstMatch
     }
 
     private func assertReadable(

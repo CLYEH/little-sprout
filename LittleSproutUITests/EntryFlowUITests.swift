@@ -1,5 +1,13 @@
 import XCTest
 
+@MainActor
+extension XCUIApplication {
+    /// 官方 `.continue` 鈕的標籤由系統給（zh-Hant：「透過 Apple 繼續」，空白寫法不固定）。
+    var appleSignInButton: XCUIElement {
+        buttons.matching(NSPredicate(format: "label MATCHES %@", "透過\\s?Apple\\s?繼續")).firstMatch
+    }
+}
+
 /// LS-685：進入流程照柔粉提案重做版面後的結構測試（對比測試在 `EntryFlowContrastUITests`）。畫面經 `TapTargetGateHarness` 直接啟動
 /// （`.preview()` store，不打網路）。
 @MainActor
@@ -16,7 +24,7 @@ final class EntryFlowUITests: XCTestCase {
 
     func testWelcome_layout() {
         let app = launch(.welcome)
-        let apple = appleButton(app)
+        let apple = app.appleSignInButton
         let google = app.buttons["透過 Google 帳戶繼續操作"]
         let email = app.buttons["使用 Email 登入"]
         assertTopToBottom([
@@ -151,7 +159,7 @@ final class EntryFlowUITests: XCTestCase {
 
     func testLargestTextSize_contentDoesNotOverlap() {
         let screens: [(TapTargetGateScreenName, (XCUIApplication) -> [XCUIElement])] = [
-            (.welcome, { [$0.images["萌芽日記"], $0.staticTexts["給家人的私密相簿"], self.appleButton($0),
+            (.welcome, { [$0.images["萌芽日記"], $0.staticTexts["給家人的私密相簿"], $0.appleSignInButton,
                           $0.buttons["透過 Google 帳戶繼續操作"], $0.buttons["使用 Email 登入"],
                           $0.links["《使用條款》"], $0.links["《隱私權政策》"]] }),
             (.emailSignIn, { [$0.staticTexts["用 Email 登入"], $0.staticTexts["Email 地址"], $0.textFields.firstMatch] }),
@@ -210,11 +218,6 @@ final class EntryFlowUITests: XCTestCase {
     }
 
     // MARK: - helpers
-
-    /// 官方 `.continue` 鈕的標籤由系統給（zh-Hant：「透過 Apple 繼續」，空白寫法不固定）。
-    private func appleButton(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label MATCHES %@", "透過\\s?Apple\\s?繼續")).firstMatch
-    }
 
     private func launch(
         _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL"
