@@ -1517,7 +1517,8 @@ jobs:
   # LS-466（LS-25 子票）：iphoneos SDK archive 乾跑——Release 組態、generic/platform=iOS、不簽章，只確認
   # 真機 SDK 編得過、`release-version.sh` 注入的版本號設定可用（TestFlight 上傳前的前置保險）。
   # 不是 required check（protection-apply.sh 的 contexts 不含 archive，branch protection 不動）、
-  # 不進 ci-tree-record 的 needs：紅了只是提醒，不擋併入。跟 ci／ci-ipad 同樣吃 ci-dedup 的略過判定。
+  # 但在 ci-tree-record 的 needs 裡（LS-683）：PR 一併入就會取消還在排隊的 archive，若不算進去，同 tree 的 push run 會沿用快取、
+  # archive 從頭到尾沒跑過。紅了只是提醒，不擋併入。跟 ci／ci-ipad 同樣吃 ci-dedup 的略過判定。
   archive:
     needs: ci-dedup
     if: ${{ !cancelled() }}
@@ -1801,13 +1802,13 @@ jobs:
           retention-days: 7
 
   # LS-350：登記 tree 快取——只在「完整 run」（ci-dedup mode=full 且 record=true：push／dispatch，或 PR 且
-  # ui-test-trigger 判定要跑 UITests）且 db／lint／ci／ci-ui（matrix 全片，LS-385）／ci-ipad 全 success 時，上傳名為 ci-tree-<tree> 的
+  # ui-test-trigger 判定要跑 UITests）且 db／lint／ci／ci-ui（matrix 全片，LS-385）／ci-ipad／archive（LS-683）全 success 時，上傳名為 ci-tree-<tree> 的
   # artifact；之後同 tree 的 run（FF 晉升、空 merge commit、PR 併入後 base 未動的 development merge commit）由
   # ci-dedup 查到即沿用。沿用 run 本身不再登記（mode=hit）。本 job 不是 required check，skipped 無妨。
   # retention 14 天：晉升鏈（PR → development → test → main）通常一兩天內走完，過期只代表多跑一次，不影響正確性。
   ci-tree-record:
-    needs: [ci-dedup, db, lint, ci, ci-ui, ci-ipad]
-    if: ${{ !cancelled() && needs.ci-dedup.outputs.mode == 'full' && needs.ci-dedup.outputs.record == 'true' && needs.db.result == 'success' && needs.lint.result == 'success' && needs.ci.result == 'success' && needs.ci-ui.result == 'success' && needs.ci-ipad.result == 'success' }}
+    needs: [ci-dedup, db, lint, ci, ci-ui, ci-ipad, archive]
+    if: ${{ !cancelled() && needs.ci-dedup.outputs.mode == 'full' && needs.ci-dedup.outputs.record == 'true' && needs.db.result == 'success' && needs.lint.result == 'success' && needs.ci.result == 'success' && needs.ci-ui.result == 'success' && needs.ci-ipad.result == 'success' && needs.archive.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

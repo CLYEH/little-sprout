@@ -42,6 +42,16 @@ both "workflow 兩邊都跑" 0 0 .github/workflows/release-build-dispatch.yml
 both "貼紙進 app bundle" 0 3 design/food-stickers/stickers/rice.png
 both "docs/legal 進 app bundle" 0 3 docs/legal/terms-of-service.md
 both "scripts/ 下的 .swift（swiftlint 範圍）" 0 3 scripts/ops/x.swift
+# 清單逐項：每一類相關路徑各一個單檔樣本——這些檔都在已知清單裡，從相關清單漏掉就會變成略過（merge-review R1 m1）
+for f in LittleSprout/a.json LittleSproutTests/a.json LittleSproutUITests/a.json LittleSprout.xcodeproj/project.pbxproj project.yml \
+         Config/Base.xcconfig .xcode-version .ios-runtime .xcodegen-version .swiftlint.yml docs/legal/privacy-policy.md design/food-stickers/a.png \
+         scripts/gates/ci-cache-check.sh scripts/gates/ci-path-scope.sh scripts/gates/tap-target-exemptions.txt; do
+  scope "$checker" ios "$f"; expect_exit 0 "$rc" "ios 清單逐項：${f}" || fail=1
+done
+for f in android/a.txt .jdk-version .android-api .gradle-version scripts/gates/ci-path-scope.sh; do
+  scope "$checker" android "$f"; expect_exit 0 "$rc" "android 清單逐項：${f}" || fail=1
+done
+for f in supabase/a.sql .github/workflows/a.yml; do both "兩平台清單逐項：${f}" 0 0 "$f"; done
 both "未知頂層目錄保守照跑" 0 0 docs/a.md newdir/a.txt
 both "前綴相近不算已知（androidx/）" 0 0 androidx/a.txt
 both "空清單照跑" 0 0 ""
@@ -107,6 +117,45 @@ mutant M3 '/^unknown=/s/=.*/=/'
 scope "$mut" ios newdir/a.txt; expect_exit 3 "$rc" "M3 拿掉未知路徑保守規則：翻成略過" || fail=1
 mutant M4 '/# CI-PATH-EMPTY$/d'
 scope "$mut" ios ""; expect_exit 3 "$rc" "M4 拿掉空清單規則：翻成略過" || fail=1
+# M7：相關清單的每一個選項逐一拿掉，至少一個上面的樣本必須翻成略過——新增清單項而沒補樣本也會在這裡紅
+alts() { python3 - "$checker" "$1" "$2" <<'PY'
+import re, sys
+src, tag, idx = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2], sys.argv[3]
+line = next(l for l in src.splitlines() if l.endswith("# " + tag))
+body = re.search(r"='\^\((.*)\)'", line).group(1)
+out, depth, cur = [], 0, ""           # 只在最外層的 | 切；內層 (a|b) 群組再各拆成單項
+for ch in body:
+    depth += (ch == "(") - (ch == ")")
+    if ch == "|" and depth == 0: out.append(cur); cur = ""
+    else: cur += ch
+out.append(cur)
+flat = []
+for o in out:
+    m = re.fullmatch(r"([^(]*)\(([^()]*)\)([^(?]*)", o)
+    flat += [m[1] + x + m[3] for x in m[2].split("|")] if m else [o]
+if idx == "count": print(len(flat)); sys.exit()
+i = int(idx); print(src.replace(line, line.replace(body, "|".join(flat[:i] + flat[i+1:]))), end=""); print(flat[i], file=sys.stderr)
+PY
+}
+sample_flips() {   # sample_flips <平台> <樣本…>：任一樣本在 $mut 下不再是「要跑」→ 0
+  local p=$1 f; shift
+  for f in "$@"; do scope "$mut" "$p" "$f"; [ "$rc" -eq 0 ] || return 0; done
+  return 1
+}
+ios_samples=(LittleSprout/a.json LittleSproutTests/a.json LittleSproutUITests/a.json LittleSprout.xcodeproj/project.pbxproj project.yml Config/Base.xcconfig
+  .xcode-version .ios-runtime .xcodegen-version .swiftlint.yml supabase/a.sql .github/workflows/a.yml docs/legal/privacy-policy.md design/food-stickers/a.png
+  scripts/ops/x.swift scripts/gates/{ci-cache-check,ci-path-scope,detect-simulator,stale-xcodebuild-check,ui-test-trigger,ui-test-shards,tap-target-check,list-ipad-tests,pick-ipad-runtime}.sh
+  scripts/gates/tap-target-exemptions.txt scripts/ops/release-version.sh)
+android_samples=(android/a.txt .jdk-version .android-api .gradle-version supabase/a.sql .github/workflows/a.yml scripts/gates/ci-path-scope.sh)
+for pair in "ios CI-PATH-IOS 20" "android CI-PATH-ANDROID 7"; do
+  read -r p tag min <<<"$pair"; n=$(alts "$tag" count)
+  [ "$n" -ge "$min" ] || fail "M7 ${p}：只拆出 ${n} 項（規則行形狀變了）"
+  for ((k = 0; k < n; k++)); do
+    item=$(alts "$tag" "$k" 2>&1 >"$mut")
+    if [ "$p" = ios ]; then sample_flips ios "${ios_samples[@]}"; else sample_flips android "${android_samples[@]}"; fi \
+      && ok "M7 ${p} 拿掉 ${item}：有樣本翻成略過" || fail "M7 ${p} 拿掉 ${item}：沒有樣本咬住"
+  done
+done
 mutant M5 '/# CI-PATH-ANDROID$/s/|supabase\///'
 scope "$mut" android supabase/a.sql; expect_exit 3 "$rc" "M5 android 拿掉 supabase/：翻成略過" || fail=1
 mutant M6 's/ --no-renames//'

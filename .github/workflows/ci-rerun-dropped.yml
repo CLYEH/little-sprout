@@ -1,6 +1,6 @@
 # LS-683：CI run 結束後，若有 job 因 GitHub 的 macOS runner 缺貨被丟棄（沒執行任何 step），自動補跑那些 job。
 # 判定與次數上限見 scripts/ci/rerun-dropped.sh。workflow_run 只認預設分支（main）上的本檔，晉升到 main 後才生效；
-# checkout 的也是預設分支，不執行 PR 的程式碼，所以可以給 actions: write。
+# checkout 的也是預設分支、從事件只取 run id，不執行 PR 的程式碼，所以可以給 actions: write。
 name: CI 補跑被丟棄的 job
 
 on:
@@ -12,6 +12,7 @@ permissions:
   actions: write
   checks: read
   contents: read
+  pull-requests: read   # 補跑前確認 PR 還開著、head 沒前進
 
 jobs:
   rerun-dropped:

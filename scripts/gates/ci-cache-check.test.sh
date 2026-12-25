@@ -203,6 +203,13 @@ done <<<"$mechs"
 run "$checker" --event push --ref refs/heads/development
 expect_has "$outs" "skip_ui=false" "push：ci-ui／ci-ipad 照跑" || fail=1
 
+# LS-683 R1 m2：hit 會略過 archive，所以登記快取必須以 archive 成功為條件（needs 與 if 都要有）
+rec=$(awk '/^  ci-tree-record:/{p=1} p' "${root}/.github/workflows/ci.yml")
+for j in db lint ci ci-ui ci-ipad archive; do
+  expect_has "$rec" "needs.${j}.result == 'success'" "ci-tree-record 條件含 ${j}" || fail=1
+  if grep -E '^    needs:' <<<"$rec" | tr -d '[],' | tr ' ' '\n' | grep -xF "$j" >/dev/null; then ok "ci-tree-record needs 含 ${j}"; else fail "ci-tree-record needs 缺 ${j}"; fi
+done
+
 # 參數錯
 run "$checker" --event bogus
 expect_exit 2 "$rc" "參數錯：--event 非法 exit 2" || fail=1

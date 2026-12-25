@@ -13,7 +13,7 @@
 #      dispatch 則會在 PR head SHA 貼一組缺 PR 上下文的同名 check-run、頂掉真 PR run（LS-139 R2 minor 1 的
 #      原顧慮）→ mode=blocked（下游 job 第一步 fail loud）。准許的 dispatch＝強制全跑（不查快取）。
 #   2. tree 快取：以 `git rev-parse HEAD^{tree}` 為 key，查 repo 內名為 `ci-tree-<tree>` 的未過期 artifact
-#      （ci.yml `ci-tree-record` job 只在「完整 run 且 db／lint／ci／ci-ipad 全 success」時上傳）。命中 →
+#      （ci.yml `ci-tree-record` job 只在「完整 run 且 db／lint／ci／ci-ui／ci-ipad／archive 全 success」時上傳）。命中 →
 #      mode=hit，印「沿用 run <id>（tree <sha>）」。FF 晉升（同 SHA）、空 merge commit、PR merge 後 base 未動的
 #      development merge commit（tree 等於 PR run 測過的 refs/pull/N/merge）都命中。
 #      為何用 artifact 而非 actions/cache 或 commit status：actions/cache 的讀取範圍限「本分支＋預設分支
