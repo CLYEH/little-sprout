@@ -282,6 +282,8 @@ jobs:
           # LS-186：db job 的 db reset 包裝（54322 port 綁定競態才重試一次；假 supabase／sleep 驗呼叫序列與 exit code，不碰容器）
           bash scripts/ci/db-reset-retry.test.sh || rc=1
           bash scripts/ci/db-start-retry.test.sh || rc=1
+          # LS-683：被 GitHub 丟棄的 macOS job 自動補跑（假 gh：只有丟棄→補跑／混真失敗→不補／手動取消→不補／次數上限＋mutation）
+          bash scripts/ci/rerun-dropped.test.sh || rc=1
           # LS-392：db job 映像快取的 docker load／save 包裝（假 docker 驗 hit／miss 兩路徑、只收 <registry>/supabase/*、
           # load／save 失敗降級 warning＋mutation：拿掉 registry 過濾）
           bash scripts/ci/db-image-cache.test.sh || rc=1
@@ -721,6 +723,8 @@ jobs:
   #   mode=hit          同 tree（git rev-parse HEAD^{tree}）已有完整全綠 run（ci-tree-<tree> artifact，見 ci-tree-record）
   #                     → db／lint／ci／ci-ipad 改在 ubuntu 上只印「沿用 run <id>（tree <sha>）」即 success
   #   mode=path-skip    PR diff 與 iOS 無關（ci-path-scope.sh --platform ios，LS-683）→ lint／ci／ci-ui／ci-ipad／archive 同上略過，db 照跑
+  #   skip_ui           ci-ui／ci-ipad 用：skip_macos，或本 PR 不需要跑 UITests（LS-683；這兩個 job 自己的判定照留，只是不再為了
+  #                     印一行「略過」去借一台 macOS runner）
   #   mode=blocked      workflow_dispatch 打在工作分支 → 各 job 第一步紅
   #   mode=full         其餘；workflow_dispatch（保護分支）一律 full＝強制全跑
   # 判定細節與「為何用 artifact 而非 actions/cache／commit status」見 scripts/gates/ci-cache-check.sh 檔頭。
@@ -739,6 +743,7 @@ jobs:
       source_run: ${{ steps.decide.outputs.source_run }}
       skip_macos: ${{ steps.decide.outputs.skip_macos }}
       skip_db: ${{ steps.decide.outputs.skip_db }}
+      skip_ui: ${{ steps.decide.outputs.skip_ui }}
       record: ${{ steps.decide.outputs.record }}
       message: ${{ steps.decide.outputs.message }}
     steps:
@@ -963,10 +968,14 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # LS-683：lint 改在 ubuntu 跑官方 SwiftLint 容器，不佔 macOS runner（實跑只要 0.4 分，卻常排隊 15–57 分後被丟棄）。
+  # 等價性實測（0.65.1，macOS brew 版 vs 本容器）：全 repo `--strict` 皆 0 違規；換成刻意收緊的設定逼出 42,161 條違規，
+  # 兩邊逐行相同；257 條規則的啟用表相同；唯一啟用且用 SourceKit 的 statement_position 兩邊都抓得到。
+  # 映像以 digest 釘住；升版時一起改註解的版本，並重做上面的比對（push gate 用本機 brew 版）。
   lint:
     needs: ci-dedup
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
@@ -987,14 +996,26 @@ jobs:
             echo "無 Swift 檔，略過"
             exit 0
           fi
-          brew install swiftlint
-          swiftlint lint --strict
+          img="ghcr.io/realm/swiftlint@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057"   # 0.65.1
+          for i in 1 2 3; do
+            docker pull -q "$img" && break
+            [ "$i" -lt 3 ] || { echo "::error::拉不到 SwiftLint 映像（環境性，請 rerun）"; exit 1; }
+            sleep $((i * 20))
+          done
+          docker run --rm -v "$PWD:/work" -w /work "$img" lint --strict
 
   # LS-385：UITests（點擊目標 gate）已拆到 ci-ui job，這裡剩 XcodeGen 漂移／Build & Test（單元測試）／Release 編譯，
   # 約 13 分；timeout-minutes 從範圍 1 止血的 75 回到 50（patrol「ci job 耗時 ≥40 分」⚠＝逼近上限的預警）。
   ci:
     needs: ci-dedup
     if: ${{ !cancelled() }}
+    # LS-683 macOS 名額：帳號上限 5 台（GitHub 文件，Free／Pro／Team 同值），但 12-25 實測常只給 3 台，排隊的 job 約 15 分後就可能被
+    # GitHub 丟棄（annotation「not acquired by Runner」）。所以全 repo 只放 3 個 macOS job 出去搶，其餘在 concurrency 佇列等（不會被丟）。
+    # 三個名額依實跑中位數分配：1＝ci 11＋ci-ui-2 42 分、2＝ci-ui-3 43＋archive 4 分、3＝ci-ui-1 27＋ci-ipad 20 分。
+    # queue: max＝先進先出、最多排 100 個（預設只留一個 pending，會取消別的 run）。不需要 macOS 時落在只屬於本 run 的組，不排隊。
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'ci') || 'macos-slot-1' }}
+      queue: max
     runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 50
     steps:
@@ -1237,16 +1258,23 @@ jobs:
     needs: ci-dedup
     if: ${{ !cancelled() }}
     name: ci-ui-${{ matrix.shard }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && format('ci-nomac-{0}-{1}', github.run_id, matrix.shard) || format('macos-slot-{0}', matrix.slot) }}
+      queue: max
+    runs-on: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
+        include:   # macOS 名額分配（LS-683，見 ci job）
+          - {shard: 1, slot: 3}
+          - {shard: 2, slot: 1}
+          - {shard: 3, slot: 2}
     steps:
       # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
-        if: needs.ci-dedup.outputs.skip_macos == 'true'
+        if: needs.ci-dedup.outputs.skip_ui == 'true'
         env:
           MODE: ${{ needs.ci-dedup.outputs.mode }}
           MSG: ${{ needs.ci-dedup.outputs.message }}
@@ -1255,12 +1283,12 @@ jobs:
           [ "$MODE" != blocked ]
       # full history：觸發判定要對 PR 的 base ref 做 git diff（同 ci job 的 LS-95 merge-review R1 m3）。
       - uses: actions/checkout@v4
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         with:
           fetch-depth: 0
 
       - name: xcode-select（讀 .xcode-version 單一來源，同 ci job，LS-106）
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           pin="$(tr -d '[:space:]' < .xcode-version)"
           dev="/Applications/Xcode_${pin}.app/Contents/Developer"
@@ -1270,7 +1298,7 @@ jobs:
 
       - name: 點擊目標 gate＋UITests 分片（LS-95：≥44pt，長輩硬約束；LS-385 分片）
         id: tap_target_gate
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
@@ -1343,7 +1371,7 @@ jobs:
       # LS-257 的耗時列印（理由與 always() 取捨見 ci job 同名步驟），這裡印本片 LittleSproutUITests 的耗時——
       # 三片的數字並排看，就知道分配表是否失衡、該不該調分片數（LS-385）。
       - name: 印 test bundle 耗時（LittleSproutUITests 本片，LS-257／LS-385）
-        if: ${{ always() && needs.ci-dedup.outputs.skip_macos != 'true' }}
+        if: ${{ always() && needs.ci-dedup.outputs.skip_ui != 'true' }}
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
@@ -1365,12 +1393,15 @@ jobs:
   ci-ipad:
     needs: ci-dedup
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'ci-ipad') || 'macos-slot-3' }}
+      queue: max
+    runs-on: ${{ needs.ci-dedup.outputs.skip_ui == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 30
     steps:
       # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
-        if: needs.ci-dedup.outputs.skip_macos == 'true'
+        if: needs.ci-dedup.outputs.skip_ui == 'true'
         env:
           MODE: ${{ needs.ci-dedup.outputs.mode }}
           MSG: ${{ needs.ci-dedup.outputs.message }}
@@ -1378,12 +1409,12 @@ jobs:
           echo "$MSG"
           [ "$MODE" != blocked ]
       - uses: actions/checkout@v4
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         with:
           fetch-depth: 0
 
       - name: xcode-select（讀 .xcode-version 單一來源，同 ci job，LS-106）
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           pin="$(tr -d '[:space:]' < .xcode-version)"
           dev="/Applications/Xcode_${pin}.app/Contents/Developer"
@@ -1393,7 +1424,7 @@ jobs:
 
       - name: iPad 回歸測試（LS-209：機型 iPad Air 11-inch (M3)，測試清單由 scripts/gates/list-ipad-tests.sh 自動產生）
         id: ipad_test
-        if: needs.ci-dedup.outputs.skip_macos != 'true'
+        if: needs.ci-dedup.outputs.skip_ui != 'true'
         run: |
           if ! ls -d ./*.xcodeproj >/dev/null 2>&1 && ! ls -d ./*.xcworkspace >/dev/null 2>&1; then
             echo "::warning::尚未建立 Xcode 專案，略過（Phase 0-1 完成後生效）"
@@ -1490,6 +1521,9 @@ jobs:
   archive:
     needs: ci-dedup
     if: ${{ !cancelled() }}
+    concurrency:
+      group: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'archive') || 'macos-slot-2' }}
+      queue: max
     runs-on: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 30
     steps:

@@ -114,6 +114,7 @@ expect_has "$outs" "mode=full" "③ 混改：mode=full（不略過）" || fail=1
 expect_has "$outs" "skip_macos=false" "③ 混改：skip_macos=false" || fail=1
 expect_has "$out" "相關路徑 LittleSprout/A.swift" "③ 混改：點名相關檔" || fail=1
 expect_has "$outs" "record=true" "③ 混改含 Swift：UI 觸發判定要跑→完整集合可登記" || fail=1
+expect_has "$outs" "skip_ui=false" "③ 混改含 Swift：ci-ui／ci-ipad 要跑" || fail=1
 
 # ③b 混改（非 Swift 的 iOS 檔：project.yml）→ 不略過
 pr_case mixed2 scripts/ops/x.sh project.yml
@@ -126,6 +127,7 @@ pr_case harness scripts/ops/x.sh docs/d.md CLAUDE.md .claude/agents/a.md
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=path-skip" "harness-only：mode=path-skip" || fail=1
 expect_has "$outs" "skip_macos=true" "harness-only：skip_macos=true" || fail=1
+expect_has "$outs" "skip_ui=true" "harness-only：skip_ui 跟著 true" || fail=1
 expect_has "$outs" "skip_db=false" "harness-only：db 照跑" || fail=1
 expect_has "$outs" "record=false" "harness-only：不登記" || fail=1
 
@@ -185,6 +187,21 @@ pr_case db supabase/migrations/1.sql
 run "$checker" --event pull_request --base main
 expect_has "$outs" "mode=full" "supabase-only：全跑" || fail=1
 expect_has "$outs" "record=false" "supabase-only：UI 判定略過→不登記" || fail=1
+expect_has "$outs" "skip_macos=false" "supabase-only：ci／archive 仍在 macOS 跑" || fail=1
+expect_has "$outs" "skip_ui=true" "supabase-only：ci-ui／ci-ipad 不借 macOS（LS-683）" || fail=1
+# skip_ui 不得比 ci.yml 內 ci-ui／ci-ipad 自己的判定更寬：那兩條 regex 認得的每一個檔，這裡都必須 skip_ui=false
+hits=$(grep -oE "_job_diff\" \| grep -E -m1 '[^']+'" "${root}/.github/workflows/ci.yml" | sed "s/.*-m1 '//; s/'$//")
+[ "$(grep -c . <<<"$hits")" -eq 2 ] || fail "ci.yml 內 ci-ui／ci-ipad 的機制檔判定應有 2 條（形狀變了，對帳失效）"
+mechs=$(cd "$root" && git ls-files | grep -E "$(paste -sd'|' - <<<"$hits")")
+[ "$(grep -c . <<<"$mechs")" -ge 7 ] || fail "機制檔對帳只撈到：${mechs}"
+i=0
+while IFS= read -r f; do
+  i=$((i + 1)); pr_case "uimech$i" "$f"
+  run "$checker" --event pull_request --base main
+  expect_has "$outs" "skip_ui=false" "ci-ui／ci-ipad 機制檔 ${f}：skip_ui=false" || fail=1
+done <<<"$mechs"
+run "$checker" --event push --ref refs/heads/development
+expect_has "$outs" "skip_ui=false" "push：ci-ui／ci-ipad 照跑" || fail=1
 
 # 參數錯
 run "$checker" --event bogus

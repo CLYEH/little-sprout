@@ -123,6 +123,17 @@ expect_not_has "$cg" 'github.ref' "closed workflow：group 不含 github.ref" ||
 expect_has "$(grep -E '^  group:' "$ci")" "github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number)" "ci.yml：PR 用同一個 group" || fail=1
 expect_has "$(cat "$cancel")" "cancel-in-progress: true" "closed workflow：cancel-in-progress" || fail=1
 
+# ---- macOS 名額（LS-683）：每個用 macos-26 的 job 都要有 macos-slot 併發組＋queue: max ----
+# 漏掛一個，它就會跟其他 job 搶台數；少了 queue: max，GitHub 預設只留一個 pending、會取消別的 run 的 job。
+slots() {   # slots <ci.yml>：印「<job> ok｜bad」每個 macos-26 job 一行
+  awk '/^  [a-z][a-z-]*:$/ { flush(); job=$1; mac=slot=q=0 } /^    runs-on:.*macos-26/ {mac=1} /^      group:.*macos-slot-/ {slot=1} /^      queue: max$/ {q=1}
+       function flush() { if (job != "" && mac) print job, (slot && q ? "ok" : "bad") } END { flush() }' "$1"
+}
+got=$(slots "$ci" | tr '\n' ' ')
+if [ "$got" = "ci: ok ci-ui: ok ci-ipad: ok archive: ok " ]; then ok "macOS 名額：四個 macos-26 job 全在名額內"; else fail "macOS 名額對帳不符：${got}"; fi
+python3 -c "import sys;s=open(sys.argv[1]).read();open(sys.argv[2],'w').write(s.replace('      queue: max\n','',1))" "$ci" "${work}/noq.yml"
+expect_has "$(slots "${work}/noq.yml")" "ci: bad" "macOS 名額 mutant：拿掉 queue: max 會被抓到" || fail=1
+
 if [ "$fail" -ne 0 ]; then
   echo "✗ ci-path-scope.test.sh：有失敗" >&2
   exit 1
