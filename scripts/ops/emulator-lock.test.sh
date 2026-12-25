@@ -112,5 +112,23 @@ printf 'pid=%s\nstarted=%s\n' "$dead" "$(date +%s)" > "$EMULATOR_LOCK_ROOT/emula
 out=$(bash "$mut/emulator-lock.sh" --serial emulator-5566 --timeout 1 -- true 2>&1); rc=$?
 if [ "$rc" -eq 124 ]; then ok "⑨ mutant：拿掉 stale 判斷後死鎖案例逾時 124（⑤ 確由 is_stale 造成）"; else fail "⑨ mutant 應讓死鎖案例逾時（exit ${rc}）"; fi
 
+# ⑩ LS-683：mkdir 不互斥（uutils coreutils：搶輸也回 0）時仍須序列化。用假 mkdir 固定重現，不靠時序運氣
+shim="$work/shim"; mkdir -p "$shim"
+printf '#!/bin/bash\n/bin/mkdir "$@" 2>/dev/null\n[ -d "${!#}" ]\n' > "$shim/mkdir"; chmod +x "$shim/mkdir"
+serialize() {   # serialize <鎖腳本> <serial>：A 持鎖 1 秒、B 中途進來 → 順序放 $order
+  local a b; : > "$log"
+  PATH="$shim:$PATH" bash "$1" --serial "$2" -- bash -c "echo A-in >> '$log'; sleep 1; echo A-out >> '$log'" 2>/dev/null & a=$!
+  sleep 0.4
+  PATH="$shim:$PATH" bash "$1" --serial "$2" -- bash -c "echo B-in >> '$log'; echo B-out >> '$log'" 2>/dev/null & b=$!
+  wait "$a" "$b"; order=$(tr '\n' ' ' < "$log")
+}
+serialize "$lock_sh" emulator-5568
+if [ "$order" = "A-in A-out B-in B-out " ]; then ok "⑩ mkdir 不互斥時仍序列化（claim symlink）"; else fail "⑩ mkdir 不互斥時應仍序列化，實得：${order}"; fi
+if [ ! -d "$EMULATOR_LOCK_ROOT/emulator-lock-emulator-5568" ]; then ok "⑩ 跑完鎖目錄已釋放"; else fail "⑩ 鎖目錄殘留"; fi
+sed '/# LOCK-CLAIM$/s/ && ln -s .*claim" 2>\/dev\/null;/;/' "$lock_sh" > "$mut/noclaim.sh"
+if cmp -s "$lock_sh" "$mut/noclaim.sh"; then fail "⑩ mutant 沒建成（LOCK-CLAIM 行形狀變了）"; fi
+serialize "$mut/noclaim.sh" emulator-5570
+if [ "$order" = "A-in B-in B-out A-out " ]; then ok "⑩ mutant：拿掉 claim 後兩邊同時進臨界區（⑩ 確由 claim 造成）"; else fail "⑩ mutant 應讓兩邊同時進臨界區，實得：${order}"; fi
+
 if [ "$fail" -eq 0 ] && [ "${selftest_helpers_fail:-0}" -eq 0 ]; then echo "✓ emulator-lock 自測通過"; exit 0; fi
 exit 1
