@@ -23,7 +23,10 @@ case "$*" in
   *"/jobs?"*) cat "$W/jobs" ;;
   *"/pulls "*"state=open"*"head=me:feature/x"*) printf '%s' "${PR_HEAD-aaa111}" ;;
   *"/branches/feature/x "*) echo "${TIP:-aaa111}" ;;
-  *"/actions/runs/123 "*) printf '%s\t%s\t%s\taaa111\tfeature/x\tme\n' "${ATTEMPT:-1}" "${STATUS:-completed}" "${EVENT:-pull_request}" ;;
+  *"/actions/runs/123 "*)   # 用真 jq 跑腳本自己的 --jq（含時間差計算）
+    jq -nc --argjson a "${ATTEMPT:-1}" --arg s "${STATUS:-completed}" --arg e "${EVENT:-pull_request}" --argjson m "${AGE_MIN:-0}" \
+      '{run_attempt:$a, status:$s, event:$e, head_sha:"aaa111", head_branch:"feature/x", head_repository:{owner:{login:"me"}}, run_started_at:(now - $m*60 | floor | todateiso8601)}' \
+      | jq -r "${!#}" ;;
   *) echo "假 gh 不認得：$*" >&2; exit 1 ;;
 esac
 FAKE
@@ -49,7 +52,12 @@ EVENT=push TIP=bbb222 t "③e push 分支 tip 已前進 → 不補跑" 0 0 "$sut
 PR_HEAD='' t "③f PR 已關閉 → 不補跑" 0 0 "$sut" "$D"
 expect_has "$out" "PR 已關閉" "③f 印原因" || fail=1
 t "④ 全綠 → 不補跑" 0 0 "$sut" "$S"
-ATTEMPT=4 t "⑤ 到次數上限 → 不補跑" 0 0 "$sut" "$D"
+ATTEMPT=4 AGE_MIN=3 t "⑤ 到次數上限、距上次補跑不到間隔 → 不補跑" 0 0 "$sut" "$D"
+ATTEMPT=4 AGE_MIN=16 t "⑤d 到次數上限、距上次補跑夠久 → 繼續補" 1 0 "$sut" "$D"
+ATTEMPT=12 AGE_MIN=16 t "⑤e 第 12 輪同樣繼續補（缺貨數小時）" 1 0 "$sut" "$D"
+ATTEMPT=9 AGE_MIN=60 t "⑤f 超過上限後三個條件照舊：混有真失敗 → 不補跑" 0 0 "$sut" "$D" "$F"
+ATTEMPT=9 AGE_MIN=60 t "⑤g 超過上限後三個條件照舊：混有一般取消 → 不補跑" 0 0 "$sut" "$D" "$C"
+ATTEMPT=9 AGE_MIN=60 PR_HEAD=bbb222 t "⑤h 超過上限後三個條件照舊：head 已前進 → 不補跑" 0 0 "$sut" "$D"
 ATTEMPT=3 t "⑤b 上限前一輪仍補跑" 1 0 "$sut" "$D"
 STATUS=in_progress t "⑤c run 已在跑（別人先補了）→ 不重複補跑" 0 0 "$sut" "$D"
 for q in actions/runs/123 '/jobs?' annotations /pulls; do API_FAIL="$q" t "⑥ 查 ${q} 失敗 → exit 1、不補跑" 0 1 "$sut" "$D"; done
@@ -59,6 +67,11 @@ rc=0; bash "$sut" abc >/dev/null 2>&1 || rc=$?; expect_exit 2 "$rc" "⑧ run id 
 # ---- mutation：拿掉各條件，對應樣本必翻成補跑 ----
 mut="$work/m.sh"
 mutant() { sed "/# $1\$/d" "$sut" > "$mut"; if cmp -s "$sut" "$mut"; then fail "mutant $1 沒建成"; fi; }
+sed 's/ && \[ "\$age" -lt "\$RETRY_GAP_MIN" \]; then   # RERUN-GAP/; then/' "$sut" > "$mut"
+if cmp -s "$sut" "$mut"; then fail "mutant RERUN-GAP 沒建成"; fi
+ATTEMPT=4 AGE_MIN=16 t "M0 拿掉間隔條件（回到只看輪數）：⑤d 翻成不補" 0 0 "$mut" "$D"
+sed 's/^if .*# RERUN-GAP$/if false; then/' "$sut" > "$mut"
+ATTEMPT=4 AGE_MIN=3 t "M0b 整個上限拿掉：⑤ 翻成補跑" 1 0 "$mut" "$D"
 mutant RERUN-REAL-FAILURE; t "M1 拿掉真失敗判斷：② 翻成補跑" 1 0 "$mut" "$D" "$F"
 mutant RERUN-OTHER-CANCEL; t "M2 拿掉「其他取消」判斷：③b 翻成補跑" 1 0 "$mut" "$D" "$C"
 t "M2 拿掉「其他取消」判斷：③c 翻成補跑" 1 0 "$mut" "$D" "$T"
