@@ -135,10 +135,9 @@ expect 0 '⑪ 豁免段：「待你決策」每題四要素的句子不計缺引
 RESULT='## 成果
 - v0.27.70 讓 TestFlight 版能用 Apple 登入（LS-498）
 - 里程碑進度：M7 TestFlight 62%（5/8）
-- Cycle 進度：cycle 7 完成 12/20 票
 - 路線圖位置：Phase 1 第 9 步 TestFlight 發給家人實測
 - 可看：截圖 .claude/evidence/LS-498/qa1/login.png、TestFlight build 3514'
-expect 0 '⑪ 豁免段：「成果」的標籤句（無 id）豁免，版本句照查（tag＋票號）' '1 條事實列皆有引據（豁免 4 條）' "$RESULT"
+expect 0 '⑪ 豁免段：「成果」的標籤句（無 id）豁免，版本句照查（tag＋票號）' '1 條事實列皆有引據（豁免 3 條）' "$RESULT"
 expect 1 '⑪ 事實列不放寬：「成果」段的版本句沒 tag／Done 引據仍紅' '✗ 第 2 行缺引據' '## 成果
 - 這版讓家人能用 Apple 登入
 - 里程碑進度：M7 TestFlight 62%'
@@ -150,12 +149,12 @@ expect 0 '⑪ 「風險與需要你注意」段單獨一個「無」豁免；帶
 - LS-417 BLOCKED：第 2 條等 LS-427（512feab5）'
 expect 1 '⑪ 事實列不放寬：「風險與需要你注意」段的風險列沒引據仍紅' '✗ 第 2 行缺引據' '## 風險與需要你注意
 - 分類器擋 docker pause，QA 第 2 條沒驗'
-DEGRADE='查無：成果素材收集員失敗（成果段只列 git 來源的 tag）'
+DEGRADE='查無：事實收集腳本失敗（本報告無事實列）'
 if grep -qF "「${DEGRADE}」" "${root}/.claude/workflows/morning-report.js"; then echo "✓ ⑪ 降級句固定字串仍在 morning-report.js 彙整員 prompt（改字會同時讓此案與下案失真）"; else echo "✗ ⑪ morning-report.js 找不到降級句固定字串「${DEGRADE}」" >&2; fail=1; fi
-expect 0 '⑪ 成果素材收集員失敗的降級句（morning-report.js 固定字串）在「風險與查無」段過 gate' '0 條事實列皆有引據（豁免 1 條）' "### 風險與查無
+expect 0 '⑪ 事實收集腳本失敗的降級句（morning-report.js 固定字串）在「風險與查無」段過 gate' '0 條事實列皆有引據（豁免 1 條）' "### 風險與查無
 - ${DEGRADE}"
-expect 1 '⑪ 降級句若不以缺席句型開頭（「成果素材收集員失敗」）gate 紅——證明固定字串必須照寫' '✗ 第 2 行缺引據' '### 風險與查無
-- 成果素材收集員失敗（成果段只列 git 來源的 tag）'
+expect 1 '⑪ 降級句若不以缺席句型開頭（「事實收集腳本失敗」）gate 紅——證明固定字串必須照寫' '✗ 第 2 行缺引據' '### 風險與查無
+- 事實收集腳本失敗（本報告無事實列）'
 expect 1 '⑪ 事實列不放寬：「事實列」底下的在飛列缺引據仍紅' '✗ 第 3 行缺引據' '## 事實列
 ### 在飛
 - 設計者今天畫了六態'
@@ -212,6 +211,19 @@ if ! grep -q 'MUT:heading-space' "$mutH" && grep -q 'MUT:heading-space' "$check"
   if [ "$gotH" -eq 1 ]; then echo "✓ mutant（任何 # 都算標題）：豁免段內 #5 案變紅（標題判定確實是原因）"; else echo "✗ mutant 標題判定退回後應 exit 1（實得 ${gotH}）" >&2; printf '%s\n' "$outH" | sed 's/^/    /' >&2; fail=1; fi
 else
   echo "✗ mutant（標題）的 sed 未命中（負控本身無效）" >&2; fail=1
+fi
+
+# ⑫ LS-513：票在 GitHub 之後，留言的可反查 id 是 issuecomment-<數字>（純數字，舊規則會當成沒 id）
+expect 0 '⑫ issuecomment-<n> 算引據' '1 條事實列皆有引據' '# 在飛
+- 設計者交了 r2（issuecomment-4123456789）'
+expect 1 '⑫ 裸的純數字 comment id 仍不算（分不出是日期還是 run id）' '✗ 第 2 行缺引據' '# 在飛
+- 設計者交了 r2（4123456789）'
+mutI="$work/mutI.sh"
+sed '/# MUT:issuecomment/d' "$check" > "$mutI"
+if cmp -s "$check" "$mutI"; then echo "✗ ⑫ mutant 的 sed 未命中" >&2; fail=1
+else
+  printf '%s\n' '# 在飛' '- 設計者交了 r2（issuecomment-4123456789）' > "$work/r.md"
+  if bash "$mutI" "$work/r.md" >/dev/null 2>&1; then echo "✗ ⑫ mutant（拿掉 issuecomment 規則）仍綠" >&2; fail=1; else echo "✓ ⑫ mutant：拿掉 issuecomment 規則後該列變紅（綠確由這條規則造成）"; fi
 fi
 
 # mutation（LS-495）：拿掉段落標題白名單（「待你決策」從整段豁免移除＋「成果」標籤句豁免改成不命中）→ ⑪ 兩個豁免案必須變紅

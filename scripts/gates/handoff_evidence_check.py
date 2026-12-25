@@ -117,20 +117,13 @@
       不是驗證，仍不算證據」的決定**——LS-289 真實 handoff 顯示 `git log --oneline` 用來佐證「commit
       確實存在」是合理的怎麼驗依據，與 `git diff --stat` 佐證「變更範圍」同一等級；舊決定的既有負樣本
       （原 ②m）已同步改判正樣本，見 `handoff-evidence-check.test.sh`）。
-  (d) **LS-346（範圍 2(a)，來源 LS-330 R2／LS-339 R1／R2 共 4 次誤判）**：讀一則 Linear comment 當「怎麼驗」
-      依據——之前的白名單完全表達不了這種證據形態（`mcp__linear__list_comments`／`mcp__linear__get_issue`
-      是 MCP 工具呼叫，不是 shell 命令；`linear-post.sh get` 雖走 `bash scripts/` 子字串但常被省略前綴只寫
-      成 `linear-post.sh get LS-96 --comments`）；真實樣本 LS-330 R2 已驗證 6「`mcp__linear__list_comments`
-      LS-96 取得 `65763a3f-…`」、LS-339 R1 派工單 5「用 `mcp__linear__list_comments` 讀 LS-96 comment
-      `708422e5` 原文」皆被誤判缺證據，兩次的 reviewer 都得在 comment 末尾另外聲明「這是工具限制不是缺
-      證據」。新增 `mcp__linear__(?:list_comments|get_issue)\\b`（**R2（merge-review R1 i1）收斂為讀取類
-      工具**——首版 `mcp__linear__\\w+` 連 `mcp__linear__save_comment` 這類寫入工具都算，實測「已用
-      save_comment 把結論貼回票」與純提及工具名的空泛敘述皆被誤判有證據，票文要的明明是「讀了一則
-      comment」）與 `linear-post\\.sh\\s+get\\b`（涵蓋省略 `bash ` 前綴的引用寫法；帶 `bash ` 前綴的既有
-      寫法本來就被 (c) 的 `bash scripts/` 子字串涵蓋，這裡是加法不影響既有行為），**且要求同一列項另有
-      一個像票號或 comment id 的形狀**（`LS-\\d+` 或 8 碼十六進位片段，見 `LINEAR_ID_RE`——真實樣本
-      LS-330／LS-339 皆同時提到票號與 comment 短 id，此要求不會誤傷）——同 (c) 命令證據一樣**不驗證真的
-      執行過**（同 `xcodebuild` 這類既有命令證據的既有限制），id 也不驗證真的存在於 Linear（機械做不到）。
+  (d) **LS-346（範圍 2(a)，來源 LS-330 R2／LS-339 R1／R2 共 4 次誤判）；LS-513 改認 gh**：讀一則票上的 comment 當
+      「怎麼驗」依據——票在 GitHub Issues 之後，讀取的寫法是 `gh issue view <n> --comments`／`gh pr view <n>`
+      （原本認 Linear 的 MCP 讀取工具與其備援腳本，已隨 Linear 停用移除）。只認**讀取**（`view`）：
+      `gh issue comment`／`gh issue edit` 這類寫入命令不算（「已把結論貼回票」不是讀了一則 comment）。且同一列項
+      須另有一個「像 id 的東西」（`LS-<n>`、`#<號>`、`issuecomment-<數字>`、8 位 hex，或 view 後面直接帶的號碼），
+      只提工具名的空泛敘述（「用 gh issue view 讀過，看起來沒問題」）不算。**同樣不驗這個命令真的被
+      執行過**（同 `xcodebuild` 這類既有命令證據的既有限制），id 也不驗證真的存在（機械做不到）。
 
 段落偵測（涵蓋三種實際慣例，見 LS-211 handoff 附的真實樣本與 merge-review R1 `b212dd78`）：
   - CLAUDE.md 的 ios-dev handoff 格式：字面「已驗證」開頭的段（`## 已驗證`／`**已驗證**`／純文字
@@ -275,17 +268,11 @@ PATH_ANCHOR_RE = re.compile(
 # 就是這兩個命令）與 `gradlew`（跑 Gradle 任務，如 `./gradlew ktlintCheck detekt :app:testDebugUnitTest`）。三者都要求 `\b`
 # 獨立字，避免詞中字誤配。Gradle 任務名本身**不是**測試名，見 `is_gradle_task_name`——命令證據改由 `gradlew` 這個命令字承擔。
 COMMAND_RE = re.compile(r"xcodebuild|bash scripts/|gh run view|\.xcresult|\bgit\s+(?:log|diff|status|push|fetch|merge-base|ls-remote|worktree|grep|merge-tree)\b|\b(?:node|python3|swift)\s+\S*[./]\S*|\bshasum\b|\bcurl\b|\bgradlew\b")  # HANDOFF-EVIDENCE-COMMAND
-# LS-346（範圍 2(a)）：讀 Linear comment 當「怎麼驗」依據——白名單原本無法表達這種證據形態，見檔頭 (d)。
-# LS-346 R2（merge-review R1 i1）：R1 版 `LINEAR_EVIDENCE_RE = mcp__linear__\w+|linear-post\.sh\s+get\b`
-# 收得太寬——票文要的是「讀了一則 Linear comment」，`mcp__linear__\w+` 連寫入類工具
-# （`mcp__linear__save_comment`）都算，實測「已用 save_comment 把結論貼回票」也判綠。改成只認讀取類
-# 工具名（`list_comments`／`get_issue`）與 `linear-post.sh get`，且要求同一列項另外出現一個「像
-# comment／issue id 的形狀」（票號 `LS-\d+` 或 8 碼十六進位片段，兩者任一即算——真實樣本 LS-330／
-# LS-339 皆同時提到票號與 comment 短 id）：純提及工具名但沒有指出讀了哪一則的敘述（如「看起來沒問題
-# （mcp__linear__x）」）不再算數。與 (a) 測試名候選的存在性驗證不同層級——這裡只是 `has_evidence()`
-# 的布林判斷，不驗證那個 id 真的存在於 Linear（機械做不到，同 N9 既有限制）。
-LINEAR_READ_TOOL_RE = re.compile(r"mcp__linear__(?:list_comments|get_issue)\b|linear-post\.sh\s+get\b")  # HANDOFF-EVIDENCE-LINEAR-READONLY
-LINEAR_ID_RE = re.compile(r"\bLS-\d+\b|\b[0-9a-f]{8}\b")  # HANDOFF-EVIDENCE-LINEAR-ID
+# LS-346（範圍 2(a)）；LS-513 改認 gh：讀票上的 comment 當「怎麼驗」依據，見檔頭 (d)。只認讀取（view），且同一列項
+# 另須出現一個像 id 的東西；與 (a) 測試名候選的存在性驗證不同層級——這裡只是 `has_evidence()` 的布林判斷，
+# 不驗證那個 id 真的存在（機械做不到，同 N9 既有限制）。
+TICKET_READ_RE = re.compile(r"\bgh\s+(?:issue|pr)\s+view\b")  # HANDOFF-EVIDENCE-TICKET-READONLY
+TICKET_ID_RE = re.compile(r"\bLS-\d+\b|\b[0-9a-f]{8}\b|#\d+|issuecomment-\d+|\bview\s+\d+")  # HANDOFF-EVIDENCE-TICKET-ID
 
 # ---- R2（merge-review R1 F1）：候選過濾——glob 形狀／同句否定詞／mutation 語境不驗存在性 ----
 NEGATION_WORDS = ("沒有", "無", "不存在", "未")
@@ -717,8 +704,8 @@ def path_exists_in_repo(repo, p, ref=None):
 
 
 def has_evidence(text):
-    linear_evidence = LINEAR_READ_TOOL_RE.search(text) and LINEAR_ID_RE.search(text)  # HANDOFF-EVIDENCE-LINEAR-CHECK
-    return bool(next(iter_test_name_matches(text), None) or PATH_RE.search(text) or PATH_ANCHOR_RE.search(text) or COMMAND_RE.search(text) or linear_evidence)  # HANDOFF-HAS-EVIDENCE-PATH-ANCHOR
+    ticket_evidence = TICKET_READ_RE.search(text) and TICKET_ID_RE.search(text)  # HANDOFF-EVIDENCE-TICKET-CHECK
+    return bool(next(iter_test_name_matches(text), None) or PATH_RE.search(text) or PATH_ANCHOR_RE.search(text) or COMMAND_RE.search(text) or ticket_evidence)  # HANDOFF-HAS-EVIDENCE-PATH-ANCHOR
 
 
 def resolve_repo(repo):
@@ -786,7 +773,7 @@ def run(path, repo, ref=None, rubric=None, require_selfcheck=False):
                 "scripts/**/*.sh、.github/workflows/*.yml），或 "
                 "xcodebuild／bash scripts/／gh run view／git log|diff|status|push|fetch|merge-base|"
                 "ls-remote|worktree|grep|merge-tree／node|python3|swift <path>／.xcresult 命令，或 "
-                "mcp__linear__list_comments／get_issue／linear-post.sh get，需另有票號或 comment id）" % line_no,
+                "gh issue view／gh pr view，需另有票號或 comment id）" % line_no,
                 file=sys.stderr,
             )
             ok = False

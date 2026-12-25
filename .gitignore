@@ -37,7 +37,7 @@ android/app/google-services.json
 .claude/evidence/
 # LS-71：harness 鏡像的記憶目錄（auto-memory 的專案側副本），不入版控
 .claude/memory/
-# LS-144：巡檢的 lane 連續空輪計數（scripts/ops/patrol_linear.py 寫、原子換檔），不入版控
+# LS-144：巡檢狀態檔（原 lane 連續空輪計數；LS-513 起沒有腳本寫它，保留 ignore 以免舊檔被誤加），不入版控
 .claude/patrol-state.json
 # LS-202：python gate／hook 模組被 import 時的位元組碼快取（design_tree_hash／pretool_engine 等；模組自己設 dont_write_bytecode
 # 擋不住「被別人 import」那一次的 .pyc），不入版控、也不該讓 worktree dirty（LS-96 c4c10429：cleanup-merged.sh 因此需 --force）

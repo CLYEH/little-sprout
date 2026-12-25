@@ -1,38 +1,53 @@
 ---
 name: sonnet-dispatch
-description: Orchestrator 派任何 Sonnet 5.5 agent（ios-dev／android-dev／qa，agent 定義 model sonnet；dead-code-sweeper 與非 UI qa 覆寫是 haiku，改讀 haiku-dispatch；Claude Code ≥2.1.284 的 sonnet 別名＝claude-sonnet-5-5）前必載——把官方「Prompting Claude Sonnet 5.5」翻成本專案派工單與 SendMessage 續派的固定寫法：effort 由定義檔決定（派工不調）、先用 agent-model-check 確認別名真的解析到 5.5、做到完才停、不做沒要求的、真跑檢查才算完成、判斷材料代替叫它想、不索取內部推理、續派自報身分避免被當注入、查現況不憑記憶、對稿先裁圖、未證實標 PLAUSIBLE、finish line 與 handoff 落檔沿 opus-dispatch。寫 Agent prompt 或 SendMessage 續派時對照本檔逐條自檢；agent 是 opus 時改讀 opus-dispatch。
+description: Orchestrator 派任何 sonnet agent（ios-dev／android-dev／qa／dead-code-sweeper／Explore，agent 定義 model sonnet，目前解析到 Sonnet 5.6）前必載——本專案派工單與 SendMessage 續派的固定寫法：effort 由定義檔決定（派工不調）、先用 agent-model-check 確認別名真的解析到 5.6、做到完才停、不做沒要求的、真跑檢查才算完成、判斷材料代替叫它想、不索取內部推理、續派自報身分避免被當注入、查現況不憑記憶、對稿先裁圖、未證實標 PLAUSIBLE、finish line 與 handoff 落檔沿 opus-dispatch；另有 Sonnet 5.6 官方指南點名的三種行為（做沒要求的修改或發訊息、停下來問太多、收尾報告漏細節）與對應短句，看到才加。寫 Agent prompt 或 SendMessage 續派時對照本檔逐條自檢；agent 是 opus 時改讀 opus-dispatch。
 ---
 
-# Sonnet 5.5 派工寫法（本專案版）
+# Sonnet 派工寫法（本專案版；目前對象 Sonnet 5.6）
 
-> LS-421（2026-10-10）：dead-code-sweeper 試點改 `model: haiku`、非 UI 票的 qa 由 Agent 工具 `model: haiku` 覆寫——派這兩種情況改讀 `haiku-dispatch`（本檔十條仍是它的底，那份只寫 Haiku 差異）；下文提到 sweeper 之處在退場改回 sonnet 時才適用。
-
-來源：https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5 與 https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5（2026-09-29 讀取）。適用對象：所有 `model: sonnet` 的 subagent（COLLABORATION §1 表：ios-dev／android-dev／qa／dead-code-sweeper；Claude Code ≥2.1.284 的 `sonnet` 別名指 `claude-sonnet-5-5`）。opus agent（ui-designer／merge-reviewer／visual-reviewer）讀 `opus-dispatch`；兩份共用的六條（finish line、判斷材料、stop/go、PLAUSIBLE、checklist 落檔、續派鎖項）本檔只寫差異，寫法本身以 opus-dispatch 為準。
+來源：十條寫法譯自 https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5 與 https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5（2026-09-29 讀取，為 5.5 而寫）；「Sonnet 5.6 補充」段依 https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6 （2026-12-25 讀取）。官方對 5.6 的建議是**先照原 prompt 跑，只在看到指南描述的行為時才加對應句**——所以十條不重寫。適用對象：所有 `model: sonnet` 的 subagent（COLLABORATION §1 表：ios-dev／android-dev／qa／dead-code-sweeper／Explore）。opus agent（ui-designer／merge-reviewer／visual-reviewer）讀 `opus-dispatch`；兩份共用的六條（finish line、判斷材料、stop/go、PLAUSIBLE、checklist 落檔、續派鎖項）本檔只寫差異，寫法本身以 opus-dispatch 為準。
 
 ## 別名與版本
 
-`sonnet` 別名在 Claude Code 2.1.284 起指 `claude-sonnet-5-5`（2.1.281／2.1.282 的二進位仍是 `claude-sonnet-5`；2026-09-29 probe transcript 跑在 2.1.281）。agent 定義檔寫 `model: sonnet`，讓別名跟著 CLI 升級自動指向最新 Sonnet；代價是舊 CLI 會靜默退回 Sonnet 5，所以：
+`sonnet` 別名跟著 Claude Code 升級——2.1.358 實測指 `claude-sonnet-5-6`。agent 定義檔寫 `model: sonnet`，代價是舊 session 會靜默退回舊模型，所以：
 
-- 版本看的是**正在跑的 session**，不是磁碟上的 `claude --version`（自動更新後磁碟已是 2.1.284、舊 session 仍是 2.1.281，別名照舊指 Sonnet 5）。第一張 sonnet 派工後 `bash scripts/ops/agent-model-check.sh <agent>`：它印該 session 的 Claude Code 版本與 transcript 的 `"model"`，看到 `claude-sonnet-5-5` 才算生效；印 `claude-sonnet-5` 就 `/exit` 重開 session 再派。
-- Agent 工具的 `model` 參數同樣走別名（`sonnet`／`opus`／`haiku`／`fable`），同一條件下才會是 5.5。
-- 需要釘死版本（例如 CLI 升不了）時才在定義檔改寫全 ID `claude-sonnet-5-5`（frontmatter 接受全 ID）。
+- 版本看的是**正在跑的 session**，不是磁碟上的 `claude --version`（自動更新後舊 session 的別名照舊指舊模型）。第一張 sonnet 派工後 `bash scripts/ops/agent-model-check.sh <agent>`：它印該 session 的 Claude Code 版本與 transcript 的 `"model"`，別名還落在 5.5 或更舊會印 ⚠——`/exit` 重開 session 再派，或派工時以 Agent 工具的 `model` 參數指定。
+- Agent 工具的 `model` 參數同樣走別名（`sonnet`／`opus`／`fable`）。
+- 需要釘死版本（例如 CLI 升不了）時才在定義檔改寫全 ID（frontmatter 接受全 ID；同步改 `agent-tools-check.sh` 的 MODEL_RULES）。
 
-## Sonnet 5.5 與 Opus 5.5 的差別（影響寫法的六點）
+## Sonnet 5.6 補充（看到這個行為才加對應句）
 
-1. **effort 重校，且由定義檔決定**：官方建議 agentic 且票文明確的任務從 `medium` 起、難或長的用 `high`；本專案 ios-dev／qa 先釘 `high`（票多為 S–M、驗收條需真跑測試），量測兩個 cycle 後再議降 `medium`。Agent 工具派工時傳不了 effort，派工單裡也不要寫「請多想／少想」——沒有效果。
+官方指南裡的句子各有副作用（下面括號內），所以不是預設全加：先照原樣派，handoff 或 transcript 出現該行為，下一張派工單才加。
+
+1. **做了沒人要求的修改，或替人發了訊息。** 第 3 條「不做沒要求的事」已經涵蓋測試／文件／拆檔；5.6 另外要擋的是「順手改別的」與「替你留言」：
+   - 寫法：`做能完整達成票文的最小改動。你認為另外該改的東西、或該通知誰，寫在 handoff「未完成」欄當建議，不要自己動手、不要自己在別張票或 PR 留言。`
+   - （副作用：官方測到模型有時會連使用者其實想要的小修也跳過——所以票文裡「順便要做的」要明寫出來。）
+2. **停下來問得比需要的多。** 第 2 條「做到完才停」照用；仍然停下來問細節時加：
+   - 寫法：`細節不清楚時選最合理的做法繼續做，並在 handoff 寫明你選了什麼。只有有風險或難以復原、且票文沒授權的步驟才先停下來問。`
+   - （副作用：官方測到它會更容易在該問的時候用猜的、也更容易做沒要求的修改——與上一條一起加，而且本專案的「一律停」清單（破壞性 migration、正式站部署、他票 worktree、沒有設計稿的新畫面）仍照定義檔，不受這句放寬。）
+3. **收尾報告漏掉重要細節。** handoff 格式已要求「已完成／已驗證／未完成／風險」；仍漏時加：
+   - 寫法：`handoff 要列出你做的每一項改動，以及任何失敗的、你假設的、沒讀或沒測的部分。只把工具結果顯示的事寫成事實；例行步驟不用寫。`
+   - （副作用：報告會長兩成左右。）
+4. **做事更徹底、用量更高。** 官方數字：預設檔位下在 Claude Code 比 5.5 多約一成成本。不在派工單處理——要省先量測再調定義檔的 effort。
+5. **格式指示照得很緊。** 為舊模型寫的「少用清單／少用 markdown」這類句子在 5.6 會被執行得更徹底；handoff 需要表格或清單時直接明說要什麼格式。
+6. **搜尋型派工給今天日期**（Explore 或任何要找「最新／現況」的派工；原 haiku-dispatch 併入）：派工單第一段寫 `今天是 <YYYY-MM-DD>。`（派工前先跑 `date +%F` 取值，不憑記憶）。短 prompt 只給日期就夠，不要寫「凡現況問題一律搜尋」這種一刀切句子。repo 內查現況仍是第 9 條（先 grep／讀檔）。
+
+## Sonnet 與 Opus 的差別（影響寫法的六點；寫於 5.5，5.6 沿用）
+
+1. **effort 由定義檔決定**：本專案 ios-dev／android-dev／qa 釘 `high`（替 5.5 定的；5.6 的 API 預設是 `medium`，官方建議從 `medium` 起測並包含 `low`——要改先量測每張完成票的成本、review 輪數、QA 失敗率）。Agent 工具派工時傳不了 effort，派工單裡也不要寫「請多想／少想」——沒有效果。
 2. **low／medium 會在做完前停下來問**：medium 以下容易「先確認計畫」「做完一部分就問要不要繼續」。定義檔已是 high，但票大或多段時仍要在派工單明寫「做到完才停」（第 2 條）。
 3. **會自己加沒要求的測試／文件／輔助檔**：每個 effort 都會、高 effort 更多。本專案票文本來就列出要哪些測試，所以派工單要把「要求的」與「不要加的」分開寫（第 3 條）。
 4. **low 會漏跑驗證就報完成**：push gate 是機械 gate 擋得住，但 handoff 的「已驗證」段仍可能寫「應該可以」——派工單釘「真跑才算」（第 4 條）。
 5. **對中途插入的文字會起疑**：訓練成抗注入，tool result 後面出現的指令可能被當成假訊息而忽略。SendMessage 續派要自報身分、一次講完（第 8 條）。
 6. **會答訓練知識而不查**：對 repo 現況、API 契約、CLI 版本這類會變的細節，要它 grep／讀檔再改（第 9 條）。
 
-其餘：Sonnet 5.5 在工具呼叫之間會寫進度短句（Claude Code 會顯示；「使用者很久沒聽到你」的提醒由 Claude Code 自己送，派工單不用要求）；工具名大小寫偶爾寫錯（Claude Code 容錯，handoff 若提到「工具呼叫失敗」先看是不是這個，不是 agent 判斷錯）；JSON 輸出與圖表裁切工具那兩段本專案用不到（handoff 是 markdown；截圖對稿見第 10 條）。
+其餘：Sonnet 在工具呼叫之間會寫進度短句（Claude Code 會顯示；「使用者很久沒聽到你」的提醒由 Claude Code 自己送，派工單不用要求）；工具名大小寫偶爾寫錯（Claude Code 容錯，handoff 若提到「工具呼叫失敗」先看是不是這個，不是 agent 判斷錯）；JSON 輸出與圖表裁切工具那兩段本專案用不到（handoff 是 markdown；截圖對稿見第 10 條）。
 
 ## 十條寫法
 
 ### 1. 明寫 finish line（同 opus-dispatch 第 1 條）
 
-Done＝票文驗收條＋handoff 六段＋PR 開好（實作票）或 verdict comment＋status（審查／QA 票）。Sonnet 5.5 沒有 finish line 時比 Opus 更容易在中途交手。
+Done＝票文驗收條＋handoff 六段＋PR 開好（實作票）或 verdict comment＋status（審查／QA 票）。Sonnet 沒有 finish line 時比 Opus 更容易在中途交手。
 
 - 寫法：`Done＝驗收條三條全勾、handoff 六段齊、PR #… 開好且 pr-body-check rc=0。`
 - 反例：`做到哪回報到哪。`
@@ -46,7 +61,7 @@ Done＝票文驗收條＋handoff 六段＋PR 開好（實作票）或 verdict co
 
 ### 3. 不做沒要求的事（官方句，本專案版）
 
-Sonnet 5.5 會順手加測試、文件、拆檔。票文列的測試是「要求」，其餘是「不要」：
+Sonnet 會順手加測試、文件、拆檔。票文列的測試是「要求」，其餘是「不要」：
 
 - 寫法：`要求的測試只有：<列票文那幾支>。做完並跑過檢查就停下回報，不要另加測試、文件、檔案或重構；覺得該加的寫在 handoff「未完成／建議」段，不要動手。`
 - 反例：`測試請盡量補齊。`（會補到 lint 上限、reviewer 得多審一段）
@@ -63,9 +78,9 @@ Sonnet 5.5 會順手加測試、文件、拆檔。票文列的測試是「要求
 - 寫法：`race 維度請看：連點、RPC 失敗、換批、view 重建、登出，各對照 tracker 集合的狀態。`
 - 反例：`請仔細思考所有 race。`
 
-### 6. 不索取內部推理（Sonnet 5.5 會直接拒答）
+### 6. 不索取內部推理（會直接拒答）
 
-Sonnet 5.5 對「把推理過程寫出來」會回 `reasoning_extraction` 類拒答，整輪白費。要理由就要結論式：
+Sonnet 對「把推理過程寫出來」會回 `reasoning_extraction` 類拒答，整輪白費。要理由就要結論式：
 
 - 寫法：`用三句話說明為什麼選 (b) 不選 (a)。`
 - 反例：`把你每一步怎麼想的完整列出來。`
@@ -76,7 +91,7 @@ Sonnet 5.5 對「把推理過程寫出來」會回 `reasoning_extraction` 類拒
 
 ### 8. 續派自報身分、一次講完（抗注入的副作用）
 
-SendMessage 續派的文字會出現在 agent 的 tool result 之後，Sonnet 5.5 可能把它當成夾帶的假指令而忽略或反問。固定寫法：
+SendMessage 續派的文字會出現在 agent 的 tool result 之後，Sonnet 可能把它當成夾帶的假指令而忽略或反問。固定寫法：
 
 - 開頭一行自報：`orchestrator 續派 R2（LS-<n>）：`，不要用引文、不要模仿 tool result 格式。
 - 已核銷項＋本輪裁決＋Done 定義在同一則講完，不分兩則。
@@ -85,14 +100,14 @@ SendMessage 續派的文字會出現在 agent 的 tool result 之後，Sonnet 5.
 
 ### 9. 查現況、不憑記憶
 
-對會變的細節（repo 現況、API.md 契約、CLI 版本、Linear 票文）要它先查再改；派工單裡不要寫「只在必要時才用工具」這類句子（官方指出會壓低查證意願）。
+對會變的細節（repo 現況、API.md 契約、CLI 版本、票文）要它先查再改；派工單裡不要寫「只在必要時才用工具」這類句子（官方指出會壓低查證意願）。
 
 - 寫法：`先 grep 三個呼叫端與 docs/API.md §4 現行契約再動手；票文引據的檔:行若與現況不符，以現況為準並在 handoff 註明。`
 - 反例：`你應該記得這段怎麼寫的。`
 
 ### 10. 對稿先裁圖，路徑給全
 
-Sonnet 5.5 讀密集截圖（多板對稿、AX3 長頁）時漏細節；給它裁圖或放大的手段比拉高 effort有效。本專案 qa 對稿一律：
+Sonnet 讀密集截圖（多板對稿、AX3 長頁）時漏細節；給它裁圖或放大的手段比拉高 effort有效。本專案 qa 對稿一律：
 
 - 寫法：`對稿時先用 sips／Preview 把截圖裁到該區塊（或 UITest 附件的單一元件截圖）再比對；稿面用 design/evidence 既有 PNG 或 VR 匯出圖，路徑寫全，不要轉述畫面。`
 - 反例：`看一下整頁截圖有沒有跟稿不一樣。`
@@ -121,8 +136,8 @@ Sonnet 5.5 讀密集截圖（多板對稿、AX3 長頁）時漏細節；給它�
 
 ## 拒答與降級偵測
 
-- Sonnet 5.5 的安全分類有五類（cyber／bio／frontier_llm／reasoning_extraction／general_harms）。本專案會撞到的只有 `reasoning_extraction`（第 6 條）與偶發 `general_harms`（如「刪除帳號」「封鎖」相關文案被誤判）；撞到時 handoff 會少一段或直接停，先看 transcript 尾端的 `stop_reason`，改寫派工句再派，不要換模型硬闖。
-- 品質異常（回報變短、少規約段落）先 `bash scripts/ops/agent-model-check.sh <agent>` 查實際 model／effort；`"model"` 是 `claude-sonnet-5` 代表這個 session 的 Claude Code <2.1.284（別名退回舊版），`/exit` 重開 session 再派——磁碟版本已更新也救不了舊 session。
+- Sonnet 的安全分類（5.6 比 5.5 多跑幾類；cyber／bio／frontier_llm／reasoning_extraction／general_harms 等）。本專案會撞到的只有 `reasoning_extraction`（第 6 條）與偶發 `general_harms`（如「刪除帳號」「封鎖」相關文案被誤判）；撞到時 handoff 會少一段或直接停，先看 transcript 尾端的 `stop_reason`，改寫派工句再派，不要換模型硬闖。
+- 品質異常（回報變短、少規約段落）先 `bash scripts/ops/agent-model-check.sh <agent>` 查實際 model／effort；腳本印 ⚠（別名落在 5.5 或更舊）代表這個 session 的 Claude Code 還沒把別名指到 5.6，`/exit` 重開 session 再派——磁碟版本已更新也救不了舊 session。
 - 真的需要更強判斷（跨模組重構、race 密集、長程多段）→ 派工時 Agent 工具 `model: opus` 覆寫並在派工訊息註明理由（§1 表「升 opus 的時機」）。
 
 ## 派工單自檢（寫完再看一遍）
@@ -136,6 +151,7 @@ Sonnet 5.5 讀密集截圖（多板對稿、AX3 長頁）時漏細節；給它�
 - [ ] 續派第一行自報身分、已核銷項＋裁決一次講完（第 8 條）
 - [ ] 要它查現況的地方寫了「先 grep／讀檔」（第 9 條）
 - [ ] 對稿有裁圖與路徑（第 10 條）
-- [ ] 要 handoff 落檔＋Linear comment（沿 opus-dispatch 第 7 條）
+- [ ] 要 handoff 落檔＋票上留 comment（沿 opus-dispatch 第 7 條）
 - [ ] Android 票（android-dev）：照上方「Android 派工」段加判斷材料／Gradle 驗證句／無 SDK 時 PLAUSIBLE 與 CI 為準（非 Android 票略過）
-- [ ] 首張 sonnet 派工已用 agent-model-check 確認該 session 版本 ≥2.1.284 且 model 是 `claude-sonnet-5-5`（不是就重開 session）
+- [ ] 首張 sonnet 派工已用 agent-model-check 確認 model 是 5.6（印 ⚠ 就重開 session）
+- [ ] 「Sonnet 5.6 補充」的句子只加了已觀察到行為的那幾條；「一律停」清單仍照定義檔
