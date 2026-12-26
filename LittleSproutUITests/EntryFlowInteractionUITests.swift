@@ -1,11 +1,10 @@
 import XCTest
 
-/// LS-685：進入流程的互動——大字級開著鍵盤按主鈕要看得到回話、自畫返回列之後的右滑返回、小字級的
-/// 點擊目標。
+/// LS-685：進入流程的互動——大字級開著鍵盤按主鈕要看得到回話、輸入框裡的右拖不能返回、小字級的
+/// 點擊目標。邊緣右滑與「返回」鈕在 `EntryFlowUITests`。
 @MainActor
 final class EntryFlowInteractionUITests: XCTestCase {
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
-    private static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -35,40 +34,24 @@ final class EntryFlowInteractionUITests: XCTestCase {
         assertReply(app.staticTexts["還沒填家庭名稱。在上面打上名字，再按一次。"], isVisibleAbove: submit, in: app)
     }
 
-    // MARK: - 右滑返回
+    // MARK: - 輸入框裡的右拖
 
-    func testContentSwipe_fromMiddleOfScreen_popsBack() throws {
-        try skipIfNoContentPopGesture()
-        let app = pushEmail()
-        drag(app, from: CGVector(dx: 0.35, dy: 0.6), to: CGVector(dx: 0.95, dy: 0.6))
-        XCTAssertTrue(
-            app.staticTexts["用 Email 登入"].waitForNonExistence(timeout: UITestTimeouts.standard),
-            "iOS 26 從內容區右滑要能返回（系統導覽列原本就有）"
-        )
-    }
+    /// 在欄位裡往右拖（移游標、捲長字串）不能把人帶回上一頁、打好的字要還在。
+    func testEmailField_rightwardDrag_staysOnPageAndKeepsText() {
+        let app = launch(.welcome, size: "UICTContentSizeCategoryL")
+        app.buttons["使用 Email 登入"].tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForHittable(timeout: UITestTimeouts.standard))
+        field.tap()
+        let text = "grandma.with.a.very.long.address@example.com"
+        app.typeText(text)
+        let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 220, dy: 0)))
 
-    /// 短短一劃（不到返回距離）劃在主鈕上：不返回、也不能當成按了主鈕（空白 Email 按下會換成格式提示）。
-    func testContentSwipe_startingOnPrimaryButton_doesNotPressIt() throws {
-        try skipIfNoContentPopGesture()
-        let app = pushEmail()
-        let start = app.buttons["寄送驗證碼"].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)))
-        let help = app.staticTexts["驗證碼會寄到這個信箱，1 小時內有效。"]
-        XCTAssertFalse(help.waitForNonExistence(timeout: 2), "右滑劃過主鈕不該按下它") // uitest-wait-ok: 反向斷言
-        XCTAssertTrue(app.staticTexts["用 Email 登入"].waitForExistence(timeout: UITestTimeouts.standard), "不到返回距離不該返回")
-    }
-
-    func testVerticalAndLeftwardDrags_doNotPop() throws {
-        try skipIfNoContentPopGesture()
-        let app = pushEmail(size: Self.ax5)
-        let title = app.staticTexts["用 Email 登入"]
-        let top = title.frame.minY
-        drag(app, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.45))
-        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard), "直向拖曳不該返回")
-        XCTAssertLessThan(title.frame.minY, top, "直向拖曳要照常捲動")
-        drag(app, from: CGVector(dx: 0.8, dy: 0.6), to: CGVector(dx: 0.1, dy: 0.6))
         // uitest-wait-ok: 反向斷言，視窗期內不得返回
-        XCTAssertFalse(app.buttons["使用 Email 登入"].waitForExistence(timeout: 2), "向左拖曳不該返回")
+        XCTAssertFalse(app.buttons["使用 Email 登入"].waitForExistence(timeout: 2), "欄位裡右拖不該返回")
+        XCTAssertTrue(field.waitForExistence(timeout: UITestTimeouts.standard))
+        XCTAssertEqual(field.value as? String, text, "打好的字要還在")
     }
 
     // MARK: - 小字級的點擊目標
@@ -93,32 +76,6 @@ final class EntryFlowInteractionUITests: XCTestCase {
         let app = TapTargetMeasurement.launch(screen, contentSizeCategory: size)
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app
-    }
-
-    private func pushEmail(size: String = "UICTContentSizeCategoryL") -> XCUIApplication {
-        let app = launch(.welcome, size: size)
-        let email = app.buttons["使用 Email 登入"]
-        var attempts = 0
-        while !email.isHittable && attempts < 5 {
-            app.swipeUp()
-            attempts += 1
-        }
-        email.tap()
-        XCTAssertTrue(app.staticTexts["用 Email 登入"].waitForExistence(timeout: UITestTimeouts.standard))
-        // 等推入轉場結束，手勢才掛上。
-        XCTAssertTrue(app.buttons["返回"].waitForHittable(timeout: UITestTimeouts.standard))
-        return app
-    }
-
-    private func drag(_ app: XCUIApplication, from: CGVector, to end: CGVector) {
-        app.coordinate(withNormalizedOffset: from)
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: end))
-    }
-
-    private func skipIfNoContentPopGesture() throws {
-        guard #available(iOS 26.0, *) else {
-            throw XCTSkip("內容區右滑返回是 iOS 26 起的系統行為")
-        }
     }
 
     /// 回話要整段落在返回列與主鈕之間（鍵盤在主鈕下面，看得到才算）。

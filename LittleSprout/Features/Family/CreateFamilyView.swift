@@ -14,6 +14,7 @@ struct CreateFamilyView: View {
     @State private var emptySubmitCount = 0
 
     private static let nameFieldID = "createFamily.nameField"
+    private static let emptyNameMessage = "還沒填家庭名稱。在上面打上名字，再按一次。"
 
     init(familyStore: FamilyStore, initialName: String = "") {
         self.familyStore = familyStore
@@ -25,7 +26,9 @@ struct CreateFamilyView: View {
             form
                 .onChange(of: emptySubmitCount) { _, _ in scroller.scrollTo(Self.nameFieldID, anchor: .bottom) }
                 .onChange(of: isFieldError) { _, isError in
-                    if isError { scroller.scrollTo(Self.nameFieldID, anchor: .bottom) }
+                    guard isError else { return }
+                    scroller.scrollTo(Self.nameFieldID, anchor: .bottom)
+                    AccessibilityNotification.Announcement(fieldHelpText).post()
                 }
         }
     }
@@ -88,7 +91,7 @@ struct CreateFamilyView: View {
     /// 樣式，不套用 `$danger`），只有真正的後端失敗才走錯誤態文法。
     private var fieldHelpText: String {
         if isSubmitting { return "送出期間先不能修改。" }
-        if showsEmptyNameMessage { return "還沒填家庭名稱。在上面打上名字，再按一次。" }
+        if showsEmptyNameMessage { return Self.emptyNameMessage }
         if case .failure(let error) = familyStore.createFamilyState { return error.userFacingMessage }
         return "家人加入後會看到這個名稱，之後可以再改。"
     }
@@ -109,6 +112,7 @@ struct CreateFamilyView: View {
         guard !trimmed.isEmpty else {
             showsEmptyNameMessage = true
             emptySubmitCount += 1
+            AccessibilityNotification.Announcement(Self.emptyNameMessage).post()
             return
         }
         showsEmptyNameMessage = false

@@ -145,7 +145,7 @@ extension View {
     }
 
     /// `cmp/Nav Header / Back Labeled`（`BGXCa`）：52 高、‹＋常駐「返回」。系統導覽列只畫得出無字的
-    /// 箭頭，所以整列自畫並藏掉系統列；右滑返回另外接回來（`SwipeBackEnabler`）。
+    /// 箭頭，所以整列自畫並藏掉系統列；邊緣右滑返回另外接回來（`SwipeBackEnabler`）。
     func entryBackHeader() -> some View {
         modifier(EntryBackHeader())
     }
@@ -178,43 +178,24 @@ private struct EntryBackHeader: ViewModifier {
                 .background(Color.lsBackground)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .background(SwipeBackEnabler { dismiss() })
+            .background(SwipeBackEnabler())
     }
 }
 
-/// 藏掉系統導覽列（或只藏系統返回鍵）會連帶停用系統的右滑返回，兩種都接回來，畫面離開時還原、不影響
-/// 其他畫面：
-/// - 邊緣右滑：暫時接手 `interactivePopGestureRecognizer` 的 delegate（堆疊深度 >1 才放行），保有跟手動畫。
-/// - iOS 26 起的內容區右滑：SDK 明講 `interactiveContentPopGestureRecognizer` 只能拿來設 failure
-///   requirement、不能接手，所以自掛一支 pan；放手時右移夠遠才返回（沒有跟手動畫）。pan 一成立就取消
-///   按鈕的觸控，不會邊滑邊觸發按鈕。
+/// 藏掉系統導覽列會連帶停用邊緣右滑返回。畫面在最上層時暫時接手手勢的 delegate（只在堆疊深度 >1 時
+/// 放行），離開時還原，不影響其他畫面。
+///
+/// 已知取捨（LS-685）：iOS 26 的「內容區任意處右滑」不接回。SDK 不讓接手它的 delegate，自掛 pan 會搶走
+/// 輸入框裡的右拖（移游標、捲長字串、拖選取區），整頁跳回上一頁、打好的字不見。
 private struct SwipeBackEnabler: UIViewControllerRepresentable {
-    let onContentSwipe: () -> Void
-
     func makeUIViewController(context: Context) -> Controller { Controller() }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.onContentSwipe = onContentSwipe
-    }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
-        /// 起點離左緣這麼近的拖曳讓給系統的邊緣手勢。
-        private static let edgeWidth: CGFloat = 24
-        private static let minimumTravel: CGFloat = 80
-
-        var onContentSwipe: () -> Void = {}
         private weak var originalDelegate: UIGestureRecognizerDelegate?
-        private lazy var contentPan: UIPanGestureRecognizer = {
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(handleContentPan))
-            pan.delegate = self
-            return pan
-        }()
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            if #available(iOS 26.0, *) {
-                navigationController?.view.addGestureRecognizer(contentPan)
-            }
             guard let gesture = navigationController?.interactivePopGestureRecognizer,
                   gesture.delegate !== self
             else { return }
@@ -224,33 +205,14 @@ private struct SwipeBackEnabler: UIViewControllerRepresentable {
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            contentPan.view?.removeGestureRecognizer(contentPan)
             guard let gesture = navigationController?.interactivePopGestureRecognizer,
                   gesture.delegate === self
             else { return }
             gesture.delegate = originalDelegate
         }
 
-        @objc private func handleContentPan(_ pan: UIPanGestureRecognizer) {
-            guard pan.state == .ended, pan.translation(in: pan.view).x >= Self.minimumTravel else { return }
-            onContentSwipe()
-        }
-
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard (navigationController?.viewControllers.count ?? 0) > 1 else { return false }
-            guard gestureRecognizer === contentPan else { return true }
-            let velocity = contentPan.velocity(in: contentPan.view)
-            let startX = contentPan.location(in: contentPan.view).x - contentPan.translation(in: contentPan.view).x
-            // 只認明顯水平向右的拖曳；直向的留給捲動。
-            return velocity.x > abs(velocity.y) * 2 && startX > Self.edgeWidth
-        }
-
-        /// 捲動的 pan 要等這支 pan 放棄（直向拖曳一開始就放棄），水平拖曳才不會被捲動搶走。
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            gestureRecognizer === contentPan && otherGestureRecognizer.view is UIScrollView
+            (navigationController?.viewControllers.count ?? 0) > 1
         }
     }
 }

@@ -42,7 +42,9 @@ struct JoinCodeView: View {
             form
                 .onChange(of: earlySubmitCount) { _, _ in scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
                 .onChange(of: phase.isError) { _, isError in
-                    if isError { scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+                    guard isError else { return }
+                    scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    AccessibilityNotification.Announcement(errorHeadline).post()
                 }
         }
     }
