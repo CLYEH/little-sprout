@@ -308,6 +308,7 @@ def _bash_denies_tasks_output(command):
 
 
 def main():
+    E.deny_on_timeout(lambda why: E.write_fd(1, "H-LF0：" + why))
     raw = sys.stdin.read()
     if not raw.strip():
         sys.stdout.write(f"H-LF0：stdin 是空的，無法判斷 tool_input（fail-closed），見 {COLL_REF}")
