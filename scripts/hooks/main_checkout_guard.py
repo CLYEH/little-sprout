@@ -543,16 +543,25 @@ class Guard:
 # ============================================================================
 # 輸出
 # ============================================================================
-def emit_deny(reason):
-    sys.stdout.write(json.dumps({
+def deny_json(reason):
+    return json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": reason,
         }
-    }, ensure_ascii=False))
+    }, ensure_ascii=False)
+
+
+def emit_deny(reason):
+    sys.stdout.write(deny_json(reason))
     sys.stderr.write(reason + "\n")
     sys.exit(2)
+
+
+def write_timeout_deny(why):
+    E.write_fd(1, deny_json("W0：" + why))
+    E.write_fd(2, "W0：" + why + "\n")
 
 
 def flush_notes():
@@ -561,6 +570,7 @@ def flush_notes():
 
 
 def main():
+    E.deny_on_timeout(write_timeout_deny)
     raw = sys.stdin.read()
     if not raw.strip():
         emit_deny(f"W0：stdin 是空的，無法判斷 tool_input（fail-closed，見 {COLL_REF}）")

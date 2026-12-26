@@ -18,14 +18,19 @@
 #      （接線另設 onFailure: block，管 bash 殼或 python 本身卡住）。
 #   G1 命令會執行 gh 寫入，且命令文字任何位置出現字樣——含 heredoc、引號拆開、變數拼接、`$'\x..'`、printf 格式字串。
 #   G2 內文來源檔出現字樣：--body-file／-F、`gh api -F k=@檔`、--input、`< 檔`、管線上游與命令替換所讀的檔（含 glob）、
-#      xargs 帶進來的內容、同一條命令先寫出內文檔時寫它的那段命令所讀的檔。
-#   G3 內文來源無法靜態解析：檔案不存在或讀不到、路徑或內文裡的變數查不到來源（read／while read／未賦值）、內文由程式產生
-#      （含 `--body "$(程式)"`、同一條命令先用程式碰過內文檔）、gh 寫入由 python／node 等內嵌程式呼叫、命令無法斷詞。
+#      xargs 帶進來的內容、同一條命令先寫出內文檔時寫它的那段命令所讀的檔（重導、tee、cp／mv／install／rsync／ln 含複製到
+#      目錄、sed -i；包在 bash -c／eval／命令替換裡寫的也算）。路徑跟著 cd 走，離開子殼就回到原處（LS-687）。
+#   G3 內文來源無法靜態解析：檔案不存在或讀不到、路徑或內文裡的變數查不到來源（read／while read／未賦值）、內文用到位置參數
+#      （$1、$@）或陣列、gh 的旗標放在展不開的變數裡、內文由程式產生（含 `--body "$(程式)"`、同一條命令先用程式碰過內文檔
+#      ——curl -o、dd、patch、git checkout 與任何不認得的命令，參數提到該檔就算）、gh 寫入由 python／node 等內嵌程式呼叫、
+#      命令無法斷詞。值查得到的旗標變數（`O="-F 檔"; gh … $O`）攤開後照 G2 掃。
 #      命令替換裡輸出不會是使用者文字的命令（date、git rev-parse、gh 只取編號／網址之類）不算。
 #
 # 已知盲區（docs/COLLABORATION.md §7）——這道守門防的是無意間引用，不是刻意繞過：
 #   - 只管 Claude Code 的 Bash 工具。其他以同一帳號留言的管道不經過它：Codex、瀏覽器、連接器類工具、curl 直打 API。
 #   - gh 寫入包在腳本檔裡執行（`bash x.sh`、`python3 x.py`）；自訂的 gh alias／extension。
+#   - 同一條命令裡由下列方式改掉內文檔：shell 腳本（`bash x.sh 內文檔`——先驗內文再送出是日常寫法，不能擋）、參數沒寫出檔名的
+#     命令（tar／unzip／git stash pop）、sed／awk 程式裡的 r／w 檔名、迴圈後段（下一圈才讀到）、`&` 背景工作。
 #   - PR 內文取自 commit 訊息（--fill 系列）、範本或編輯器（--template／--recover／--editor）。
 #   - 命令執行當下才組出來的字樣：文字經 sed／tr／awk 改寫後才變成字樣、內文檔在判定之後被別的行程改掉。
 #   - `gh api` 只追 body／query 欄位的變數來源；其他欄位與標題只看命令文字。gh discussion／release 不管（核可 gate 不讀它們）。
@@ -57,7 +62,12 @@ CALL_RE = re.compile(r"""(['"])gh\1\s*,|\b(?:run|call|check_call|check_output|ge
 EXEC_RE = re.compile(r"\bsubprocess\b|\bos\.(?:system|popen)|\bchild_process\b|\bsystem\s*\(")
 # 前處理把命令替換換成 $__S<n>__、heredoc 內文換成 $__H<n>__
 VAR_RE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|(__[SH]\d+__)|([A-Za-z_]\w*))")
-PARAM_RE = re.compile(r"\$\{[#!]?([A-Za-z_]\w*)[^}]+\}")   # ${x%…}、${x:-…}：值不展開，只追來源
+PARAM_RE = re.compile(r"\$\{([A-Za-z_]\w*)(?!\[)[^}\w][^}]*\}")   # ${x%…}、${x:-…}：值不展開，只追來源
+# 去掉上面兩種之後還剩的 `$`：位置參數 $1／$@／$*、陣列 ${a[@]}、間接 ${!x}——靜態看不出內容
+OPAQUE_RE = re.compile(r"\$(?:[0-9@*]|\{)")
+FLAG_RE = re.compile(r"--?[A-Za-z]")
+QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.", re.S)
+DURATION_RE = re.compile(r"\d+(?:\.\d+)?[smhd]?")
 WHOLE_VAR_RE = re.compile(r"^\$\{?\w+\}?(?:/\S*)?$")
 FD_DUP_RE = re.compile(r"\d*>&(?:\d|-)")
 APPEND_ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)\+=(.*)$", re.S)
@@ -70,7 +80,8 @@ STDIN = {"-", "/dev/stdin"}
 GROUP = ("(…)", False)
 # 內容完全由「命令文字＋所讀的檔」決定的命令：掃過這兩者就知道它會輸出什麼
 LITERAL_CMDS = {"echo", "printf"}
-CONCAT_CMDS = {"cat", "head", "tail", "cp", "mv", "tee"}
+COPY_CMDS = {"cp", "mv", "install", "rsync", "ln"}
+CONCAT_CMDS = {"cat", "head", "tail", "tee"} | COPY_CMDS
 FILTER_CMDS = {"sed", "awk", "grep", "tr", "cut", "sort", "uniq", "fold", "nl", "jq", "rev", "tac", "paste"}
 # 輸出不會是使用者寫的文字
 SAFE_CMDS = {"date", "basename", "dirname", "pwd", "wc", "mktemp", "seq", "uname", "hostname", "whoami", "id", "nproc",
@@ -79,6 +90,12 @@ SAFE_GIT = {"rev-parse", "rev-list", "merge-base", "describe", "symbolic-ref", "
 SAFE_GH_FIELDS = {"number", "url", "state", "headRefOid", "headRefName", "baseRefName", "databaseId", "id", "conclusion",
                   "status", "event", "createdAt", "updatedAt", "mergedAt", "closedAt", "isDraft", "mergeStateStatus",
                   "mergeable", "mergeCommit", "additions", "deletions", "changedFiles", "attempt", "headSha"}
+SCRIPT_CMDS = {"sed", "awk", "grep", "jq"}   # 第一個位置參數是程式或樣式，不是檔案
+# 參數裡提到內文檔也不會改它的命令；其餘（curl -o、dd of=、patch、不認得的程式）一律當成碰過
+NO_WRITE_CMDS = LITERAL_CMDS | CONCAT_CMDS | FILTER_CMDS | SAFE_CMDS | {
+    "ls", "stat", "file", "diff", "cmp", "less", "more", "bat", "rg", "egrep", "fgrep", "xxd", "od", "strings", "rm", "mkdir",
+    "rmdir", "touch", "chmod", "gh", "open", "column", "export", "local", "declare", "readonly", "typeset", "unset", "source",
+    ".", "exit", "return", "kill", "wait", "sleep", "[[", "for", "case", "function"}
 VAR_READERS = {"read", "mapfile", "readarray", "getopts"}
 DECL_CMDS = {None, "export", "local", "declare", "readonly", "typeset"}
 
@@ -297,9 +314,14 @@ def gh_write(pairs, env):
     return None
 
 
+def is_opaque(tok):
+    """含位置參數、陣列或間接引用：內容靜態看不出來。"""
+    return "$" in tok and bool(OPAQUE_RE.search(PARAM_RE.sub(lambda m: m.group(0)[2:-1], VAR_RE.sub("", tok))))
+
+
 def expand(tok, env):
     """展開命令內賦值過的變數與環境變數；有展不開的（未賦值、命令替換、${x%…}）回 None。"""
-    bad = bool(PARAM_RE.search(tok))
+    bad = bool(PARAM_RE.search(tok) or is_opaque(tok))
 
     def rep(m):
         nonlocal bad
@@ -320,12 +342,33 @@ def strip_reserved(pairs):
     return pairs
 
 
+def find_cmd(pairs):
+    """同 main_checkout_guard.find_cmd，但跳過 `timeout 60` 的秒數。"""
+    c, idx = M.find_cmd(pairs)
+    while c and idx and DURATION_RE.fullmatch(c):
+        c, i = M.find_cmd(pairs[idx + 1:])
+        idx = idx + 1 + i if c else None
+    return c, idx
+
+
+def is_redir(tok):
+    """這個 token 之後接的是重導或 heredoc 的對象。"""
+    m = M.REDIR_RE.match(tok)
+    return tok in ("<", "<<", "<<<") or bool(m and not m.group(3))
+
+
+def takes_value(prev):
+    """前一個 token 之後接的是它的值，不是獨立參數。"""
+    return is_redir(prev) or (len(prev) > 1 and prev[0] == "-" and "=" not in prev)
+
+
 class Guard:
     def __init__(self, raw):
         self.raw = raw
         self.defs = {}    # 變數／佔位 → 來源（處理後的文字）
         self.env = {}     # 變數 → 展開後的值；None＝展不開
         self.touched = [] # 被程式碰過的 token：之後的內文檔若是它，內容不可信
+        self.walked = set()  # 走訪過的命令替換：副作用（寫檔）只算一次
         self.code = []    # 執行過的內嵌程式原文：裡面提到內文檔路徑同樣算碰過
 
     # ---- 檔案 ----
@@ -343,6 +386,7 @@ class Guard:
             deny_marker(f"內文來源檔 {label} ")
 
     def path_of(self, tok, cur):
+        self.env["PWD"] = cur   # 環境變數裡的是 hook 行程自己的目錄
         p = expand(tok, self.env)
         if not p:
             return None
@@ -361,12 +405,16 @@ class Guard:
         for t in self.touched:
             if norm(t) == tok or (p and self.path_of(t, cur) == p):
                 deny_unseen(f"{label} 在同一條命令裡先被程式處理過")
-        if p and any(p in c for c in self.code):
+        if p and any(os.path.basename(p) in c for c in self.code):
             deny_unseen(f"{label} 在同一條命令裡先被內嵌程式處理過")
         hits = [w for w in writers if (p and w["path"] == p) or w["tok"] == tok]
-        rest = [w for w in writers if w not in hits]
-        for w in hits:
-            self.check_producers(w["stages"], w["cur"], rest)
+        if p and any(w["tree"] and w["path"] and p.startswith(w["path"].rstrip("/") + "/") for w in writers):
+            deny_unseen(f"{label} 所在的目錄在同一條命令裡先被整批複製過")
+        # 一邊的路徑展不開、檔名相同：可能是同一個檔，寫它的命令也要查（現在的內容照掃）
+        maybe = [w for w in writers if w not in hits and not (p and w["path"]) and os.path.basename(w["tok"]) == os.path.basename(tok)]
+        rest = [w for w in writers if w not in hits and w not in maybe]
+        for w in hits + maybe:
+            self.check_producers(w["stages"], rest)
         if hits and not any(w["append"] for w in hits):
             return
         if p is None:
@@ -399,6 +447,8 @@ class Guard:
         """要送出的文字：字面、每個變數的來源、每個命令替換都要看得到。"""
         if has_marker(self.render(tok)) or has_marker(expand(tok, self.env) or ""):
             deny_marker("命令文字")
+        if is_opaque(tok):
+            deny_unseen("內文用到位置參數或陣列")
         names = [m.group(1) or m.group(2) or m.group(3) for m in VAR_RE.finditer(tok)]
         for name in names + [m.group(1) for m in PARAM_RE.finditer(tok)]:
             if name in seen:
@@ -407,16 +457,36 @@ class Guard:
                 self.check_sub(self.defs[name], cur, writers)
             elif name in self.defs:
                 self.check_text(self.defs[name], cur, writers, seen | {name})
-            elif name in self.env or name not in os.environ:
+            elif name in ("PWD", "OLDPWD"):
+                continue
+            elif name in self.env or name not in os.environ or name == "_":
                 deny_unseen(f"變數 {name} 的內容來源不明")
 
     def check_sub(self, text, cur, writers):
         """命令替換的輸出會進到內文：每條管線的最後輸出都要看得到。"""
-        pipeline = []
-        for pairs, piped, last, group in self.segments(text):
-            pipeline = (pipeline if piped else []) + [group + strip_reserved(pairs)]
+        pipeline, stack = [], []
+        for pairs, piped, last, group, (opens, closes) in self.segments(text):
+            stack += [cur] * opens
+            pairs = strip_reserved(pairs)
+            pipeline = (pipeline if piped else []) + [(group + pairs, cur)]
             if last:
-                self.check_producers(pipeline, cur, writers)
+                self.check_producers(pipeline, writers)
+            cur = self.leave(closes, stack, self.chdir(pairs, cur))
+
+    def chdir(self, pairs, cur):
+        """這段若是 cd／pushd／popd，回它之後的目錄（展不開＝None）；否則不變。"""
+        c, idx = find_cmd(pairs)
+        if c in ("cd", "pushd"):
+            dst = M.positionals(pairs[idx + 1:])
+            return os.path.expanduser("~") if not dst else None if dst[0] == "-" else self.path_of(dst[0], cur)
+        return None if c == "popd" else cur
+
+    @staticmethod
+    def leave(closes, stack, cur):
+        """離開子殼：目錄回到進去之前。"""
+        for _ in range(closes):
+            cur = stack.pop() if stack else cur
+        return cur
 
     @staticmethod
     def is_safe(cmd, args):
@@ -436,11 +506,11 @@ class Guard:
             return bool(fields) and set(fields[0].split(",")) <= SAFE_GH_FIELDS
         return False
 
-    def check_producers(self, stages, cur, writers):
-        """產生內文的命令：管線上游、命令替換，或同一條命令裡先寫出內文檔的那段。"""
-        for n in range(len(stages) - 1, -1, -1):
-            pairs = stages[n]
-            cmd, idx = M.find_cmd(pairs)
+    def check_producers(self, stages, writers):
+        """產生內文的命令：管線上游、命令替換，或同一條命令裡先寫出內文檔的那段。stages：[(token 對, 當時的目錄)]。"""
+        cmd, files, texts = None, [], []
+        for pairs, cur in reversed(stages):
+            cmd, idx = find_cmd(pairs)
             rest = pairs[idx + 1:] if cmd else []
             if cmd == "<":   # $(< 檔)
                 cmd, rest = "cat", pairs[idx:]
@@ -460,6 +530,7 @@ class Guard:
                 for t in files:
                     self.check_source(t, cur, writers)
             elif cmd in FILTER_CMDS:
+                self.check_filter_args(cmd, args, cur, writers)
                 for t in files:
                     p = self.path_of(t, cur)
                     known = p and (os.path.isfile(p) or (GLOB_RE.search(p) and glob.glob(p)))
@@ -467,6 +538,25 @@ class Guard:
                         self.check_source(t, cur, writers)
             else:
                 deny_unseen(f"內文由 {self.render(cmd) if cmd and not M.REDIR_RE.match(cmd) else '複合命令'} 產生")
+        if cmd in ("cat", "head", "tail", "tee") and not files and not texts:   # 最上游還在讀 stdin
+            deny_unseen(f"{cmd} 讀的 stdin 看不到來源")
+
+    def check_filter_args(self, cmd, args, cur, writers):
+        """sed／awk 之類帶變數的參數：程式文字裡的變數會進到輸出；路徑只有一部分展不開也算看不到。"""
+        script = cmd in SCRIPT_CMDS and not any(a in ("-e", "-f", "--expression", "--file") for a in args)
+        prev = ""
+        for t in args:
+            if not t:   # BSD 的 sed -i ''
+                continue
+            flag = t.startswith("-") and len(t) > 1
+            if "$" in t and expand(t, self.env) is None and not WHOLE_VAR_RE.match(t) and prev not in ("<<", "<<<"):
+                if script and not flag or prev.startswith("-") or flag:
+                    if cmd != "grep":
+                        self.check_text(t, cur, writers)
+                else:
+                    self.check_source(t, cur, writers)
+            script = script and flag
+            prev = t
 
     @staticmethod
     def operands(cmd, rest):
@@ -503,6 +593,62 @@ class Guard:
                 deny_marker("命令文字")
 
     # ---- gh 寫入段 ----
+    def spread(self, pairs):
+        """gh 之後放在變數裡的旗標與子命令攤開成實際參數；攤不開又可能藏著內文旗標的就擋。"""
+        at = None
+        for i, (t, _) in enumerate(pairs):
+            v = expand(t, self.env) if "$" in t else t
+            if v is None and pairs[i + 1:i + 2] and pairs[i + 1][0] in KINDS:
+                at, head = i, [(t, False)]
+                break
+            words = (v or "").split()
+            if words and words[0].rsplit("/", 1)[-1] == "gh":
+                at, head = i, [(w, False) for w in words]
+                break
+        if at is None:
+            return pairs
+        # gh 在命令位置（前面只有 env／timeout 60／xargs -I{} 之類），不是別的命令的參數
+        is_cmd = all(t in M.TRANSPARENT or t in ("xargs", "{}", "") or t[:1] == "-" or E.ASSIGN_RE.match(t) or DURATION_RE.fullmatch(t)
+                     for t, _ in pairs[:at])
+        out, words, prev = pairs[:at] + head, [t for t, _ in head[1:]], ""
+        for t, q in pairs[at + 1:]:
+            new = [(t, q)]
+            if "$" in t:
+                v = expand(t, self.env)
+                m = VAR_RE.fullmatch(t)
+                if v is not None:
+                    v = Lexer.lit(v)
+                elif m and not m.group(2):   # 值裡還有展不開的變數：旗標看得到，內文交給後面追
+                    v = self.defs.get(m.group(1) or m.group(3))
+                if v is not None and (FLAG_RE.match(v) or not takes_value(prev)):
+                    new = [(v, q)] if q else [(w, False) for w in v.split()]
+            for w, _ in new:
+                if self.hides_flags(w, words, prev, is_cmd):
+                    deny_unseen(f"gh 的參數 {self.render(t)} 展不開，可能帶著內文旗標")
+                if w[:1] != "-" and not takes_value(prev):
+                    words.append(w)
+                prev = w
+            out += new
+        return out
+
+    def hides_flags(self, tok, words, prev, is_cmd):
+        """words：gh 之後已看到的位置參數。PR 編號與 API 路徑的位置允許看不出內容，其他位置不行。"""
+        if tok[:1] != "$" or expand(tok, self.env) is not None:
+            return False
+        many = re.search(r"\$[@*]|\[[@*]\]", tok)   # 可以展開成好幾個參數
+        if not words:
+            return is_cmd and not takes_value(prev)
+        if words[0] not in KINDS:
+            return False
+        if words[0] != "api" and len(words) > 1 and words[1] not in WRITE_VERBS and "$" not in words[1]:
+            return False   # 唯讀子命令
+        if many:
+            return True
+        if takes_value(prev):
+            return False
+        free = 1 if words[0] == "api" else 0 if words[1:2] in (["create"], ["new"]) else 2
+        return len(words) != free
+
     def check_gh(self, kind, args, gh_at, pairs, upstream, cur, writers):
         if has_marker(self.raw):
             deny_marker("命令文字")
@@ -551,7 +697,7 @@ class Guard:
             if t not in STDIN:
                 self.check_source(t, cur, writers)
             elif upstream:
-                self.check_producers(upstream, cur, writers)
+                self.check_producers(upstream, writers)
             elif not stdin_seen:
                 deny_unseen("內文來自 stdin，但看不到來源")
         self.check_xargs([t for t, _ in pairs[:gh_at]], args, texts + files, upstream, cur, writers)
@@ -574,11 +720,11 @@ class Guard:
                 return
         if not upstream:
             deny_unseen("內文由 xargs 帶入，但看不到來源")
-        self.check_producers(upstream, cur, writers)
+        self.check_producers(upstream, writers)
 
     # ---- 走訪命令 ----
     def segments(self, text):
-        """[(token 對, 是否接在管線之後, 是否為該管線最後一段, 群組記號)]。text 已經過 Lexer。
+        """[(token 對, 是否接在管線之後, 是否為該管線最後一段, 群組記號, (左括號數, 右括號數))]。text 已經過 Lexer。
         群組記號：這段收掉前面開的 `(`——它的輸出是整個群組的，不只這一段，當內文來源時不能只看這段。"""
         text = FD_DUP_RE.sub("", text.replace(">|", "> ").replace("&>", ">")).replace("|&", "|")
         segs, _ = E.tokenize_segments(text)
@@ -587,9 +733,9 @@ class Guard:
             pos = text.find(seg["raw"], pos) + len(seg["raw"])
             pipe = text[pos:pos + 1] == "|" and text[pos:pos + 2] != "||"
             pairs = [(clean(t, q), q) for t, q in seg["tokens"]]
-            flat = "".join(t for t, q in seg["tokens"] if not q)
-            group = [GROUP] if flat.count(")") > flat.count("(") else []
-            out.append((pairs, piped, not pipe, group))
+            bare = QUOTED_RE.sub("", seg["raw"]).replace("()", "")   # `f()` 不是子殼
+            opens, closes = bare.count("("), bare.count(")")
+            out.append((pairs, piped, not pipe, [GROUP] if closes > opens else [], (opens, closes)))
             piped = pipe
         return out
 
@@ -613,56 +759,86 @@ class Guard:
                 self.defs.pop(t, None)
                 self.env[t] = None
 
-    def walk(self, text, cur, depth=0):
-        """走訪一段處理過的命令文字，遇到 gh 寫入就檢查。"""
+    def walk(self, text, cur, depth=0, writers=None):
+        """走訪一段處理過的命令文字，遇到 gh 寫入就檢查；回走完之後的目錄。writers：到目前為止寫出的檔。"""
         if depth > MAX_DEPTH:
             deny_unseen("命令巢狀過深")
-        pipeline, writers = [], []
-        for pairs, piped, _, group in self.segments(text):
+        writers = [] if writers is None else writers
+        pipeline, stack, left = [], [], 0
+        for pairs, piped, _, group, (opens, closes) in self.segments(text):
+            cur = self.leave(left, stack, cur)
+            left = closes
+            stack += [cur] * opens
             pipeline = pipeline if piped else []
             for t, _ in pairs:
-                self.walk_subs(t, cur, depth)
+                self.walk_subs(t, cur, depth, writers)
             if pairs and pairs[0] == ("for", False) and len(pairs) > 2:   # for x in a b：值就是字面
                 name = pairs[1][0]
                 self.defs[name] = " ".join(t for t, _ in pairs[3:])
                 self.env[name] = pairs[3][0] if len(pairs) == 4 and "$" not in pairs[3][0] else None
                 continue
             pairs = strip_reserved(pairs)
-            c, idx = M.find_cmd(pairs)
+            c, idx = find_cmd(pairs)
             args = pairs[idx + 1:] if c else []
             m = APPEND_ASSIGN_RE.match(pairs[0][0]) if pairs else None
             self.note_vars(pairs, None if m else c, args)
-            if c in ("cd", "pushd"):
-                dst = M.positionals(args)
-                cur = self.path_of(dst[0], cur) if dst else os.path.expanduser("~")
-            elif c == "popd":
-                cur = None
+            new = self.chdir(pairs, cur)
+            if new != cur:
+                self.env["OLDPWD"], cur = cur, new
 
-            gh = gh_write(pairs, self.env)
+            gh_pairs = self.spread(pairs)
+            gh = gh_write(gh_pairs, self.env)
             if gh:
-                self.check_gh(gh[0], gh[1], gh[2], pairs, pipeline, cur, writers)
-            pipeline = pipeline + [group + pairs]
+                self.check_gh(gh[0], gh[1], gh[2], gh_pairs, pipeline, cur, writers)
+            pipeline = pipeline + [(group + pairs, cur)]
             self.note_writes(pairs, c, args, pipeline, cur, writers)
+            if not gh:
+                self.note_touch(c, args)
             for i, (t, _) in enumerate(pairs):   # 也涵蓋 xargs／timeout／find -exec 之後的 bash -c
-                self.walk_payloads(t.rsplit("/", 1)[-1], pairs[i + 1:], cur, depth)
+                after = self.walk_payloads(t.rsplit("/", 1)[-1], pairs[i + 1:], cur, depth, writers)
+                cur = after if c == "eval" and i == idx else cur
+        return self.leave(left, stack, cur)
 
-    def walk_subs(self, tok, cur, depth):
+    def walk_subs(self, tok, cur, depth, writers):
         for m in VAR_RE.finditer(tok):
             n = m.group(2) or ""
+            if n not in self.defs or n in self.walked:
+                continue
+            self.walked.add(n)
             if n.startswith("__S"):
-                self.walk(self.defs[n], cur, depth + 1)
-            elif n in self.defs:
-                self.walk_subs(self.defs[n], cur, depth)
+                self.walk(self.defs[n], cur, depth + 1, writers)
+            else:
+                self.walk_subs(self.defs[n], cur, depth, writers)
 
-    def walk_payloads(self, c, args, cur, depth):
-        """bash -c／eval 遞迴重評；python／node 等內嵌程式只能看字面。"""
+    def note_touch(self, c, args):
+        """不認得的程式參數裡提到的檔，之後當內文檔就不可信。shell 腳本除外（先驗內文再送出是日常寫法，列在盲區）。"""
+        flat = [t for t, _ in args]
+        if c is None or c == "<" or M.REDIR_RE.match(c) or c in M.SHELLS or c == "eval" or c.endswith(".sh"):
+            return
+        if c == "git" and not {"checkout", "restore"} & set(flat):
+            return
+        if c == "sort":
+            flat = [flat[i + 1] for i, t in enumerate(flat[:-1]) if t in ("-o", "--output")]
+        elif c == "find" and not any(t.startswith(("-exec", "-ok", "-fprint")) for t in flat):
+            return
+        elif c in NO_WRITE_CMDS and not (c == "awk" and "inplace" in flat):
+            return
+        for i, t in enumerate(flat):
+            if i and flat[i - 1] in ("<", "<<", "<<<"):
+                continue
+            self.touched += [t] + t.split("=", 1)[1:] + ([t[2:]] if re.match(r"-\w.", t) else [])
+            if c in ("curl", "wget"):   # -O：以網址最後一段為檔名
+                self.touched.append(t.rsplit("/", 1)[-1])
+
+    def walk_payloads(self, c, args, cur, depth, writers):
+        """bash -c／eval 遞迴重評（寫出的檔算進同一份 writers），回走完之後的目錄；python／node 等內嵌程式只能看字面。"""
         def after(pred):
             return [args[i + 1][0] for i, (t, q) in enumerate(args[:-1]) if not q and (t in ("<<", "<<<") or pred(t))]
         if c in M.SHELLS or c == "eval":
             payloads = after(lambda t: E.BASH_SHORT_FLAG_RE.match(t) and "c" in t) if c != "eval" else [" ".join(t for t, _ in args)]
             for p in payloads:
                 p = self.render(expand(p, self.env) if expand(p, self.env) is not None else p)
-                self.walk(Lexer(self.defs).lex(p)[0], cur, depth + 1)
+                cur = self.walk(Lexer(self.defs).lex(p)[0], cur, depth + 1, writers)
         elif c in M.INTERPRETERS:
             for p in after(lambda t: t in M.PAYLOAD_FLAGS):
                 code = self.render(p)
@@ -674,27 +850,44 @@ class Guard:
             self.touched += [t for t, q in args if not t.startswith("-") and t not in ("<", "<<", "<<<")]
 
     def note_writes(self, pairs, c, args, stages, cur, writers):
-        """記下這段寫出的檔（重導、tee、cp／mv 目的地），供之後同一條命令的 gh 讀它時追來源。"""
-        targets = []
+        """記下這段寫出的檔（重導、tee、複製類命令、sed -i），供之後同一條命令的 gh 讀它時追來源。"""
+        def add(tok, append, own=pairs, tree=False):
+            tok = norm(tok)
+            if not tok:
+                return
+            path = self.path_of(tok, cur)
+            if not append and not tree:
+                writers[:] = [w for w in writers if not ((path and w["path"] == path) or w["tok"] == tok)]
+                self.touched = [t for t in self.touched if norm(t) != tok]
+            writers.append({"tok": tok, "path": path, "append": append, "tree": tree, "stages": stages[:-1] + [(own, cur)]})
+
         for i, (t, q) in enumerate(pairs):
             m = None if q else M.REDIR_RE.match(t)
             if m:
-                targets.append((m.group(3) or (pairs[i + 1][0] if i + 1 < len(pairs) else ""), m.group(2) == ">>", False))
+                add(m.group(3) or (pairs[i + 1][0] if i + 1 < len(pairs) else ""), m.group(2) == ">>", stages[-1][0])
+        args = [x for i, x in enumerate(args)   # `cp a b 2>/dev/null`：重導的對象不是參數
+                if not (not x[1] and (is_redir(x[0]) or M.REDIR_RE.match(x[0])) or i and not args[i - 1][1] and is_redir(args[i - 1][0]))]
         if c == "tee":
-            append = any(t in ("-a", "--append") for t, _ in args)
-            targets += [(t, append, False) for t in M.positionals(args)]
-        elif c in ("cp", "mv"):
-            targets.append((M.dest_of(c, args) or "", False, True))
-        for tok, append, is_dest in targets:
-            tok = norm(tok)
-            if not tok:
-                continue
-            own = [x for x in stages[-1] if norm(x[0]) != tok] if is_dest else stages[-1]
-            path = self.path_of(tok, cur)
-            if not append:
-                writers[:] = [w for w in writers if not ((path and w["path"] == path) or w["tok"] == tok)]
-                self.touched = [t for t in self.touched if norm(t) != tok]
-            writers.append({"tok": tok, "path": path, "append": append, "stages": stages[:-1] + [own], "cur": cur})
+            for t in M.positionals(args):
+                add(t, any(a in ("-a", "--append") for a, _ in args), stages[-1][0])
+        elif c == "sed" and any(M.INPLACE_RE.match(t) for t, q in args if not q):
+            for t in M.inplace_files(args):
+                add(t, True)
+        elif c in COPY_CMDS:
+            dest = M.dest_of(c, args) or ""
+            srcs = M.positionals(args)
+            if srcs[-1:] == [dest]:
+                srcs.pop()
+            where = self.path_of(dest, cur)
+            if dest and (len(srcs) != 1 or dest.endswith(("/", ".")) or not where or os.path.isdir(where)):   # 放進目錄：檔名沿用來源
+                for src in srcs:
+                    sp = self.path_of(src, cur)
+                    for f in (glob.glob(sp) if sp and GLOB_RE.search(sp) else [src]):
+                        add(dest.rstrip("/") + "/" + os.path.basename(f.rstrip("/")), False, [(c, False), (f, True)])
+                    if sp is None or os.path.isdir(sp):
+                        add(dest, False, tree=True)
+            if not where or not os.path.isdir(where):
+                add(dest, False, [(c, False)] + [(x, True) for x in srcs])
 
 
 def judge(cmd, cwd):
