@@ -2,12 +2,40 @@
 import SwiftUI
 
 extension TapTargetGateHarness {
+    /// LS-685：進入流程畫面指定外觀——launch argument `-LSEntryScheme light|dark`（同 `foodRecordDarkKey`
+    /// 手法）。不靠 `XCUIDevice.shared.appearance`：它在新建的模擬器上不會讓 app 變深（CI 每次都是新機）。
+    static var entryColorScheme: ColorScheme? {
+        switch UserDefaults.standard.string(forKey: "LSEntryScheme") {
+        case "dark": .dark
+        case "light": .light
+        default: nil
+        }
+    }
+
+    @MainActor
+    static func entryHost(_ screen: TapTargetGateScreenName) -> some View {
+        entryScreen(screen).preferredColorScheme(entryColorScheme)
+    }
+
+    /// cooldownSeconds: 0：一開畫面 `canResend` 就是 true，重寄 Button 立刻顯示
+    /// （見 `OTPVerificationView.init` 文件註解），不必真的等 60 秒冷卻。
+    @MainActor
+    static var otpVerificationHost: some View {
+        NavigationStack {
+            OTPVerificationView(email: "grandma@example.com", authStore: .preview(), cooldownSeconds: 0) {}
+        }
+        .preferredColorScheme(entryColorScheme)
+    }
+
     @MainActor
     @ViewBuilder
-    static func welcomeOrForkViewHost(for screen: TapTargetGateScreenName) -> some View {
+    private static func entryScreen(_ screen: TapTargetGateScreenName) -> some View {
         switch screen {
         case .forkViewNoFamily: ForkViewSignOutHost()
         case .familyLookupFailed: ForkViewSignOutHost(showsLookupFailed: true)
+        case .emailSignIn: NavigationStack { EmailSignInView(authStore: .preview()) { _ in } }
+        case .createFamily: NavigationStack { CreateFamilyView(familyStore: .preview()) }
+        case .joinCode: NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
         default: welcomeHost
         }
     }

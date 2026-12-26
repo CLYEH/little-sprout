@@ -19,15 +19,8 @@ struct EmailSignInView: View {
 
     var body: some View {
         ScrollableFillView {
-            VStack(alignment: .leading, spacing: AppSpacing.block) {
-                VStack(alignment: .leading, spacing: AppSpacing.label) {
-                    Text("用 Email 登入")
-                        .appFont(.display, weight: .bold)
-                        .foregroundStyle(Color.lsTextPrimary)
-                    Text("我們會寄一組 6 位數字的驗證碼到你的信箱，不用記密碼。")
-                        .appFont(.body)
-                        .foregroundStyle(Color.lsTextSecondary)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                EntryHeader(title: "用 Email 登入", message: "我們會寄一組 6 位數字的驗證碼到你的信箱，不用記密碼。")
 
                 LabeledTextField(
                     label: "Email 地址",
@@ -39,30 +32,29 @@ struct EmailSignInView: View {
                     textContentType: .emailAddress,
                     submitLabel: .send,
                     onSubmit: send,
-                    accessibilityIdentifier: QAAccessibilityID.emailField
+                    accessibilityIdentifier: QAAccessibilityID.emailField,
+                    usesEntryMetrics: true
                 )
+                .padding(.top, AppSpacing.section)
 
                 Text("沒有 Apple 帳號，或不方便用 Apple 登入時，用 Email 一樣可以登入。")
-                    .appFont(.meta)
+                    .appFont(.body)
                     .foregroundStyle(Color.lsTextSecondary)
+                    .padding(.top, AppSpacing.block)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.top, AppSpacing.label)
+            .padding(.horizontal, AppSpacing.entryPad)
+            .padding(.top, AppSpacing.item)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // LS-109：LS-105 QA1 4(d) 像素量測發現這行跟系統既有的鍵盤 safe-area inset 疊加，
-        // 造成鍵盤開啟時內容底部雙倍留白（Email 畫面 ≈330pt）；ScrollView 已自帶鍵盤 inset，
-        // 不需要再手動補 `keyboard.height`（`safeAreaInset` CTA 本身已固定在鍵盤上緣，
-        // 內容自動避讓，見 CTA 固定理由）。
-        // LS-105：CTA 固定在鍵盤上方（safeAreaInset），理由同 OTPVerificationView。
+        // LS-105：CTA 固定在鍵盤上方（safeAreaInset），理由同 OTPVerificationView。LS-109：ScrollView
+        // 已自帶鍵盤 inset，不要再手動補鍵盤高度。
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(icon: "paperplane.fill", title: "寄送驗證碼", isLoading: model.isSending, action: send)
-                .padding(.horizontal, AppSpacing.screenPad)
-                .padding(.bottom, AppSpacing.item)
-                // PR #165 review I1：理由同 OTPVerificationView。
-                .background(Color.lsBackground)
+            PrimaryButton(title: "寄送驗證碼", isLoading: model.isSending, action: send)
+                .entryBottomBar()
         }
+        .entryBackHeader()
         .appBackground()
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func send() {

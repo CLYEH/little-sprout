@@ -28,8 +28,8 @@ enum LegalDocumentKind: String, Identifiable, CaseIterable {
         }
     }
 
-    /// `WelcomeView.legalAttributedString` 用的自訂 URL scheme——這兩個連結點擊後要開
-    /// `LegalDocumentSheet`，不是真的要打開網址。`WelcomeView.body` 用
+    /// `LegalLinksRow` 用的自訂 URL scheme——這兩個連結點擊後要開
+    /// `LegalDocumentSheet`，不是真的要打開網址。`WelcomeView`／`EULAConsentView` 用
     /// `.environment(\.openURL, OpenURLAction { ... })` 攔截這個 scheme（見該檔文件註解，
     /// LS-133 Notes `GIe16`：原本開系統瀏覽器改為開 in-app sheet）。
     /// `rawValue` 是本檔固定的兩個 enum case 字面值，組出來的字串一定是合法 URL，這裡的

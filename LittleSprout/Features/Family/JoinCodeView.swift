@@ -1,17 +1,20 @@
 import SwiftUI
 import UIKit
 
-/// LS-18 / 06 輸入邀請碼（含 06b 已過期／06c 次數用盡）。版式依 `design/littlesprout.pen`
-/// frame `VCMrA`（06）／`gCeDF`（06b）／`Gp3Sl`（06c）／`hKSu1`（AX3，文案逐字相同）：
-/// Header → 邀請碼卡（六格＋錯誤態判決句）→ 說明區（依狀態切換）→ 主要動作 → Footer（貼上
-/// 邀請連結，跨狀態皆存在）。Upper／Footer 兩段式 flex spacer 對齊 `CreateFamilyView` 既有寫法
-/// （見該檔文件註解）。
+/// LS-18 / 06 輸入邀請碼（含 06b 已過期／06c 次數用盡）。版式依柔粉提案板「C / 19 輸入邀請碼」
+/// （`utKde`，LS-685）：Header → 邀請碼欄 → 說明（依狀態切換）→ 貼上邀請連結 → 釘底主要動作。
+/// 06b／06c 稿面沒有板，沿用同一版面：欄位下換成判決句、說明換成原因，主要動作換成「跟家人要新的」。
 struct JoinCodeView: View {
     let familyStore: FamilyStore
     @Binding var path: [FamilyOnboardingRoute]
 
     @State private var code: String
-    @State private var keyboard = KeyboardHeightObserver()
+    /// 碼沒填滿就按送出過——要回話「還要再填幾個字」（按鈕不變灰，全稿驗證型 disable＝0）。
+    @State private var didPressSubmitEarly = false
+    /// 每次提早送出加一：回話可能正藏在鍵盤與釘底鈕後面（大字級），要把它捲進可視區。
+    @State private var earlySubmitCount = 0
+
+    private static let codeSectionID = "joinCode.codeSection"
     @State private var pasteFeedback: String?
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
@@ -35,21 +38,42 @@ struct JoinCodeView: View {
     private var remainingCount: Int { max(0, 6 - code.count) }
 
     var body: some View {
+        ScrollViewReader { scroller in
+            form
+                .onChange(of: earlySubmitCount) { _, _ in scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+                .onChange(of: phase.isError) { _, isError in
+                    guard isError else { return }
+                    scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    AccessibilityNotification.Announcement(errorHeadline).post()
+                }
+        }
+    }
+
+    private var form: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
-                upperSection
-                Spacer(minLength: AppSpacing.block)
-                footerSection
-                    .padding(.bottom, AppSpacing.item)
+                EntryHeader(title: "輸入邀請碼", message: phase.isError ? nil : "6 位英數字，分前三碼、後三碼。")
+                codeSection
+                    .id(Self.codeSectionID)
+                    .padding(.top, AppSpacing.section)
+                detailSection
+                    .padding(.top, AppSpacing.section)
+                pasteSection
+                    .padding(.top, AppSpacing.section)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, AppSpacing.screenPad)
-            .padding(.top, 16)
+            .padding(.horizontal, AppSpacing.entryPad)
+            .padding(.top, AppSpacing.item)
+            .padding(.bottom, AppSpacing.item)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // LS-105 既有慣例（見 OTPVerificationView／EmailSignInView）：隱形 TextField 承接輸入時，
-        // ScrollView 本身不會因鍵盤出現自動收縮可視範圍，補這行讓底界跟著鍵盤收縮。
-        .contentMargins(.bottom, keyboard.height, for: .scrollContent)
+        // 主要動作固定在鍵盤上方（同 Email／OTP）；ScrollView 已自帶鍵盤 inset，不要再手動補鍵盤高度（LS-109）。
+        .safeAreaInset(edge: .bottom) {
+            primaryAction
+                .entryBottomBar()
+        }
+        .entryBackHeader()
         .appBackground()
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { familyStore.resetRequestJoinState() }
         .onChange(of: code) { _, _ in
             // 使用者開始修正輸入就把上一次的錯誤視覺清掉——同 CreateFamilyView
@@ -59,65 +83,37 @@ struct JoinCodeView: View {
         .onDisappear { pasteFeedbackTask?.cancel() }
     }
 
-    // MARK: - Upper
+    // MARK: - Sections
 
-    private var upperSection: some View {
+    private var codeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
-            header
-            codeCard
-            switch phase {
-            case .idle, .submitting:
-                explainSection
-                if remainingCount > 0 {
-                    pressReply
-                }
-                submitButton
-            case .genericError:
-                explainSection
-                submitButton
-            case .expired, .exhausted:
-                Text(policyNoteText)
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
-                shareForNewCodeButton
-                Text(prewrittenNoteText)
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("輸入邀請碼")
-                .appFont(.display, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-            if !phase.isError {
-                Text("6 位英數字，分前三碼、後三碼。")
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
-            }
-        }
-    }
-
-    private var codeCard: some View {
-        VStack(spacing: AppSpacing.group) {
             InviteCodeField(code: $code, isError: phase.isError)
             if phase.isError {
                 errorRow
             } else {
                 Text("英文字母不分大小寫")
                     .appFont(.note)
-                    .foregroundStyle(Color.lsTextPrimary)
+                    .foregroundStyle(Color.lsTextSecondary)
+                if remainingCount > 0, didPressSubmitEarly || !code.isEmpty {
+                    pressReply
+                }
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(AppSpacing.insetCard)
-        .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusLarge))
-        .overlay(
-            RoundedRectangle(cornerRadius: AppSpacing.radiusLarge)
-                .strokeBorder(Color.lsPaperEdge, lineWidth: 1)
-        )
+    }
+
+    @ViewBuilder
+    private var detailSection: some View {
+        switch phase {
+        case .idle, .submitting, .genericError:
+            explainSection
+        case .expired, .exhausted:
+            VStack(alignment: .leading, spacing: AppSpacing.label) {
+                Text(policyNoteText)
+                Text(prewrittenNoteText)
+            }
+            .appFont(.note)
+            .foregroundStyle(Color.lsTextSecondary)
+        }
     }
 
     private var errorRow: some View {
@@ -132,14 +128,12 @@ struct JoinCodeView: View {
     }
 
     private var explainSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("請家人在 App 裡點「邀請家人」，把 6 位碼傳給你。")
-                .appFont(.note)
-                .foregroundStyle(Color.lsTextSecondary)
             Text("送出後家人會收到通知，他核准你就進得來。")
-                .appFont(.meta)
-                .foregroundStyle(Color.lsTextSecondary)
         }
+        .appFont(.body)
+        .foregroundStyle(Color.lsTextSecondary)
     }
 
     private var pressReply: some View {
@@ -153,29 +147,28 @@ struct JoinCodeView: View {
         }
     }
 
-    private var submitButton: some View {
-        PrimaryButton(
-            icon: "paperplane.fill",
-            title: "送出加入申請",
-            isLoading: isSubmitting,
-            loadingTitle: "正在送出申請…",
-            action: submit
-        )
-    }
-
-    /// 06b／06c 的主要動作是「傳訊息跟家人要新的」，不是重送同一支已經確定過期／用盡的碼
-    /// ——樣式用 `PrimaryButtonLabel`（LS-462，與 `PrimaryButton` 同一組 60／bold 常數）。
-    private var shareForNewCodeButton: some View {
-        ShareLink(item: prewrittenMessage) {
-            PrimaryButtonLabel(icon: "paperplane.fill", title: "傳訊息跟家人要新的")
+    @ViewBuilder
+    private var primaryAction: some View {
+        switch phase {
+        case .idle, .submitting, .genericError:
+            PrimaryButton(
+                title: "送出加入申請",
+                isLoading: isSubmitting,
+                loadingTitle: "正在送出申請…",
+                action: submit
+            )
+        case .expired, .exhausted:
+            // 06b／06c 的主要動作是「傳訊息跟家人要新的」，不是重送同一支已經確定過期／用盡的碼
+            // ——樣式用 `PrimaryButtonLabel`（LS-462，與 `PrimaryButton` 同一組常數）。
+            ShareLink(item: prewrittenMessage) {
+                PrimaryButtonLabel(icon: "paperplane.fill", title: "傳訊息跟家人要新的")
+            }
         }
     }
 
-    // MARK: - Footer
-
-    private var footerSection: some View {
+    private var pasteSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
-            SecondaryButton(icon: "link", title: "改用貼上邀請連結", action: pasteFromClipboard)
+            SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
             if let pasteFeedback {
                 Text(pasteFeedback)
                     .appFont(.note)
@@ -218,7 +211,13 @@ struct JoinCodeView: View {
     // MARK: - Actions
 
     private func submit() {
-        guard code.count == 6, !isSubmitting else { return }
+        guard code.count == 6 else {
+            didPressSubmitEarly = true
+            earlySubmitCount += 1
+            AccessibilityNotification.Announcement("還要再填 \(remainingCount) 個字").post()
+            return
+        }
+        guard !isSubmitting else { return }
         Task { await performSubmit() }
     }
 

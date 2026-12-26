@@ -86,20 +86,15 @@ extension ForkView {
         }
     }
 
-    /// iPhone（compact）三岔路內容在 17 Pro 加上登出鈕後已超過一屏、要捲動才看得到，「想登出」的
-    /// 出口不能藏在捲動後面——釘在底部安全區上方（內容在它上方捲動）；iPad 內容置中放得下，維持
-    /// 內嵌（見 `regularLayout`）。實底＋上緣細線，同 `EULAConsentView` 釘底動作帶：否則 AX 字級時
-    /// 內容捲到它底下會與「登出」重疊。
+    /// iPhone（compact）一般字級的「登出」釘在底部安全區上方，「想登出」的出口不藏在捲動後面；大字級
+    /// 接在捲動內容末端（稿 `D6cYC`，釘底會吃掉大半畫面），iPad 內嵌（見 `regularLayout`）。
     @ViewBuilder
     var pinnedSignOutBar: some View {
-        if horizontalSizeClass != .regular {
+        if horizontalSizeClass != .regular, !dynamicTypeSize.isAccessibilitySize {
             signOutFooter(pinned: true)
-                .padding(.horizontal, AppSpacing.screenPad)
+                .padding(.horizontal, AppSpacing.entryPad)
                 .frame(maxWidth: .infinity)
-                .background(Color.lsSurface.ignoresSafeArea(edges: .bottom))
-                .overlay(alignment: .top) {
-                    Rectangle().fill(Color.lsBorder).frame(height: 1)
-                }
+                .background(Color.lsBackground.ignoresSafeArea(edges: .bottom))
         }
     }
 

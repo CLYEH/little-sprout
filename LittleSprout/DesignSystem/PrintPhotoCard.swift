@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// 照片卡（`cmp/Card Post` `dSNcO` 的卡殼，LS-507）：照片貼齊白卡邊緣，下方可接壓印行或呼叫端給的
-/// 說明列。全 app 的照片卡共用這一個殼（`lsCardShell`）。
+/// 照片卡（`cmp/Card Post` `dSNcO` 的卡殼，LS-507）：照片貼齊白卡邊緣，下方可接呼叫端給的說明列。
+/// 全 app 的照片卡共用這一個殼（`lsCardShell`）。
 ///
-/// 封面照片用 `HeroGrandma` 資產（深色模式沿用同一張、靠 `lsPhotoDim` 疊層變暗，不是換圖）。
-/// `imageName` 給 nil 時退回 SF Symbol 縮圖占位，讓既有 Preview／未來未帶真實照片的呼叫端
-/// 不必跟著改。
+/// 本地資產照片（`imageName`）在深色模式沿用同一張、靠 `lsPhotoDim` 疊層變暗，不是換圖；
+/// `imageName` 給 nil 時退回 SF Symbol 縮圖占位。
 struct PrintPhotoCard: View {
     var photoHeight: CGFloat = 190
-    var showsImprint = true
     var imageName: String?
     /// 已解碼影像，優先於 `imageName`／`remoteURL`；給單元測試注入「載入完成」的照片用（`AsyncImage` 在
     /// 單元測試宿主載不起來、`imageName` 只認 App bundle 資產），走與另兩條路徑同一個照片窗容器。
@@ -18,9 +16,8 @@ struct PrintPhotoCard: View {
     /// 占位圖（沿用既有行為，見下）。
     var remoteURL: URL?
     var accessibilityLabel: String = "家庭照片"
-    /// LS-365：壓印行改放呼叫端給的內容（時間軸照片卡的寶貝署名，LS-367 Notes `L0xP2`），取代
-    /// `showsImprint` 的「SPROUT DAY」廠牌字。給了這個就不看 `showsImprint`。無障礙結構隨之
-    /// 改變：照片本身仍是一個 `.isImage` 元素，壓印內容留給呼叫端自己決定怎麼念（署名要念成
+    /// LS-365：照片下方放呼叫端給的內容（時間軸照片卡的寶貝署名，LS-367 Notes `L0xP2`）。給了這個，
+    /// 無障礙結構隨之改變：照片本身仍是一個 `.isImage` 元素，壓印內容留給呼叫端自己決定怎麼念（署名要念成
     /// 獨立一句、留白要隱藏）——原本整張卡 `.ignore` 會把壓印內容一起吞掉。
     /// `AnyView`：改成泛型型別會讓所有呼叫端要補型別參數，單一呼叫端不值得。
     var imprintCaption: AnyView?
@@ -32,7 +29,7 @@ struct PrintPhotoCard: View {
         } else {
             printBody
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(imprintAccessibilityLabel)
+                .accessibilityLabel(accessibilityLabel)
                 .accessibilityAddTraits(.isImage)
         }
     }
@@ -49,9 +46,6 @@ struct PrintPhotoCard: View {
                     .padding(.horizontal, AppSpacing.cardPadding)
             } else {
                 photo
-                if showsImprint {
-                    imprintRow
-                }
             }
         }
         .padding(.bottom, AppSpacing.printEdgeBottom)
@@ -91,21 +85,6 @@ struct PrintPhotoCard: View {
                 .font(.system(size: photoHeight * 0.4))
                 .foregroundStyle(Color.lsTextSecondary.opacity(0.5))
         }
-    }
-
-    private var imprintRow: some View {
-        Text("SPROUT DAY")
-            .font(.system(size: 12))
-            .tracking(3.5)
-            .foregroundStyle(Color.lsPrintInkSecondary)
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
-    }
-
-    /// Lab Imprint 不吃 Dynamic Type、只印品牌名，併入相片 alt 尾段而不是留一個獨立、
-    /// 系統字級縮不了的 VoiceOver 節點（Handoff Notes 通用節「字級」段的二選一規則）。
-    private var imprintAccessibilityLabel: String {
-        showsImprint ? "\(accessibilityLabel)（相紙邊緣印著 SPROUT DAY）" : accessibilityLabel
     }
 }
 

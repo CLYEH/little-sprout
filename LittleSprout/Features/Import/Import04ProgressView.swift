@@ -125,7 +125,7 @@ struct Import04ProgressView: View {
                 .frame(minHeight: 48)
                 .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.lsTextPrimary)
+            .foregroundStyle(Color.lsAccent)
             Spacer(minLength: 0)
         }
         .padding(.leading, AppSpacing.screenPad)

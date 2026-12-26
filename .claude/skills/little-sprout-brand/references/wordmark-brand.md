@@ -29,13 +29,13 @@
 
 - 字標 image 節點帶 metadata：`accessibilityLabel:"萌芽日記"`／`exemptDynamicType:true`／`role:"image"`；SwiftUI `Image(...).accessibilityLabel("萌芽日記")`＋`.accessibilityAddTraits(.isHeader)`。
 - 字標不吃 Dynamic Type（AX3 板實證 190pt 固定、與 tagline 保持 8pt 不擠壓）——因為系統文字換成點陣圖是可及性倒退，所以 tagline／信任列必須是系統文字且隨字級長。
-- Lab Imprint「SPROUT DAY」標 `.accessibilityHidden(true)` 或併進相片 alt 尾段（「…（相紙邊緣印著 SPROUT DAY）」），否則 VoiceOver 會把同一品牌名念兩種語言。
+- Lab Imprint「SPROUT DAY」：LS-685 起 app 內沒有畫面顯示它（歡迎頁照片改無白邊），歡迎頁照片 alt 只描述照片內容，不帶品牌英文名。
 
 ## 「LITTLE SPROUT」小字（眉標退場規則，`S1FuR`）
 
-> 沿革：2026-10-09 起改 SPROUT DAY（LS-432；LS-148 定名 Sprout Day）。下文既有的「LITTLE SPROUT」為定名前寫法，規則（唯一出現地、規格、不吃 Dynamic Type）不變，以 LS-432 設計稿為準。
+> 沿革：2026-10-09 起改 SPROUT DAY（LS-432；LS-148 定名 Sprout Day）。下文既有的「LITTLE SPROUT」為定名前寫法，規格與不吃 Dynamic Type 不變；出現地以下一條現況為準。
 
-- **唯一出現地**：歡迎頁家族（01／01b／01c／01-iPad／AX3／F16 壓測板）相片白邊 Imprint Row。其他任何 UI 不得再出現英文名；橫式鎖版與 App Store 素材另計。
+- **出現地**（LS-685 起）：app 內沒有任何畫面顯示（原歡迎頁家族相片白邊 Imprint Row 已隨改版移除）。任何 UI 仍不得出現英文名；橫式鎖版與 App Store 素材另計。
 - 規格：`fs-imprint` 12／字距 3.5／`$print-ink-secondary`／**在白邊帶內水平置中**——印品帶四角暗角漸層，靠左會讓深色對比從 8.13 掉到 3.5 附近（Lab Imprint 置中在兩顆底角漸層之外，取樣證實紙色 flat #E8D9D4）。**判準（2026-10-09 LS-432 VR R1 更正）**：Pencil radial gradient 的 size 是橢圓**直徑**，不是半徑，舊寫法「半徑 0.432×361＝156pt 之外」量法有誤；正確判準是點 (dx, dy) 相對漸層中心滿足 (dx/rx)²+(dy/ry)² ≥ 1 才算在漸層之外，rx／ry 為橢圓半軸（iPhone rx 78×ry 53.4、iPad rx 120×ry 105.8）。
 - 它是「印在紙上的字」：不吃 Dynamic Type、不承載唯一資訊。
 

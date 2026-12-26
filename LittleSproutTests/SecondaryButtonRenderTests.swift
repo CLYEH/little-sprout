@@ -2,9 +2,8 @@
 import SwiftUI
 import XCTest
 
-/// LS-450（LS-449 C1a／C3b）：`SecondaryButton` 對稿——預設照稿 `XggYA`（body 半粗 600），歡迎頁登入三鈕
-/// 具名豁免（lead medium，主人：官方 Apple 鈕）；Google／Email 標題「登」「入」之間 U+2060，AX3 換行不拆
-/// 「登入」並置中（稿 `e7G3Lk`／`aEb17`）。
+/// LS-450（LS-449 C1a／C3b）＋LS-685：`SecondaryButton` 對稿——照稿 `XggYA`（body 半粗 600）；Google／Email
+/// 標題的詞中間插 U+2060，AX3 換行不拆詞並置中。
 ///
 /// 沿用 `PrimaryButtonRenderTests` 的做法：`ImageRenderer` 量**畫出來**的墨量與換行，而不是只斷言常數。
 /// 文字墨量＝（有標題的鈕）減（同鈕空標題）的亮度差總和，扣掉外框與圖示。
@@ -16,49 +15,28 @@ final class SecondaryButtonRenderTests: XCTestCase {
 
     // MARK: - 字重（C1a）
 
-    /// 預設（所有非歡迎頁呼叫端）：墨量等同 `.body` semibold 參考文字，且明顯多於 medium。
+    /// 墨量等同 `.body` semibold 參考文字，且明顯多於 medium。
     func test_default_labelRendersBodySemibold() throws {
-        let button = try textInk(of: SecondaryButton(icon: "xmark", title: Self.title, action: {}))
-        let semibold = try textInk(of: referenceLabel(.body, .semibold))
-        let medium = try textInk(of: referenceLabel(.body, .medium))
-        let bold = try textInk(of: referenceLabel(.body, .bold))
+        let button = try textInk { SecondaryButton(icon: "xmark", title: $0, action: {}) }
+        let semibold = try textInk { self.referenceLabel($0, .semibold) }
+        let medium = try textInk { self.referenceLabel($0, .medium) }
+        let bold = try textInk { self.referenceLabel($0, .bold) }
 
         XCTAssertEqual(
             button / semibold, 1, accuracy: 0.03,
-            "次要鈕預設文字墨量應等同 body semibold 參考（比值 \(button / semibold)；"
+            "次要鈕文字墨量應等同 body semibold 參考（比值 \(button / semibold)；"
                 + "medium／semibold＝\(medium / semibold)，bold／semibold＝\(bold / semibold)）——"
                 + "字重沒套上 semibold（稿 XggYA 600，LS-449 C1a）"
         )
-        XCTAssertGreaterThan(
-            button / medium, 1.03,
-            "次要鈕預設文字應比 medium 重（比值 \(button / medium)）：稿 600，不是舊的 lead medium"
-        )
-    }
-
-    /// 歡迎頁 Email 鈕傳 lead medium（C3 具名豁免）：字級與字重都跟著參數，不被預設吃掉。
-    func test_welcomeEmail_labelRendersLeadMedium() throws {
-        let button = try textInk(of: SecondaryButton(
-            icon: "envelope", title: Self.title, labelToken: .lead, labelWeight: .medium, action: {}
-        ))
-        let leadMedium = try textInk(of: referenceLabel(.lead, .medium))
-        let bodySemibold = try textInk(of: referenceLabel(.body, .semibold))
-
-        XCTAssertEqual(
-            button / leadMedium, 1, accuracy: 0.03,
-            "傳 lead medium 的次要鈕文字墨量應等同 lead medium 參考（比值 \(button / leadMedium)）"
-        )
-        XCTAssertGreaterThan(
-            button / bodySemibold, 1.2,
-            "lead 22pt 文字墨量應明顯多於 body 17pt（比值 \(button / bodySemibold)）——字級參數沒傳進去"
-        )
+        XCTAssertGreaterThan(button / medium, 1.03, "次要鈕文字應比 medium 重（比值 \(button / medium)）：稿 600")
     }
 
     // MARK: - U+2060 與置中（C3b）
 
-    /// AX3：Google 鈕標題換行時，「登入」不被拆開（沒有單字「入」孤行）。孤字行寬約一個字（< 行高 1.5 倍）。
-    /// 單一寬度可能剛好「登」放得下、「入」放不下才拆，所以掃一段寬度（窄機型到 iPhone 17 Pro 之外）：
+    /// AX3：Google 鈕的官方標題換行時，不留單字孤行（「帳戶」「繼續」「操作」不被拆開）。孤字行寬約一個字
+    /// （< 行高 1.5 倍）。單一寬度可能剛好不拆，所以掃一段寬度（窄機型到 iPhone 17 Pro 之外）：
     /// 任何寬度出現孤字行就紅。
-    func test_googleTitle_accessibility3_neverSplitsDengRu() throws {
+    func test_googleTitle_accessibility3_neverOrphansACharacter() throws {
         try assertNoOrphanLine(in: "Google", widths: Self.sweepWidths) { GoogleSignInButton(action: {}) }
     }
 
@@ -66,9 +44,7 @@ final class SecondaryButtonRenderTests: XCTestCase {
     /// 涵蓋更窄的範圍，U+2060 才有東西可守。
     func test_emailTitle_accessibility3_neverSplitsDengRu() throws {
         try assertNoOrphanLine(in: "Email", widths: Self.sweepWidths) {
-            SecondaryButton(
-                icon: "envelope", title: WelcomeButtonTitle.email, labelToken: .lead, labelWeight: .medium, action: {}
-            )
+            SecondaryButton(icon: "envelope", title: WelcomeButtonTitle.email, action: {})
         }
     }
 
@@ -89,7 +65,7 @@ final class SecondaryButtonRenderTests: XCTestCase {
         XCTAssertGreaterThan(wrapped, 0, "\(name) 鈕掃過的寬度都沒換行（前提不成立）", file: file, line: line)
         XCTAssertTrue(
             orphans.isEmpty,
-            "AX3 \(name) 鈕出現孤字行——「登」「入」之間少了 U+2060，換行把「登入」拆開（LS-449 C3b）：\n"
+            "AX3 \(name) 鈕出現孤字行——詞中間少了 U+2060，換行把詞拆開（LS-449 C3b）：\n"
                 + orphans.joined(separator: "\n"),
             file: file, line: line
         )
@@ -109,9 +85,9 @@ final class SecondaryButtonRenderTests: XCTestCase {
 
     /// VoiceOver／UITest 看到的標籤不含 U+2060。
     func test_welcomeTitles_cleanedLabelHasNoJoiner() {
-        XCTAssertEqual(WelcomeButtonTitle.cleaned(WelcomeButtonTitle.google), "使用 Google 登入")
+        XCTAssertEqual(WelcomeButtonTitle.cleaned(WelcomeButtonTitle.google), "透過 Google 帳戶繼續操作")
         XCTAssertEqual(WelcomeButtonTitle.cleaned(WelcomeButtonTitle.email), "使用 Email 登入")
-        XCTAssertTrue(WelcomeButtonTitle.google.contains("登\u{2060}入"))
+        XCTAssertTrue(WelcomeButtonTitle.google.contains("操\u{2060}作"))
         XCTAssertTrue(WelcomeButtonTitle.email.contains("登\u{2060}入"))
     }
 
@@ -124,9 +100,17 @@ final class SecondaryButtonRenderTests: XCTestCase {
         var description: String { "[x中心 \(centerX)pt 寬 \(width)pt 高 \(height)pt]" }
     }
 
-    /// 明確指定字級／字重的次要鈕，當墨量參考（其餘與預設鈕相同）。
-    private func referenceLabel(_ token: AppFontToken, _ weight: Font.Weight) -> SecondaryButton {
-        SecondaryButton(icon: "xmark", title: Self.title, labelToken: token, labelWeight: weight, action: {})
+    /// 與 `SecondaryButton` 同一個殼、只有字重不同的參考，當墨量基準。
+    private func referenceLabel(_ title: String, _ weight: Font.Weight) -> some View {
+        HStack(spacing: AppSpacing.label) {
+            Image(systemName: "xmark").appIconFrame(.medium)
+            Text(title).appFont(.body, weight: weight).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, PrimaryButton.verticalPadding(.large))
+        .padding(.horizontal, 20)
+        .frame(minHeight: SecondaryButton.minHeight)
+        .secondaryButtonSurface()
     }
 
     private func render(_ view: some View, size: DynamicTypeSize, width: CGFloat = SecondaryButtonRenderTests.width)
@@ -154,12 +138,9 @@ final class SecondaryButtonRenderTests: XCTestCase {
     }
 
     /// 文字墨量：有標題的鈕減同鈕空標題（外框、圖示、底色相同），只剩文字。
-    private func textInk(of button: SecondaryButton) throws -> Double {
-        let withTitle = try inkSum(render(button, size: .large))
-        let blank = SecondaryButton(
-            icon: button.icon, title: "", labelToken: button.labelToken, labelWeight: button.labelWeight, action: {}
-        )
-        return try withTitle - inkSum(render(blank, size: .large))
+    private func textInk(_ button: (String) -> some View) throws -> Double {
+        let withTitle = try inkSum(render(button(Self.title), size: .large))
+        return try withTitle - inkSum(render(button(""), size: .large))
     }
 
     /// 切出按鈕內每一行文字的水平延伸：先量空標題鈕的圖示右緣，只看其右側（扣掉外框與圖示）。

@@ -14,10 +14,12 @@ struct OTPCodeField: View {
     var isLocked: Bool = false
 
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ZStack {
-            HStack(spacing: AppSpacing.tight) {
+            // `cmp/OTP Input`（`W0O2W`）格間距 14；AX 字級收成 8，把寬度留給數字（`P7DYXt` 列）。
+            HStack(spacing: dynamicTypeSize.isAccessibilitySize ? AppSpacing.label : 14) {
                 ForEach(0..<cellCount, id: \.self) { index in
                     cell(at: index)
                 }
@@ -48,12 +50,17 @@ struct OTPCodeField: View {
     private func cell(at index: Int) -> some View {
         let isCurrent = index == code.count && isFocused
         return Text(character(at: index))
-            .appNumericFont(.otp)
+            .appNumericFont(.otp, weight: .semibold)
             .foregroundStyle(Color.lsTextPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, AppSpacing.controlPaddingMedium)
-            .frame(minHeight: 72)
+            .padding(.vertical, AppSpacing.label)
+            .frame(minHeight: 56)
             .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+            .overlay {
+                if isCurrent {
+                    Rectangle().fill(Color.lsAccent).frame(width: 2, height: 26)
+                }
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
                     .strokeBorder(borderColor(isCurrent: isCurrent), lineWidth: borderWidth(isCurrent: isCurrent))
@@ -72,8 +79,7 @@ struct OTPCodeField: View {
     }
 
     private func borderWidth(isCurrent: Bool) -> CGFloat {
-        if isError { return 2 }
-        return isCurrent ? 2.5 : 1.5
+        isError || isCurrent ? 2 : 1
     }
 }
 

@@ -84,7 +84,7 @@
 | `fs-code` | 60 | 72（Tokens 板格子 `F7Swz6`＝變數 `$fs-code` ax3＝72，LS-81 已對齊；`h7EnT`④「六位 AX3 76 會溢出 8.6，已降 72」） | 邀請碼大字（等寬，6 碼 3+3 分組）。已擱置備案：若升八格則 60→52、AX3 ≤52（`h7EnT` R6 ④，見 motifs.md 邀請碼） | `.system(size:).monospacedDigit()` |
 | `fs-note` | 17 | 40 | 使用者**必須讀**的次要文字：錯誤、載入中、輸入指示、核准依據（申請人 email／身分／等待時間）。與 body 同為 17 是刻意的——分兩個 token 是為了讓實作區分角色：note 一定伴隨狀態色或狀態圖示 | `.body`＋狀態色（錯誤用 danger） |
 | `fs-meta` | 13 | 33 | 只剩三類（`NHDwj` 原文）：①法務行（登入即表示…）②微標籤（邀請碼／加入申請這種放在 60pt 主體上方的眉標）③設計註記（游標位置）。其餘一律升 note | `.footnote` |
-| `fs-imprint` | 12 | 12（固定） | 沖印廠牌壓印 SPROUT DAY，字距 3.5；**唯一不吃 Dynamic Type 的一級**——它是那張相紙的一部分，不是 UI。代價：不得承載任何唯一資訊；`.accessibilityHidden(true)` 或併進相片 alt 尾段，二選一不得兩者皆無 | 固定 12pt |
+| `fs-imprint` | 12 | 12（固定） | 沖印廠牌壓印 SPROUT DAY，字距 3.5（LS-685 起 app 內沒有畫面顯示這行字，歡迎頁照片改為無白邊；固定 12 的影片徽章仍屬此級）；**唯一不吃 Dynamic Type 的一級**——它是那張相紙的一部分，不是 UI。代價：不得承載任何唯一資訊；`.accessibilityHidden(true)` 或併進相片 alt 尾段，二選一不得兩者皆無 | 固定 12pt |
 | （設計註記） | 13 | — | 「▸…（設計註記）」斜體：給 ios-dev 看的稿面說明，不是 UI 文字，不要實作 | — |
 
 **13pt 的成員資格（規則，不是慣例）**：13pt 只給「不讀也能完成任務」的內容。任何寫著「還可以用幾次／有效幾天／錯在哪裡／要怎麼改／你是誰」的字一律 ≥17。狀態句（如「正在與 Apple 確認你的身分」）必須 ≥ `fs-note` 17，不得降到 13。
@@ -110,7 +110,7 @@
 
 **內縮節奏 padding**：ctl-pad-nav 9／ctl-pad-tap 9.5／ctl-pad-md 15.5／ctl-pad-cta 17.5／inset-card 20／screen-pad 24／screen-pad-lg 40。**控件高度一律由 padding 推導，不寫死**——順帶讓 AX 字級自己長高。ctl-pad 的半點值是為了讓列高剛好落在 44／56／60，不是排版節奏。
 
-**具名豁免**：①系統列複製 iOS 規格（pad 0/28、gap 7、icon 18），不吃本節奏也不吃 Dynamic Type；②返回鍵 gap 2（chevron 字形自帶 7pt 內留白）；③數量膠囊 gap 2（「2 位」是一個詞）；④ctl-pad-* 半點值；⑤*Wrap 間距補正外框（pad 4/8/12/16）是 Pencil 單一 gap 的產物，實作直接用 `VStack(spacing:)`，不要照抄；⑥主鈕 minHeight 60 下限（LS-442 C1a）：iOS 內容 22 比 Pencil 25 少 3，用下限補回稿面意圖，AX 字級仍由 padding 撐高；⑦歡迎頁登入三鈕 lead medium（LS-449 C3b；主人：官方 Apple 鈕，不開放自訂字型）：其餘次要鈕照稿 `XggYA` body 600，AX3 Apple 字封頂（約 1.45×），稿面以 32 代替。
+**具名豁免**：①系統列複製 iOS 規格（pad 0/28、gap 7、icon 18），不吃本節奏也不吃 Dynamic Type；②返回鍵 gap 2（chevron 字形自帶 7pt 內留白）；③數量膠囊 gap 2（「2 位」是一個詞）；④ctl-pad-* 半點值；⑤*Wrap 間距補正外框（pad 4/8/12/16）是 Pencil 單一 gap 的產物，實作直接用 `VStack(spacing:)`，不要照抄；⑥主鈕 minHeight 60 下限（LS-442 C1a）：iOS 內容 22 比 Pencil 25 少 3，用下限補回稿面意圖，AX 字級仍由 padding 撐高；⑦（LS-685 起不再適用）歡迎頁登入三鈕原 lead medium 豁免（LS-449 C3b）：柔粉提案板「C / 13 歡迎」起 Email 鈕與其他次要鈕同為 body 600、高 48，Google 鈕 body medium、高 44 起，Apple 官方鈕 44 起（字級小於預設也不低於 44）。官方鈕字級仍由系統依高度推導、AX 字級會提早封頂。
 
 ## ⑤ 尺寸與圓角 Size／Radius
 

@@ -5,13 +5,10 @@
 # 新增 UI 票時：能用既有 .preview() 系列建構出免登入狀態的畫面，優先補進
 # LittleSprout/TapTargetGateScreenName.swift 註冊（該檔文件註解）；建構成本高（多步驟表單、
 # 需要特定流程狀態）才排除到這裡，理由要講清楚為什麼現在不補、下一步在哪。
-EmailSignInView：需要模擬鍵盤輸入與驗證流程狀態，追蹤於 LS-96
 WelcomeView：入口鈕含 Apple 官方 SignInWithAppleButton（系統渲染、非我方 SwiftUI Button，量測意義有限），追蹤於 LS-96
 EditChildView：多步驟表單流程，追蹤於 LS-96
-CreateFamilyView：表單流程，追蹤於 LS-96
 ForkView：三岔路導覽邏輯（依 deep link／家庭狀態切換），追蹤於 LS-96
 InviteFamilyView：需要 FamilyStore preview 帶邀請碼產生狀態，追蹤於 LS-96
-JoinCodeView：表單流程，追蹤於 LS-96
 JoinWaitingView：需要模擬待審核狀態，追蹤於 LS-96
 TimelineView：日分組卡片／捲底載入／失敗態重新載入鈕需要多筆假資料與捲動狀態才有代表性，仍排除；Header「新增回憶」建立鈕與「匯入」鈕（LS-315）皆不需要 seed 資料，已另拉 TapTargetGateScreenName.timelineDefaultState case 正式量測（LS-126 delta 復審 m2；LS-315 起一併涵蓋 importEntryButton），追蹤於 LS-96
 DayDividerView：純顯示元件，無互動元件，追蹤於 LS-96

@@ -94,14 +94,15 @@ final class LegalDocumentSheetUITests: XCTestCase {
         XCTAssertEqual(closeButton.frame.width, 272, accuracy: 4, "內距應降到下限 24、內容欄應是 ≈272，不是死碼狀態的 145")
     }
 
-    /// LS-438：歡迎頁相紙壓印字改 SPROUT DAY（LS-432 核可稿）。壓印字本身 `accessibilityHidden`，
-    /// 品牌名只經相片 alt 尾段曝露，所以用 alt 斷言——改回舊名這支會紅。
-    func testWelcomePrintPhoto_altCarriesSproutDayImprint_notOldName() {
+    /// LS-438（改寫於 LS-685）：歡迎頁照片照提案板改成無白邊的滿版圓角照片（`cmp/Entry Photo`），不再有
+    /// 相紙壓印行；alt 只描述照片，舊名 LITTLE SPROUT 仍不得出現在這一頁。
+    func testWelcomePhoto_altDescribesThePhoto_andOldNameIsGone() {
         let app = TapTargetMeasurement.launch(.welcome)
         TapTargetMeasurement.assertScreenRendered(.welcome, in: app)
 
-        let photo = app.images["祖母抱著嬰兒在晨光中的合照（相紙邊緣印著 SPROUT DAY）"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 5), "歡迎頁相紙 alt 尾段應為「相紙邊緣印著 SPROUT DAY」")
-        XCTAssertFalse(photo.label.contains("LITTLE SPROUT"), "舊名 LITTLE SPROUT 不得再出現在壓印 alt")
+        let photo = app.images["祖母抱著嬰兒在晨光中的合照"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "歡迎頁照片應有描述照片的 alt")
+        let oldName = NSPredicate(format: "label CONTAINS[c] %@", "LITTLE SPROUT")
+        XCTAssertEqual(app.descendants(matching: .any).matching(oldName).count, 0, "舊名 LITTLE SPROUT 不得再出現")
     }
 }
