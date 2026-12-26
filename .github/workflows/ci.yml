@@ -1016,7 +1016,8 @@ jobs:
     if: ${{ !cancelled() }}
     # LS-683 macOS 名額：帳號上限 5 台（GitHub 文件，Free／Pro／Team 同值），但 12-25 實測常只給 3 台，排隊的 job 約 15 分後就可能被
     # GitHub 丟棄（annotation「not acquired by Runner」）。所以全 repo 只放 3 個 macOS job 出去搶，其餘在 concurrency 佇列等（不會被丟）。
-    # 三個名額依實跑中位數分配：1＝ci 11＋ci-ui-2 42 分、2＝ci-ui-3 43＋archive 4 分、3＝ci-ui-1 27＋ci-ipad 20 分。
+    # 三個名額的分配（LS-691，ci-ui 每片估 32 分）：1＝ci 13＋ci-ui-2 32＝45 分、2＝ci-ui-3 32＋archive 4＋ci-ui-4 32＝68 分、
+    # 3＝ci-ui-1 32＋ci-ipad 23＝55 分。第四片放槽 1 會是 77、槽 3 是 87；改之前（三片）最滿的是槽 3 的 67 分，所以單一 run 的總時間沒變長。
     # queue: max＝先進先出、最多排 100 個（預設只留一個 pending，會取消別的 run）。不需要 macOS 時落在只屬於本 run 的組，不排隊。
     concurrency:
       group: ${{ needs.ci-dedup.outputs.skip_macos == 'true' && format('ci-nomac-{0}-{1}', github.run_id, 'ci') || 'macos-slot-1' }}
@@ -1249,16 +1250,17 @@ jobs:
           }
           print_duration "LittleSproutTests" "ci-build-test.xcresult"
 
-  # LS-385：UITests（LittleSproutUITests 整包，含 LS-95 ≥44pt 點擊目標 gate）自 `ci` job 拆出、分 3 片在獨立 runner 上並行。
+  # LS-385：UITests（LittleSproutUITests 整包，含 LS-95 ≥44pt 點擊目標 gate）自 `ci` job 拆出、分 4 片（LS-691，原 3 片）在獨立 runner 上並行。
   # 09-24 `ci` job 串跑 Build & Test（6–9 分）→ Release 編譯（3–5 分）→ 點擊目標 gate（UITests 整包 34–38 分），總計
   # 43–51 分、三次撞 timeout-minutes 50 被 cancelled（#544／#552／#553、dev 58ff3af）。拆出後 `ci` 剩約 13 分；各片＝
-  # 建置＋開機（約 4–6 分，ci-ipad 實測）＋約 1/3 的 UITests，推算約 22–24 分（本機實測三片 471／553／677 秒×CI 倍率 1.45–1.52，推算表見 LS-385 PR）。
+  # 建置＋開機約 5–6 分＋約 1/4 的 UITests（CI 實測總量 6361 秒，run 51927189697）＝估約 32 分；三片時是 38–44 分，離上限太近（LS-691）。
   # 分片：scripts/gates/ui-test-shards.sh 依各類別的估計秒數（腳本內權重表，LS-685）做 LPT 分配（每片都算同一張表），tap-target-check.sh
   # --shard 帶「其他片的類別」為 -skip-testing——掃描漏掉的類別每片都跑（重複、不會漏測，見該腳本檔頭）。
   # job 名 `ci-ui-<n>`（不含空白：promote.sh 的 REQUIRED_CHECKS 是空白分隔清單）＝各自一個 required check
   # （promote.sh／protection-apply.sh 同步列入）；fail-fast: false——一片紅不取消其他片，才看得到全部紅測試，也不會
   # 把其他片標成 cancelled 誤觸 promote-follow 的「cancelled＝逾時假紅」自動 rerun。
-  # 改分片數＝改 matrix.shard 清單，並同步 promote.sh REQUIRED_CHECKS、protection-apply.sh 與 branch protection。
+  # 改分片數＝改 matrix.shard 清單，並同步 promote.sh REQUIRED_CHECKS、protection-apply.sh 與 branch protection
+  # （前三者不一致 protection-apply.test.sh ⑨ 會紅；GitHub 上的保護由 orchestrator 在併入 main 後套用，順序見 COLLABORATION §2）。
   ci-ui:
     needs: ci-dedup
     if: ${{ !cancelled() }}
@@ -1271,11 +1273,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
         include:   # macOS 名額分配（LS-683，見 ci job）
           - {shard: 1, slot: 3}
           - {shard: 2, slot: 1}
           - {shard: 3, slot: 2}
+          - {shard: 4, slot: 2}
     steps:
       # LS-350：同 tree 沿用／路徑略過時只印來源、不跑實際 step（mode=blocked 在這步紅）。
       - name: CI 去重（LS-350）
@@ -1374,7 +1377,7 @@ jobs:
           if-no-files-found: warn
 
       # LS-257 的耗時列印（理由與 always() 取捨見 ci job 同名步驟），這裡印本片 LittleSproutUITests 的耗時——
-      # 三片的數字並排看，就知道分配表是否失衡、該不該調分片數（LS-385）。
+      # 各片的數字並排看，就知道分配表是否失衡、該不該調分片數（LS-385）。
       - name: 印 test bundle 耗時（LittleSproutUITests 本片，LS-257／LS-385）
         if: ${{ always() && needs.ci-dedup.outputs.skip_ui != 'true' }}
         env:
