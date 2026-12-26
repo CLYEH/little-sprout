@@ -253,6 +253,7 @@
 		537AC595E8018FBDFD0492DB /* AlbumCaptionLineBreakTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EE82EA8953B16CC5B36CFBD /* AlbumCaptionLineBreakTests.swift */; };
 		5468EDC65CF0C4AB6911AB35 /* FoodFirstCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55A3351A600041848B3432DC /* FoodFirstCardUITests.swift */; };
 		54CEDCF25F75AE0D02DB4561 /* TimelineStoreUnknownKindPaginationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09834B9128FEF0B0A385ABD0 /* TimelineStoreUnknownKindPaginationTests.swift */; };
+		54D13793F1FD0560714D340F /* EntryFlowInteractionUITests+Undo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B05009370B0F61B76E8596 /* EntryFlowInteractionUITests+Undo.swift */; };
 		5526B3A33052BAFCF2286C04 /* SessionFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E53DCEE9853B208E1D30E1B /* SessionFixture.swift */; };
 		556DB5B8B8585087B96537AC /* CommentDeleteConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B04119AE44DC83DF4A5A616 /* CommentDeleteConfirmationSheet.swift */; };
 		55F84F4A586F8EC2BE10BF00 /* ChildFilterLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3931F5F8CA4E18E55FBB1F6E /* ChildFilterLayout.swift */; };
@@ -852,6 +853,7 @@
 		346C7FF11B4D1601879F6FC6 /* AppErrorAppleSignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppErrorAppleSignInTests.swift; sourceTree = "<group>"; };
 		349D50973057FF7C3329F069 /* SupabaseAlbumsAPIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAlbumsAPIClientTests.swift; sourceTree = "<group>"; };
 		35722FF8F70D0F6329F4069C /* EmailSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailSignInView.swift; sourceTree = "<group>"; };
+		35B05009370B0F61B76E8596 /* EntryFlowInteractionUITests+Undo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EntryFlowInteractionUITests+Undo.swift"; sourceTree = "<group>"; };
 		3626E5AD602F5C5151E75278 /* CommentDeleteConfirmationSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentDeleteConfirmationSheetTests.swift; sourceTree = "<group>"; };
 		362DFBA3724E37CF7C6288B1 /* FoodRecordDetailParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodRecordDetailParts.swift; sourceTree = "<group>"; };
 		369CBDFE007B61C9401815AE /* EULAStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EULAStore.swift; sourceTree = "<group>"; };
@@ -1476,6 +1478,7 @@
 				B1C7A785A791F12CA1B57CA1 /* DiaryDetailCommentsUITests.swift */,
 				FFBB1C1A417258050587E1F8 /* DiaryDetailVideoUITests.swift */,
 				A05876AFE3C04B88B1864992 /* EntryFlowInteractionUITests.swift */,
+				35B05009370B0F61B76E8596 /* EntryFlowInteractionUITests+Undo.swift */,
 				F6285B1B5FB63C7DA86B874B /* EntryFlowUITests.swift */,
 				CF78305F7D375B0D04B208D8 /* EULAConsentUITests.swift */,
 				3A3E469D46F901CC4530B24A /* FamilyMembersLeaveFlowUITests.swift */,
@@ -3016,6 +3019,7 @@
 				FC7F856A2E7EAB8C9B671789 /* DiaryDetailVideoUITests.swift in Sources */,
 				807A732C47F2294FA3A3CA7C /* EULAConsentUITests.swift in Sources */,
 				9FF94BEB1ABCD6D97DC2DA84 /* ElementPixels.swift in Sources */,
+				54D13793F1FD0560714D340F /* EntryFlowInteractionUITests+Undo.swift in Sources */,
 				60958697FBD776B3031AA619 /* EntryFlowInteractionUITests.swift in Sources */,
 				149B0FD161B6C145DBAB1084 /* EntryFlowUITests.swift in Sources */,
 				E772320BB13188A0A3532E7D /* FamilyMembersLeaveFlowUITests.swift in Sources */,

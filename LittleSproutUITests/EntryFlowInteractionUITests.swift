@@ -42,6 +42,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
         code.tap()
         app.typeText("12")
         let submit = app.buttons["確認登入"]
+        XCTAssertTrue(submit.waitForHittable(timeout: UITestTimeouts.standard))
         submit.tap()
         assertReply(app.staticTexts["還要再填 4 個數字"], isVisibleAbove: submit, in: app)
     }
@@ -147,11 +148,11 @@ final class EntryFlowInteractionUITests: XCTestCase {
 
     // MARK: - helpers
 
-    private func launch(
-        _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL"
+    func launch(
+        _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL", extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = TapTargetMeasurement.launch(
-            screen, contentSizeCategory: size, extraLaunchArguments: ["-LSEntryScheme", "light"]
+            screen, contentSizeCategory: size, extraLaunchArguments: ["-LSEntryScheme", "light"] + extraArguments
         )
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app

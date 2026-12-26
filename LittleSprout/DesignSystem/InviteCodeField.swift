@@ -121,8 +121,21 @@ struct InviteCodeInput: UIViewRepresentable {
 
         @objc func textChanged(_ field: UITextField) {
             let normalized = InviteCodeField.normalize(field.text ?? "", cellCount: input.cellCount)
-            if field.text != normalized { field.text = normalized }
+            if field.text != normalized {
+                field.text = normalized
+                // 打字／貼上當下改寫，還原紀錄仍記著舊範圍，之後按還原（搖一搖、三指手勢、Cmd+Z）會越界閃退。
+                // 不在 `shouldChangeCharactersIn` 事前擋：組字與聽寫不經過那裡，仍得保留這條事後改寫。
+                field.undoManager?.removeAllActions()
+            }
             input.code = normalized
+        }
+
+        /// 原生游標看不到、畫面的游標永遠畫在尾端，插入點就固定在尾端。貼上途中改寫內容會讓它停在最前面
+        /// （刪除沒反應、再打的字插在開頭）。反白選取不動，全選後貼上覆蓋照常。
+        func textFieldDidChangeSelection(_ textField: UITextField) {
+            let end = textField.endOfDocument
+            guard let selection = textField.selectedTextRange, selection.isEmpty, selection.start != end else { return }
+            textField.selectedTextRange = textField.textRange(from: end, to: end)
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) { input.isFocused = true }

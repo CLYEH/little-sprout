@@ -73,6 +73,8 @@ final class EntryFlowUITests: XCTestCase {
         XCTAssertFalse(reply.exists, "還沒按送出時不催碼數")
         submit.tap()
         XCTAssertTrue(reply.waitForExistence(timeout: UITestTimeouts.standard), "未滿 6 碼就按「確認登入」要回話")
+        resend.tap()
+        XCTAssertTrue(reply.waitForNonExistence(timeout: UITestTimeouts.standard), "重寄之後不催碼數")
         assertDarkReadable(.otpVerification, otpVerificationTexts)
     }
 

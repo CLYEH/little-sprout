@@ -42,7 +42,7 @@ EntryFlowUITests 382
 FoodRecordDetailUITests 335
 UploadQueueEntryUITests 273
 FoodRecordSheetUITests 266
-EntryFlowInteractionUITests 266
+EntryFlowInteractionUITests 344
 ContentActionsUITests 248
 FoodBookUITests 221
 FoodFirstCardUITests 212

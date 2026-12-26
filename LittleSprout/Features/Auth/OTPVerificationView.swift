@@ -198,6 +198,8 @@ struct OTPVerificationView: View {
     }
 
     private func resend() {
+        // 重寄會清空已打的碼，不要緊接著催「還要再填 6 個數字」。
+        didPressSubmitEarly = false
         Task { await model.resend() }
     }
 }
