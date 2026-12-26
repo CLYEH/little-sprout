@@ -140,6 +140,14 @@ deny '② tee 到 process substitution' "cat bad.md | tee >(cat > good.md); gh p
 deny '② sed 的程式文字帶入' "sed \"s/a/\$(cat bad.md)/\" good.md | gh pr comment 5 -F -"
 deny '② timeout 60 之後的讀檔命令' "timeout 60 cat bad.md | gh pr comment 5 -F -"
 
+# LS-690：install 帶值旗標、目錄旗標的各種寫法；真正的來源檔不能跟著旗標值一起被略過
+for f in '-m 644' '-Dm 644' '-m644' '--mode 644' '-m 644 -o me -g staff' '-S' '-D' '-m 644 --'; do
+  deny "② install ${f}" "install $f bad.md good.md; gh pr comment 5 -F good.md"
+done
+for f in '-t .' '-Dt .' '-t.' '-m 644 -t .'; do
+  deny "② install ${f}（目錄）" "install $f twin/good.md; gh pr comment 5 -F good.md"
+done
+
 # ---- ③ heredoc ----
 deny '③ stdin heredoc' "gh pr comment 5 --body-file - <<'EOF'${nl}說明${nl}$A${nl}EOF"
 deny '③ $(cat <<EOF)' "gh pr comment 5 --body \"\$(cat <<'EOF'${nl}it's${nl}$A${nl}EOF${nl})\""
@@ -188,6 +196,23 @@ deny '④ 間接引用' "y=LS687_X; gh pr comment 5 --body \"\${!y}\""
 deny '④ 展不開的變數放在旗標位置' "read -r O < list; gh pr comment 5 \$O"
 deny '④ 子命令放在變數' "V=comment; gh pr \$V 5 -F bad.md"
 deny '④ gh api 的欄位旗標放在變數' "O='-F body=@bad.md'; gh api repos/o/r/issues/5/comments \$O"
+# LS-690：單行函式把全部參數轉給 gh（多行寫法 LS-687 已擋）
+for f in 'post(){ gh "$@"; }' 'post() { gh "$@"; }' 'post () { gh "$@"; }' 'function post { gh "$@"; }' 'function post() { gh "$@"; }' 'post()(gh "$@")' \
+         'post(){ gh $*; }' 'post(){ gh "${@}"; }' 'post(){ timeout 60 gh "$@"; }' 'if true; then post(){ gh "$@"; }; fi' "post(){${nl}gh \"\$@\"${nl}}"; do
+  deny "④ 函式包裝：${f//$nl/⏎}" "$f; post pr comment 5 -F bad.md"
+done
+deny '④ 函式包裝：gh pr comment "${@}"' 'post(){ gh pr comment "${@}"; }; post 5 -F bad.md'
+deny '④ 函式包裝：整條命令在子殼裡' '(post(){ gh "$@"; }; post pr comment 5 -F bad.md)'
+deny '④ 子殼函式本體裡的 gh' 'post()(gh pr comment 5 -F bad.md); post'
+deny '④ 單行函式裡 cd 之後的內文檔' 'post(){ cd twin; gh pr comment 5 -F good.md; }; post'
+deny '④ 函式裡 cd 過，之後的相對路徑不明' 'go(){ cd twin; }; go; gh pr comment 5 -F good.md'
+# LS-690：引號字面會被執行的，照樣當命令看
+G5='gh pr comment 5 -F bad.md'
+for w in "echo '$G5' | bash" "printf '$G5' | sh -s" "echo '$G5' | bash -x" "echo '$G5' | sudo /bin/bash" "{ echo '$G5'; } | bash" "eval \"\$(echo '$G5')\"" \
+         "\$(echo '$G5')" "bash <(echo '$G5')" "echo '$G5' > r.sh; bash r.sh" "echo '$G5' | tee r.sh; bash r.sh" "echo '$G5' | xargs -I{} sh -c '{}'" \
+         "git rebase --exec '$G5' x" "git submodule foreach '$G5'" "watch '$G5'"; do
+  deny "④ 字面會被執行：${w}" "$w"
+done
 # LS-687 n2：同一條命令裡由別的程式寫出內文檔
 for w in 'curl -so good.md http://x' 'curl -O http://x/good.md' 'wget -O good.md http://x' 'dd if=bad.md of=good.md' 'patch good.md < p' \
          'sort -o good.md bad.md' 'git checkout x -- good.md' 'find . -name bad.md -exec cp {} good.md \;' './gen good.md'; do
@@ -242,6 +267,20 @@ allow '⑤ 讀過、比對過內文檔' "wc -l good.md; diff good.md bad.md; gh 
 allow '⑤ sed -i 改字' "sed -i '' 's/a/b/' good.md; gh pr comment 5 -F good.md"
 allow '⑤ 命令替換取網址後再用' "u=\$(gh pr comment 5 -F good.md) && bash scripts/ops/post-status.sh abc --url \"\$u\" --id \"\${u##*-}\""
 allow '⑤ curl 寫別的檔' "curl -so other.json http://x; gh pr comment 5 -F good.md"
+# LS-690：引號裡以 gh 開頭的說明文字不是命令
+for w in "grep -c 'gh pr comment 5 -F none.md' good.md" "rg 'gh pr edit 5 -F none.md' ." "n=\$(grep -c 'gh pr edit 5 -F none.md' good.md)" \
+         "if grep -q 'gh pr edit 5 -F none.md' good.md; then echo y; fi" "echo 'gh pr comment 5 -F none.md'" 'echo "gh pr comment 5 --body-file none.md" | head -1' \
+         "printf 'gh pr comment 5 -F none.md\\n'" "echo 'gh pr comment 5 -F none.md' >> notes.md" "echo 'gh pr comment 5 -F none.md'; bash x.sh" \
+         "git commit -m 'gh pr comment -F none.md 改法'" "git -C . grep 'gh issue comment -F none.md'" "grep -rn 'gh pr comment \"\$@\"' ."; do
+  allow "⑤ 說明文字：${w}" "$w"
+done
+allow '⑤ grep 說明文字之後照常留言' "grep -n 'gh pr create -F none.md' good.md; gh pr comment 5 -F good.md"
+for f in '-m 644' '-m644' '--mode=644' '--mode 644' '-Dm 644' '-m 0644 -o me -g staff' ''; do
+  allow "⑤ install ${f:-（不帶旗標）} 乾淨檔" "install $f good.md new.md && gh pr comment 5 -F new.md"
+done
+allow '⑤ install -t 目錄 乾淨檔' "install -m 644 -t sub good.md && gh pr comment 5 -F sub/good.md"
+allow '⑤ cp -t 目錄 乾淨檔' "cp -t sub good.md && gh pr comment 5 -F sub/good.md"
+allow '⑤ 單行函式裡沒有 cd、只轉傳給別的命令' 'log(){ echo "$@"; }; gh pr comment 5 -F good.md'
 
 # ---- ⑥ 主 session 與 subagent 都擋；輸入異常 fail-closed ----
 for who in '' '"agent_id":"a1","agent_type":"ios-dev",'; do
@@ -269,7 +308,7 @@ open(sys.argv[2], "w", encoding="utf-8").write(s)' "${root}/scripts/hooks/gh_mar
 JUDGE='def judge(cmd, cwd):'
 broken '引擎拋出未預期例外' "$JUDGE=>$JUDGE${nl}    raise ValueError(1)"; expect_has "$out" 'ValueError' '⑥ 訊息點名例外'
 broken '引擎回未知 rc' "$JUDGE=>$JUDGE${nl}    os._exit(7)"; expect_has "$out" 'rc=7' '⑥ 訊息點名 rc'
-broken '判定逾時（引擎卡住）' "$JUDGE=>$JUDGE${nl}    while True: pass" 'TIME_LIMIT = 4 =>TIME_LIMIT = 1 '; expect_has "$out" '超過 1 秒' '⑥ 訊息點名逾時'
+broken '判定逾時（引擎卡住）' "$JUDGE=>$JUDGE${nl}    while True: pass" 'TIME_LIMIT = 4 =>TIME_LIMIT = 1 '; expect_has "$out" '超過 1 秒' '⑥ 訊息點名逾時'; expect_has "$out" '機器忙碌時可原樣重試' '⑥ 逾時訊息說可以重試'
 # 效能：刻意構造的 60 KB 單行（舊正則要 9.8 秒，逼近 hook 逾時）：不靠時限也要很快有結論
 for big in "'gh pr x ' * 7500" "'gh pr x ' * 7500 + '\"'" "'\$(' * 20000" "'\$a gh ' * 10000"; do
   s0=$(date +%s)
@@ -332,7 +371,7 @@ mut 'M12 不追 xargs → 放行' '        if "xargs" not in before:=>        if
 mut 'M13 不看內嵌程式 → 放行' '        elif c in M.INTERPRETERS:=>        elif False:' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body',x])\""
 mut 'M14 不展開 glob → 放行' '            for f in found:=>            for f in []:' "cat $work/b*.md | gh pr comment 5 -F -"
 mut 'M15 位置參數不算來源不明 → 放行' '            deny_unseen("內文用到位置參數或陣列")=>            pass' "set -- \"\$(cat bad.md)\"; gh pr comment 5 --body \"\$1\""
-mut 'M16 不攤開旗標變數 → 放行' '            gh_pairs = self.spread(pairs)=>            gh_pairs = pairs' "O='-F bad.md'; gh pr comment 5 \$O"
+mut 'M16 不攤開旗標變數 → 放行' '            gh_pairs = self.spread(seen)=>            gh_pairs = seen' "O='-F bad.md'; gh pr comment 5 \$O"
 mut 'M17 展不開的旗標變數放行' '        if many:
             return True=>        if many:
             return False' "a=(-F bad.md); gh pr comment 5 \"\${a[@]}\""
@@ -344,6 +383,27 @@ mut 'M22 不記別的程式碰過的檔 → 放行' '                self.note_t
 mut 'M23 路徑只有一部分展不開時略過 → 放行' '                    self.check_source(t, cur, writers)
             script = script and flag=>                    pass
             script = script and flag' "n=\$(ls x); sed p /tmp/\$n.md | gh pr comment 5 -F -"
+mut 'M24 不去掉函式頭 → 單行函式放行' 'tokens, func = peel_func(seg["tokens"])=>tokens, func = seg["tokens"], False' 'post(){ gh "$@"; }; post pr comment 5 -F bad.md'
+mut 'M25 不認 \${@} → 放行' 'r"\$\{?[@*]|=>r"\$[@*]|' 'post(){ gh pr comment "${@}"; }; post 5 -F bad.md'
+mut 'M26 函式裡 cd 過仍沿用原目錄 → 掃錯檔' 'cur = cur if cur == before else None=>cur = before' 'go(){ cd twin; }; go; gh pr comment 5 -F good.md'
+mut 'M27 不看印出的文字會不會被執行 → 放行' '        return not self.runs=>        return True' "echo '$G5' | bash"
+mut 'M28 不看是否在命令替換裡 → 放行' 'if c not in LITERAL_CMDS or self.in_sub:=>if c not in LITERAL_CMDS:' "\$(echo '$G5')"
+mut 'M29 git 子命令不分 → rebase --exec 放行' 'M.git_parse(args, None)[1] in TEXT_GIT=>True' "git rebase --exec '$G5' x"
+mut 'M30 -Dt 目錄 不認 → 放行' '        if m and m.group(1) == "t":=>        if False:' "install -Dt . twin/good.md; gh pr comment 5 -F good.md"
+# 反向：拿掉修正，合法用法必翻成擋
+mut_allow() {   # mut_allow <名稱> <old=>new> <命令>
+  local d="$work/mut"; rm -rf "$d"; mkdir -p "$d"
+  cp "${root}"/scripts/hooks/{gh-marker-guard.sh,pretool_engine.py,main_checkout_guard.py} "$d/"
+  python3 -c 'import sys
+s = open(sys.argv[1], encoding="utf-8").read(); a, b = sys.argv[3].split("=>"); assert s.count(a) == 1, a
+open(sys.argv[2], "w", encoding="utf-8").write(s.replace(a, b))' "${root}/scripts/hooks/gh_marker_guard.py" "$d/gh_marker_guard.py" "$2" || { fail "⑧ $1 mutant 沒建成"; return; }
+  hook "$3"; local base=$rc
+  hook "$3" "$d/gh-marker-guard.sh"
+  if [ "$base" -eq 0 ] && [ "$rc" -eq 2 ]; then ok "⑧ $1"; else fail "⑧ ${1}（原版 exit ${base}、mutant exit ${rc}，期望 0→2）"; fi
+}
+mut_allow 'M31 grep 的字面照拆 → 誤擋' '        if c in GREP_CMDS:=>        if False:' "grep -c 'gh pr comment 5 -F none.md' good.md"
+mut_allow 'M32 echo 的字面照拆 → 誤擋' '        return not self.runs=>        return False' "echo 'gh pr comment 5 -F none.md'"
+mut_allow 'M33 install 的旗標值當來源檔 → 誤擋' 'args = install_args(args) if c == "install" else args=>pass' "install -m 644 good.md new.md && gh pr comment 5 -F new.md"
 mut 'M6 不管 gh api → 放行' 'KINDS = ("pr", "issue", "api")=>KINDS = ("pr", "issue")' "gh api repos/o/r/issues/5/comments -f body='$A'"
 
 if [ "${selftest_helpers_fail}" -ne 0 ]; then echo "✗ gh-marker-guard.test.sh：有失敗" >&2; exit 1; fi
