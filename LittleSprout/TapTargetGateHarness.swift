@@ -186,19 +186,6 @@ enum TapTargetGateHarness {
         .padding(20)
     }
 
-    /// merge LS-167：`hostView(for:)` 的 switch 本體因為疊了多張票的新 case（`.uploadQueueSheet`
-    /// 系列、LS-165 相簿系列）超過 SwiftLint `function_body_length` 上限，把這個既有 case
-    /// 的內容抽出來還給界限內，行為完全不變。
-    @MainActor
-    @ViewBuilder
-    private static var otpVerificationHost: some View {
-        NavigationStack {
-            // cooldownSeconds: 0：一開畫面 `canResend` 就是 true，重寄 Button 立刻顯示
-            // （見 `OTPVerificationView.init` 文件註解），不必真的等 60 秒冷卻。
-            OTPVerificationView(email: "grandma@example.com", authStore: .preview(), cooldownSeconds: 0) {}
-        }
-    }
-
     /// merge-review R1 M5：初始態不需要任何 seeding——`PreviewDiaryAPIClient`／
     /// `PreviewMediaUploadService`（`Support/PreviewDiaryAPIClient.swift`，同樣是
     /// `#Preview` 在用的假 client）＋既有 `ChildrenStore.preview()`，跟 `DiaryEditorView`

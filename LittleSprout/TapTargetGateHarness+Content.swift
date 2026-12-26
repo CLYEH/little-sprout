@@ -10,6 +10,7 @@ extension TapTargetGateHarness {
     @MainActor
     static var eulaConsentHost: some View {
         EULAConsentView(eulaStore: .preview(shouldPresent: true), onDisagree: {})
+            .preferredColorScheme(entryColorScheme)
     }
 
     /// `DiaryDeleteConfirmationSheet` 沒有免登入即可到達的產品入口（`DiaryDetailView` 需要

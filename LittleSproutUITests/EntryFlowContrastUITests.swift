@@ -1,18 +1,13 @@
 import XCTest
 
 /// LS-685：進入流程各畫面淺／深的對比，量的是**畫出來的像素**（`ElementPixels`：元素截圖裡占最多的亮度
-/// 當底，最遠的像素當字墨，要 ≥4.5:1）。深色用 `XCUIDevice.shared.appearance`，`tearDown` 還原淺色。
+/// 當底，最遠的像素當字墨，要 ≥4.5:1）。淺／深由啟動參數 `-LSEntryScheme` 指定（harness 套
+/// `.preferredColorScheme`），不靠模擬器外觀。
 @MainActor
 final class EntryFlowContrastUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        XCUIDevice.shared.appearance = .light
-    }
-
-    override func tearDown() {
-        XCUIDevice.shared.appearance = .light
-        super.tearDown()
     }
 
     // MARK: - 對比（淺／深）
@@ -92,8 +87,11 @@ final class EntryFlowContrastUITests: XCTestCase {
 
     // MARK: - helpers
 
-    private func launch(_ screen: TapTargetGateScreenName) -> XCUIApplication {
-        let app = TapTargetMeasurement.launch(screen)
+    private func launch(_ screen: TapTargetGateScreenName, scheme: String = "light") -> XCUIApplication {
+        let app = TapTargetMeasurement.launch(
+            screen, contentSizeCategory: "UICTContentSizeCategoryL",
+            extraLaunchArguments: ["-LSEntryScheme", scheme]
+        )
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app
     }
@@ -102,16 +100,14 @@ final class EntryFlowContrastUITests: XCTestCase {
         _ screen: TapTargetGateScreenName, file: StaticString = #filePath, line: UInt = #line,
         elements: (XCUIApplication) -> [XCUIElement]
     ) {
-        for appearance in [XCUIDevice.Appearance.light, .dark] {
-            XCUIDevice.shared.appearance = appearance
-            let app = launch(screen)
-            let scheme = appearance == .dark ? "深" : "淺"
-            // 模擬器偶爾沒有真的切到深色（量到淺色還照樣綠）：先確認左緣那條畫布的亮度對得上再量。
+        for (key, scheme) in [("light", "淺"), ("dark", "深")] {
+            let app = launch(screen, scheme: key)
+            // 外觀沒真的切過去會量到淺色還照樣綠：先確認左緣那條畫布的亮度對得上再量。
             let canvas = app.screenshot().image
             let strip = CGRect(x: 2, y: canvas.size.height * 0.3, width: 6, height: canvas.size.height * 0.3)
             let luminance = ElementPixels(canvas, in: strip)?.background ?? -1
             XCTAssertTrue(
-                appearance == .dark ? (0..<0.05).contains(luminance) : luminance > 0.8,
+                key == "dark" ? (0..<0.05).contains(luminance) : luminance > 0.8,
                 "\(screen.rawValue)（\(scheme)）畫布亮度 \(luminance) 不是這個外觀——以下對比量的不是\(scheme)色",
                 file: file, line: line
             )

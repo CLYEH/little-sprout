@@ -42,6 +42,7 @@ extension TapTargetGateHarness {
             session: fixture.session, store: fixture.store,
             onLeaveInBackground: {}, onAllItemsFinished: {}, onCancelledImport: {}
         )
+        .preferredColorScheme(entryColorScheme)
     }
 
     @MainActor
@@ -56,6 +57,7 @@ extension TapTargetGateHarness {
         let fixture = ImportPreviewFixture.makeBatch(completed: 5, uploading: 0, waiting: 0, failed: [.network, .quota])
         let marker = AlbumsStore.preview().mediaChildrenMarker
         Import05SummaryView(session: fixture.session, store: fixture.store, marker: marker, onDone: {})
+            .preferredColorScheme(entryColorScheme)
     }
 
     /// LS-319：05 完成摘要頁疊「寶貝標記未完成」——`seedFailedMarkingForPreview` 直接灌狀態
