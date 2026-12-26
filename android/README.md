@@ -27,6 +27,8 @@ Gradle（Kotlin DSL）專案：`:app`（`com.clyeh.sproutday`，Compose＋Materi
    ./gradlew ktlintCheck detekt                                   # = CI android-lint
    ./gradlew :app:testDebugUnitTest :core-supabase:testDebugUnitTest   # = CI android-unit
    ```
+   Robolectric 的系統 jar（`android-all-instrumented`）由 Gradle 解析，測試執行時走離線模式、不連網（LS-690）。升 `robolectric` 或改
+   `@Config(sdk)` 時，照報錯裡缺的檔名改 `libs.versions.toml` 的 `robolectricSdk35`。
 
 ### AVD 命名
 

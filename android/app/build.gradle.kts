@@ -34,6 +34,15 @@ val localProps =
     }
 val googleWebClientId: String = (localProps.getProperty("GOOGLE_WEB_CLIENT_ID") ?: "").replace("\"", "")
 
+// LS-690：Robolectric 預設在測試執行中才自己連 Maven 抓系統 jar，不重試、也不進 Gradle 快取——連線一失敗，整個測試類別就
+// 紅成「測試失敗」。改由 Gradle 解析（有重試與快取），測試執行時走離線模式。
+val robolectricSdkJar: Configuration by configurations.creating { isTransitive = false }
+val robolectricSdkDir: Provider<Directory> = layout.buildDirectory.dir("robolectric-sdk")
+val robolectricSdk by tasks.registering(Sync::class) {
+    from(robolectricSdkJar)
+    into(robolectricSdkDir)
+}
+
 android {
     namespace = "com.clyeh.sproutday"
     compileSdk = androidApi
@@ -62,6 +71,11 @@ android {
     // Robolectric（Worker 冪等測試需要 Application Context）要讀合併後的資源／manifest。
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.dependsOn(robolectricSdk)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.path)
+        }
     }
 }
 
@@ -92,6 +106,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    robolectricSdkJar(libs.robolectric.sdk35)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.compose.ui.test.junit4) // LS-679：Robolectric 上跑元件測試（src/testDebug）

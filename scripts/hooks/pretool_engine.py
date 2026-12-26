@@ -108,7 +108,7 @@ def deny_on_timeout(write_deny, seconds=None):
     seconds = seconds or TIME_LIMIT
 
     def on_alarm(*_):
-        write_deny(f"判定超過 {seconds} 秒，fail-closed。命令太長或太複雜時先寫成檔案或拆成幾條，見 {COLL_REF}")
+        write_deny(f"判定超過 {seconds} 秒，fail-closed。機器忙碌時可原樣重試；命令太長或太複雜時先寫成檔案或拆成幾條，見 {COLL_REF}")
         os._exit(2)
     signal.signal(signal.SIGALRM, on_alarm)
     signal.setitimer(signal.ITIMER_REAL, seconds)
