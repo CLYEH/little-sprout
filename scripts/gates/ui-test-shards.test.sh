@@ -155,13 +155,13 @@ out=$(bash "$m2" --plan 2 "$fx" 2>&1)
 if has "$out" 'Fake'; then ok '⑥ m2：拿掉註解行略過 → 註解裡的 Fake 被當成類別（② 的 expect_not_has 會紅）'; else fail '⑥ m2：mutant 仍沒有 Fake——② 的斷言沒咬住註解略過'; fi
 
 # ---- ⑦ 權重表（LS-685）----
-# 支數 Big 5、Mid1 4、Mid2 4、Small 2、Zero 1；表：Small 100、Zero 80，其餘＝支數×15（75／60／60）。
-# LPT（n=2）：Small 100→1；Zero 80→2；Big 75→2(155)；Mid1 60→1(160)；Mid2 60→2(215)
+# 支數 Big 5、Mid1 4、Mid2 4、Small 2、Zero 1；表：Small 100、Zero 80，其餘＝支數×20（100／80／80）。
+# LPT（n=2，同權重依類別名）：Big 100→1；Small 100→2；Mid1 80→1(180)；Mid2 80→2(180)；Zero 80→1(260)
 table=$'# 註解行略過\nSmall 100\n  Zero 80\nNotInFixture 999'
-want_weighted=$'1/2  權重 160  Small、Mid1\n2/2  權重 215  Zero、Big、Mid2'
+want_weighted=$'1/2  權重 260  Big、Mid1、Zero\n2/2  權重 180  Small、Mid2'
 out=$(LS_UI_SHARD_WEIGHTS="$table" bash "$checker" --plan 2 "$fx" 2>&1); rc=$?
 expect_exit 0 "$rc" '⑦ 套權重表 --plan 2 → exit 0'
-eq '⑦ 表內類別用秒數、表外類別＝支數×15、表內多的類別不影響' "$out" "$want_weighted"
+eq '⑦ 表內類別用秒數、表外類別＝支數×20、表內多的類別不影響' "$out" "$want_weighted"
 for bad in 'Small' 'Small abc' 'Small 0' 'Small 10 extra'; do
   out=$(LS_UI_SHARD_WEIGHTS="$bad" bash "$checker" --plan 2 "$fx" 2>&1); rc=$?
   expect_exit 2 "$rc" "⑦ 權重表格式錯「${bad}」→ exit 2"
