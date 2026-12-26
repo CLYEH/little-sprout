@@ -11,6 +11,16 @@ final class InviteCodeParserTests: XCTestCase {
         XCTAssertEqual(InviteCodeParser.extractCode(from: "sproutday://invite/k7m2fd"), "K7M2FD")
     }
 
+    func test_extractCode_chineseOnly_returnsNil() {
+        XCTAssertNil(InviteCodeParser.extractCode(from: "快來看寶寶照片"))
+    }
+
+    /// 「貼上邀請連結」的整條路（解析後再進欄位正規化）：分享連結仍取得出碼。
+    func test_extractCode_shareLink_survivesFieldNormalization() throws {
+        let parsed = try XCTUnwrap(InviteCodeParser.extractCode(from: "https://sproutday.app/invite/k7m2fd"))
+        XCTAssertEqual(InviteCodeField.normalize(parsed), "K7M2FD")
+    }
+
     func test_extractCode_deepLinkWithTrailingSlash_returnsCode() {
         XCTAssertEqual(InviteCodeParser.extractCode(from: "sproutday://invite/K7M2FD/"), "K7M2FD")
     }

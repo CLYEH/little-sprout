@@ -36,6 +36,13 @@ extension TapTargetGateHarness {
         case .emailSignIn: NavigationStack { EmailSignInView(authStore: .preview()) { _ in } }
         case .createFamily: NavigationStack { CreateFamilyView(familyStore: .preview()) }
         case .joinCode: NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
+        case .joinWaiting:
+            NavigationStack {
+                JoinWaitingView(
+                    familyStore: .preview(), path: .constant([]), requestID: UUID(), familyID: UUID(),
+                    familyName: "陳家", submittedAt: Date()
+                )
+            }
         default: welcomeHost
         }
     }

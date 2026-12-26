@@ -275,6 +275,7 @@
 		5DD4408D743CBBACF90061E9 /* GrowthStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1321C4BFB76E3F18A8055AA0 /* GrowthStoreTests.swift */; };
 		5E1D6A842BC50BBE15F9B983 /* FoodRecordDetailUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C79D42C5104D810DEEE6057 /* FoodRecordDetailUITests.swift */; };
 		5E234D0A701EAB0B4BA3FEAD /* BirthdayFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE72EFF54C56748BD2A9AAC3 /* BirthdayFormat.swift */; };
+		5E8BE78A8C8F8F1F54E3394E /* EntryPhotoCropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81AD819EA5E6222FB1DBAA7 /* EntryPhotoCropTests.swift */; };
 		5EAD5ABA428E704737E898D1 /* FoodAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE71D21163A9380A9C7C7A9 /* FoodAPIClient.swift */; };
 		5EC1E966C14830184690D16B /* TimelineModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131C968476EFA7FF91F30E97 /* TimelineModels.swift */; };
 		5ECC55BB49FAF374C24F19D5 /* InviteFamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AAA98C9E8EC8946FC45F0FF /* InviteFamilyView.swift */; };
@@ -1176,6 +1177,7 @@
 		A711F7DFF4A82BB7D08AF553 /* CommentsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentsStoreTests.swift; sourceTree = "<group>"; };
 		A730792B37FCBC07486A4363 /* FamilyMembersView+Sheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FamilyMembersView+Sheets.swift"; sourceTree = "<group>"; };
 		A7E27393FD410CD5BA282DCB /* StorageUsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageUsageView.swift; sourceTree = "<group>"; };
+		A81AD819EA5E6222FB1DBAA7 /* EntryPhotoCropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryPhotoCropTests.swift; sourceTree = "<group>"; };
 		A890D7141A740E1F67B93BD7 /* EmailSignInModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailSignInModel.swift; sourceTree = "<group>"; };
 		A912608AE602C827E4786763 /* AppleSignInNonceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInNonceTests.swift; sourceTree = "<group>"; };
 		A93CE7AA1ADC2472DCEB107E /* CreateFamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateFamilyView.swift; sourceTree = "<group>"; };
@@ -1787,6 +1789,7 @@
 				48C785FE3D7CCF80C7870997 /* EmailDisplayNameTests.swift */,
 				2D71D805DBF9E7B36AF16BE8 /* EmailFormatTests.swift */,
 				226B824755111DECCA1F2AEE /* EmailSignInModelTests.swift */,
+				A81AD819EA5E6222FB1DBAA7 /* EntryPhotoCropTests.swift */,
 				CDF2E3B68B1BEFFC8A90A2AF /* EULAConsentPolicyTests.swift */,
 				B132DF653BFCE2A50058F737 /* EULAStoreTests.swift */,
 				57716F1201E8A0FC450FD158 /* FamilyMemberActionVisibilityTests.swift */,
@@ -3152,6 +3155,7 @@
 				C643708C9CD676EABE8E33F6 /* EmailDisplayNameTests.swift in Sources */,
 				7C64D41B5C041B3BFA66B7A8 /* EmailFormatTests.swift in Sources */,
 				5BBAB29B23BB37B83B46D487 /* EmailSignInModelTests.swift in Sources */,
+				5E8BE78A8C8F8F1F54E3394E /* EntryPhotoCropTests.swift in Sources */,
 				CD759E5CAF9723A921102789 /* FamilyMemberActionVisibilityTests.swift in Sources */,
 				E3B23423224768394FC4636F /* FamilyQuotaTests.swift in Sources */,
 				5F81D4892F2F49562267FBFF /* FamilyStoreInviteRaceTests.swift in Sources */,

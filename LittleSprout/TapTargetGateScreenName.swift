@@ -196,7 +196,7 @@ enum TapTargetGateScreenName: String {
     // `authStore.session == nil` 切回歡迎頁，鏡像 `RootRoute.welcome`。後者＝家庭查詢失敗兜底頁。
     case forkViewNoFamily = "ForkViewNoFamily"
     case emailSignIn = "EmailSignInView", createFamily = "CreateFamilyView", joinCode = "JoinCodeView" // LS-685
-    case familyLookupFailed = "FamilyLookupFailedScreen"
+    case familyLookupFailed = "FamilyLookupFailedScreen", joinWaiting = "JoinWaitingView"
     // LS-192：02 顯示名稱與頭像編輯——從 `ContentUnavailableView` 佔位換成正式內容，取代
     // `tap-target-exemptions.txt` 原本的具名排除（同 `albumsDefaultState` 的既有理由）。初始態
     // （`.preview(withFamily:)` 免登入即可建構）就有代表性：頭像欄（PhotosPicker 觸發鈕）／

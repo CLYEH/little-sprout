@@ -25,6 +25,7 @@ extension TapTargetGateScreenName {
         case .emailSignIn: return .staticText("用 Email 登入")
         case .createFamily: return .button("建立家庭")
         case .joinCode: return .button("送出加入申請")
+        case .joinWaiting: return .button("撤回這次申請")
         case .familyLookupFailed: return .button("重試")
         case .diaryEditor: return .staticText("寫日記")
         case .createChild: return .staticText("幫寶貝建立檔案")

@@ -7,6 +7,11 @@ struct OTPVerificationView: View {
     let onVerified: () -> Void
 
     @State private var model: OTPVerificationModel
+    @State private var didPressSubmitEarly = false
+    /// 每次提早送出加一：回話可能藏在鍵盤與釘底鈕後面（大字級），要把它捲進可視區。
+    @State private var earlySubmitCount = 0
+
+    private static let codeSectionID = "otp.codeSection"
 
     /// `cooldownSeconds` 只有 `TapTargetGateHarness`（LS-95）會覆寫成 0：重寄鈕預設在 60 秒
     /// 冷卻期間被「沒收到驗證碼？N 秒後可重新寄送」這段純文字取代（見 `resendRow`），不是
@@ -23,10 +28,29 @@ struct OTPVerificationView: View {
     }
 
     var body: some View {
+        ScrollViewReader { scroller in
+            form
+                .onChange(of: earlySubmitCount) { _, _ in scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+        }
+        // LS-105：CTA 移出可捲動內容、固定在鍵盤上方（safeAreaInset）——AX3 數字鍵盤不隨
+        // Dynamic Type 縮放、蓋住整個下半屏時，「確認登入」仍不需捲動就看得到（長輩是 AX
+        // 字級主要使用者，可見優先於可捲動；EmailSignInView 同型同法）。LS-109：ScrollView 已自帶
+        // 鍵盤 inset，不要再手動補鍵盤高度。
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(title: "確認登入", isLoading: model.isVerifying, action: verify)
+                .entryBottomBar()
+        }
+        .entryBackHeader()
+        .appBackground()
+        .task { model.startCooldown() }
+    }
+
+    private var form: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
                 header
                 otpSection
+                    .id(Self.codeSectionID)
                     .padding(.top, AppSpacing.block + AppSpacing.label)
                 Text(footerNoteText)
                     .appFont(.note)
@@ -40,17 +64,6 @@ struct OTPVerificationView: View {
             .padding(.top, AppSpacing.item)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // LS-105：CTA 移出可捲動內容、固定在鍵盤上方（safeAreaInset）——AX3 數字鍵盤不隨
-        // Dynamic Type 縮放、蓋住整個下半屏時，「確認登入」仍不需捲動就看得到（長輩是 AX
-        // 字級主要使用者，可見優先於可捲動；EmailSignInView 同型同法）。LS-109：ScrollView 已自帶
-        // 鍵盤 inset，不要再手動補鍵盤高度。
-        .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "確認登入", isLoading: model.isVerifying, action: verify)
-                .entryBottomBar()
-        }
-        .entryBackHeader()
-        .appBackground()
-        .task { model.startCooldown() }
     }
 
     private var header: some View {
@@ -90,8 +103,21 @@ struct OTPVerificationView: View {
                         .foregroundStyle(message.tone == .danger ? Color.lsDanger : Color.lsTextPrimary)
                 }
             }
+            // LS-694：未滿 6 碼就按「確認登入」要回話（同邀請碼頁）。次數用完時上面已有鎖定理由，不再催碼數。
+            if didPressSubmitEarly, !model.isCodeComplete, !model.isLocked {
+                HStack(spacing: AppSpacing.label) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .appIconFrame(.small)
+                        .accessibilityHidden(true)
+                    Text(earlySubmitReply)
+                        .appFont(.note, weight: .semibold)
+                }
+                .foregroundStyle(Color.lsTextPrimary)
+            }
         }
     }
+
+    private var earlySubmitReply: String { "還要再填 \(6 - model.code.count) 個數字" }
 
     // R3 F7：OTP 欄位紅框只在真的「danger」語氣（碼錯／次數用盡）時出現；verify 限流是
     // 中性語氣，不該讓欄位看起來像「這組碼打錯了」。
@@ -116,6 +142,8 @@ struct OTPVerificationView: View {
                     .appFont(.body, weight: .semibold)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, AppSpacing.group)
+                    // LS-694：小字級時文字＋padding 只有 41–43pt；46 比 44 留一點捨入緩衝。
+                    .frame(minHeight: 46)
                     .contentShape(Rectangle())
             }
             .foregroundStyle(Color.lsAccent)
@@ -138,6 +166,7 @@ struct OTPVerificationView: View {
             .foregroundStyle(Color.lsTextSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, AppSpacing.group)
+            .frame(minHeight: 46)
             .accessibilityElement(children: .combine)
         }
     }
@@ -155,6 +184,12 @@ struct OTPVerificationView: View {
     }
 
     private func verify() {
+        guard model.isCodeComplete || model.isLocked else {
+            didPressSubmitEarly = true
+            earlySubmitCount += 1
+            AccessibilityNotification.Announcement(earlySubmitReply).post()
+            return
+        }
         Task {
             if await model.verify() {
                 onVerified()

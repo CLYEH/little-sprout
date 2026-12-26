@@ -135,6 +135,9 @@ struct JoinWaitingView: View {
                 }
                 .foregroundStyle(Color.lsDanger)
                 .padding(.vertical, AppSpacing.controlPaddingTap)
+                // LS-694：單行字＋padding 只有 39pt。
+                .frame(minHeight: 46)
+                .contentShape(Rectangle())
             }
             Text("撤回後可以重新輸入邀請碼再申請一次。")
                 .appFont(.meta)

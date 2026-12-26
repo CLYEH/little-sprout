@@ -1,16 +1,16 @@
 import SwiftUI
 
 /// `cmp/Text Field / Invitation Code`（`kIyDi`，LS-685）：單一欄位顯示「ABC DEF」式前三後三。
-/// 用一個隱形的原生 `TextField` 承接鍵盤輸入，可視層只負責顯示（同 `OTPCodeField` 的機制）。
+/// 用一個隱形的原生 `UITextField` 承接鍵盤輸入，可視層只負責顯示。
 ///
-/// 大寫／去空白由這裡統一處理（票文「大寫去空白」）：`onChange` 把輸入正規化成大寫英數字元，
+/// 大寫／去空白由這裡統一處理（票文「大寫去空白」）：輸入在欄位裡就正規化成大寫英數字元，
 /// 呼叫端（`JoinCodeView`）不需要自己再處理格式。
 struct InviteCodeField: View {
     @Binding var code: String
     var isError: Bool
     var cellCount: Int = 6
 
-    @FocusState private var isFocused: Bool
+    @State private var isFocused = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
@@ -36,18 +36,10 @@ struct InviteCodeField: View {
                 }
                 Spacer(minLength: 0)
             }
-            TextField("", text: $code)
-                .keyboardType(.asciiCapable)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .textContentType(.oneTimeCode)
-                .focused($isFocused)
-                .foregroundStyle(.clear)
-                .tint(.clear)
+            InviteCodeInput(code: $code, isFocused: $isFocused, cellCount: cellCount)
+                // `UITextField` 沒限高會吃掉整個提案高度，把白框撐高。
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-                .onChange(of: code) { _, newValue in
-                    code = Self.normalize(newValue, cellCount: cellCount)
-                }
         }
         .padding(.horizontal, AppSpacing.item)
         .padding(.vertical, AppSpacing.group)
@@ -75,11 +67,71 @@ struct InviteCodeField: View {
         return "\(code.prefix(3)) \(code.dropFirst(3))"
     }
 
-    /// 去除非英數字元、轉大寫、截到 `cellCount` 位——`request_join` RPC 本來就會做同一套
+    /// 只收半形英數（中文、全形字濾掉，LS-694）、轉大寫、截到 `cellCount` 位——`request_join` RPC 本來就會做同一套
     /// 正規化（見 docs/API.md §7「碼比對已內建正規化」），這裡提前做只是為了畫面顯示乾淨，
     /// 不是安全邊界。
     static func normalize(_ raw: String, cellCount: Int = 6) -> String {
-        String(raw.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(cellCount))
+        String(raw.filter(isCodeCharacter).uppercased().prefix(cellCount))
+    }
+
+    /// `isLetter` 對中文也回 true，所以要先限定 ASCII。
+    nonisolated static func isCodeCharacter(_ character: Character) -> Bool {
+        character.isASCII && (character.isLetter || character.isNumber)
+    }
+}
+
+/// 邀請碼的原生輸入框：在 UIKit 這層濾字，欄位內容永遠等於 `code`。
+/// 不用 SwiftUI `TextField`＋`onChange` 回寫（LS-694）：連打幾個要濾掉的字時 SwiftUI 會丟掉回呼
+/// （log：`onChange(of: String) action tried to update multiple times per frame`），欄位停在中文字上，
+/// 之後打字、貼上都不再更新。
+struct InviteCodeInput: UIViewRepresentable {
+    @Binding var code: String
+    @Binding var isFocused: Bool
+    let cellCount: Int
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.keyboardType = .asciiCapable
+        field.autocapitalizationType = .allCharacters
+        field.autocorrectionType = .no
+        field.textContentType = .oneTimeCode
+        field.textColor = .clear
+        field.tintColor = .clear
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.textChanged), for: .editingChanged)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.input = self
+        if field.text != code { field.text = code }
+        if isFocused, !field.isFirstResponder {
+            DispatchQueue.main.async { field.becomeFirstResponder() }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var input: InviteCodeInput
+
+        init(_ input: InviteCodeInput) { self.input = input }
+
+        @objc func textChanged(_ field: UITextField) {
+            let normalized = InviteCodeField.normalize(field.text ?? "", cellCount: input.cellCount)
+            if field.text != normalized { field.text = normalized }
+            input.code = normalized
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) { input.isFocused = true }
+
+        func textFieldDidEndEditing(_ textField: UITextField) { input.isFocused = false }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+        }
     }
 }
 

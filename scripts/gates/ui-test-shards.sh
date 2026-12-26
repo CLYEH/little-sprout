@@ -31,13 +31,13 @@ set -uo pipefail
 # （同一版片 3 在 CI／本機的合計比），片 3 既有類別改用該次 CI xcresult 的實測值；QASmokeTests CI 不跑記 1。
 # 要重量：各片「印 test bundle 耗時」明顯失衡時，用 `xcresulttool get test-results tests` 取各類別耗時換算。
 default_table='
-TapTargetGateTests 467
+TapTargetGateTests 561
 FoodBookEntryUITests 395
 UploadQueueSheetRemovalUITests 352
-EntryFlowUITests 327
+EntryFlowUITests 337
 FoodRecordDetailUITests 284
 UploadQueueEntryUITests 238
-EntryFlowInteractionUITests 226
+EntryFlowInteractionUITests 229
 FoodRecordSheetUITests 222
 ContentActionsUITests 198
 FoodFirstCardUITests 181

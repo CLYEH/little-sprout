@@ -27,6 +27,7 @@ struct LabeledTextField: View {
     var usesEntryMetrics = false
 
     @State private var isPasswordRevealed = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
@@ -71,6 +72,7 @@ struct LabeledTextField: View {
                     )
                 }
             }
+            .focused($isFocused)
             .keyboardType(keyboardType)
             .textContentType(textContentType)
             .textInputAutocapitalization(.never)
@@ -108,7 +110,13 @@ struct LabeledTextField: View {
         .padding(.horizontal, usesEntryMetrics ? AppSpacing.item : AppSpacing.insetCard)
         .padding(.vertical, usesEntryMetrics ? AppSpacing.group : AppSpacing.controlPaddingMedium)
         .frame(minHeight: usesEntryMetrics ? 52 : 60)
-        .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+        // LS-694：原生欄位只有一行字高（約 22pt），白框的留白點了要一樣叫得出鍵盤。手勢掛在背景，
+        // 點在欄位本身與「顯示」鈕上仍由它們自己處理。
+        .background {
+            RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
+                .fill(Color.lsSurface)
+                .onTapGesture { isFocused = true }
+        }
         .overlay(
             RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
                 .strokeBorder(
