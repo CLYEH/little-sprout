@@ -1,10 +1,11 @@
 import XCTest
 
-/// LS-685：進入流程的互動——大字級開著鍵盤按主鈕要看得到回話、輸入框裡的右拖不能返回、小字級的
-/// 點擊目標。邊緣右滑與「返回」鈕在 `EntryFlowUITests`。
+/// LS-685：進入流程的互動——大字級開著鍵盤按主鈕要看得到回話、返回鈕與邊緣右滑、輸入框裡的右拖不能
+/// 返回、大小字級的版面與點擊目標、匯入流程文字鈕顏色。版面與淺／深對比在 `EntryFlowUITests`。
 @MainActor
 final class EntryFlowInteractionUITests: XCTestCase {
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
+    private static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -70,10 +71,71 @@ final class EntryFlowInteractionUITests: XCTestCase {
         }
     }
 
+    // MARK: - 返回列
+
+    /// 自畫「返回」列藏掉系統導覽列後，點按與邊緣右滑都要能回上一頁。
+    func testBackHeader_buttonAndEdgeSwipeBothPop() {
+        let app = launch(.welcome)
+        let email = app.buttons["使用 Email 登入"]
+        let title = app.staticTexts["用 Email 登入"]
+
+        email.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
+        app.buttons["返回"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "「返回」要回到歡迎頁")
+
+        email.tapWhenHittable()
+        XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "邊緣右滑返回要保留")
+    }
+
+    // MARK: - 最大字級
+
+    /// 同一次啟動做兩件事（CI 分片時間）：各畫面的文字不重疊、不超出左右緣；沒有導覽列的三頁捲動後，
+    /// 狀態列那一條只能是畫布色（不能看到捲上去的內容）。
+    func testLargestTextSize_contentDoesNotOverlapOrReachStatusBar() {
+        continueAfterFailure = true
+        for (screen, elements) in Self.largestTextScreens {
+            let app = launch(screen, size: Self.ax5)
+            assertContentFits(elements(app), screen: screen, in: app)
+            if [.welcome, .forkViewNoFamily, .eulaConsent].contains(screen) {
+                assertScrolledContentStaysBelowStatusBar(screen, in: app)
+            }
+            app.terminate()
+        }
+    }
+
+    // MARK: - 匯入流程文字鈕（#681 R2 N2）
+
+    func testImportTextButtons_useAccent() {
+        for (screen, label) in [
+            (TapTargetGateScreenName.importProgressDefault, "取消匯入"), (.importSummaryWithFailures, "完成")
+        ] {
+            let app = launch(screen)
+            let button = app.buttons[label].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: UITestTimeouts.standard), "找不到「\(label)」")
+            let pixels = ElementPixels(app.screenshot().image, in: button.frame.insetBy(dx: 4, dy: 4))
+            guard let ink = pixels?.farthestFromBackground else {
+                XCTFail("\(label)：截不到元素")
+                continue
+            }
+            // accent（淺）#8E2447；改回墨色 text-primary #362B2F 紅色通道差 88。
+            XCTAssertEqual(Double(ink.red), 0x8E, accuracy: 24, "「\(label)」字色不是 accent：\(ink)")
+            XCTAssertEqual(Double(ink.green), 0x24, accuracy: 24, "「\(label)」字色不是 accent：\(ink)")
+            app.terminate()
+        }
+    }
+
     // MARK: - helpers
 
-    private func launch(_ screen: TapTargetGateScreenName, size: String) -> XCUIApplication {
-        let app = TapTargetMeasurement.launch(screen, contentSizeCategory: size)
+    private func launch(
+        _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL"
+    ) -> XCUIApplication {
+        let app = TapTargetMeasurement.launch(
+            screen, contentSizeCategory: size, extraLaunchArguments: ["-LSEntryScheme", "light"]
+        )
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app
     }
@@ -99,5 +161,70 @@ final class EntryFlowInteractionUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             reply.frame.minY, app.buttons["返回"].frame.maxY, "回話捲到返回列後面", file: file, line: line
         )
+    }
+}
+
+// MARK: - 最大字級的量測
+
+private extension EntryFlowInteractionUITests {
+    static var largestTextScreens: [(TapTargetGateScreenName, (XCUIApplication) -> [XCUIElement])] {
+        [
+            (.welcome, { [
+                $0.images["萌芽日記"], $0.staticTexts["給家人的私密相簿"], $0.appleSignInButton,
+                $0.buttons["透過 Google 帳戶繼續操作"], $0.buttons["使用 Email 登入"],
+                $0.links["《使用條款》"], $0.links["《隱私權政策》"]
+            ] }),
+            (.emailSignIn, { [$0.staticTexts["用 Email 登入"], $0.staticTexts["Email 地址"], $0.textFields.firstMatch] }),
+            (.otpVerification, { [
+                $0.staticTexts["輸入驗證碼"], $0.staticTexts["6 位數字已寄到"],
+                $0.staticTexts["grandma@example.com"], $0.buttons["重新寄一次驗證碼"]
+            ] }),
+            (.eulaConsent, { [
+                $0.staticTexts["使用條款更新"], $0.staticTexts["對冒犯性內容零容忍"],
+                $0.links["《使用條款》"], $0.links["《隱私權政策》"]
+            ] }),
+            (.forkViewNoFamily, { [
+                $0.staticTexts["我有邀請碼"], $0.buttons["輸入邀請碼"], $0.buttons["我要自己建立家庭"], $0.buttons["登出"]
+            ] }),
+            (.createFamily, { [$0.staticTexts["家庭名稱"], $0.textFields.firstMatch] }),
+            (.joinCode, { [
+                $0.otherElements["邀請碼輸入，共 6 位英數字"], $0.staticTexts["英文字母不分大小寫"],
+                $0.buttons["改用貼上邀請連結"]
+            ] })
+        ]
+    }
+
+    func assertContentFits(_ elements: [XCUIElement], screen: TapTargetGateScreenName, in app: XCUIApplication) {
+        let width = app.windows.firstMatch.frame.width
+        for element in elements {
+            XCTAssertTrue(
+                element.waitForExistence(timeout: UITestTimeouts.standard),
+                "\(screen.rawValue) AX5：找不到 \(element)"
+            )
+            XCTAssertGreaterThanOrEqual(element.frame.minX, 0, "\(screen.rawValue)「\(element.label)」超出左緣")
+            XCTAssertLessThanOrEqual(element.frame.maxX, width, "\(screen.rawValue)「\(element.label)」超出右緣")
+        }
+        for (index, first) in elements.enumerated() {
+            for second in elements.dropFirst(index + 1) {
+                XCTAssertFalse(
+                    first.frame.insetBy(dx: 1, dy: 1).intersects(second.frame.insetBy(dx: 1, dy: 1)),
+                    "\(screen.rawValue) AX5：「\(first.label)」與「\(second.label)」重疊"
+                )
+            }
+        }
+    }
+
+    func assertScrolledContentStaysBelowStatusBar(_ screen: TapTargetGateScreenName, in app: XCUIApplication) {
+        for step in 1...3 {
+            app.swipeUp(velocity: .slow)
+            let shot = app.screenshot().image
+            // 中段那一塊避開左邊的時間與右邊的電量。
+            let strip = CGRect(x: shot.size.width * 0.3, y: 0, width: shot.size.width * 0.35, height: 44)
+            let contrast = ElementPixels(shot, in: strip)?.bestContrast ?? 0
+            XCTAssertEqual(
+                contrast, 1, accuracy: 0.05,
+                "\(screen.rawValue) AX5 第 \(step) 次捲動後，內容疊進狀態列（對比 \(contrast)）"
+            )
+        }
     }
 }

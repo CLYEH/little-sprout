@@ -285,7 +285,6 @@
 		60E1B80C6034DBCD39090A94 /* FoodBookEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A207D395F9F7837F5497C597 /* FoodBookEntry.swift */; };
 		6160DEA366243A1E46BA87F5 /* FoodRecordUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F62B8A0EC356B247800CF5B /* FoodRecordUITestSupport.swift */; };
 		621539C5A36B700A14491FBF /* ContentActionsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C734814B3EEC4E4E64E43057 /* ContentActionsUITests.swift */; };
-		62212C4345DA75B42C6E32E9 /* EntryFlowContrastUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366DF64FCA1649EDF886AE45 /* EntryFlowContrastUITests.swift */; };
 		6231319895327822C90C4541 /* TimelineStoreDeleteDiaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC172B024E0A7F8F373D603 /* TimelineStoreDeleteDiaryTests.swift */; };
 		62880BAED51D6DE7D9EC30FF /* AlbumDetailViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64B2D0ACAEBD4001FACDD222 /* AlbumDetailViewTests.swift */; };
 		62A0FA0F48B0EB6633DAC77B /* GrowthAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5098C48D3DC1D7A3A8DD227D /* GrowthAPIClient.swift */; };
@@ -455,6 +454,7 @@
 		9EB737128B6CA5751121EFE2 /* GoogleSignInButtonStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A61DF437D17C2085701F373 /* GoogleSignInButtonStateTests.swift */; };
 		9FBD13DAC2A6AA64AF1B238C /* AvatarPrintCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37A0B885565FC49E94ADC8A /* AvatarPrintCard.swift */; };
 		9FC5283CEE9E20645DE998E3 /* SupabaseFoodAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48BABAAD2A38855260C56E61 /* SupabaseFoodAPIClient.swift */; };
+		9FF94BEB1ABCD6D97DC2DA84 /* ElementPixels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BB38058B4832541BF318454 /* ElementPixels.swift */; };
 		A072CAE8E88A1550D5569E21 /* SettingsView+Header.swift in Sources */ = {isa = PBXBuildFile; fileRef = D932148DF52E3E22084EA4D3 /* SettingsView+Header.swift */; };
 		A1236061B097AAC7DC3DC06D /* ImportThumbnailLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109FCD489FF3BBF139A763F4 /* ImportThumbnailLayout.swift */; };
 		A13CB2C22B1C3096DF1C9EFD /* DeviceCalendarSourceGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C02C27EDFD1C4D9346B650 /* DeviceCalendarSourceGuard.swift */; };
@@ -853,7 +853,6 @@
 		35722FF8F70D0F6329F4069C /* EmailSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailSignInView.swift; sourceTree = "<group>"; };
 		3626E5AD602F5C5151E75278 /* CommentDeleteConfirmationSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentDeleteConfirmationSheetTests.swift; sourceTree = "<group>"; };
 		362DFBA3724E37CF7C6288B1 /* FoodRecordDetailParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodRecordDetailParts.swift; sourceTree = "<group>"; };
-		366DF64FCA1649EDF886AE45 /* EntryFlowContrastUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryFlowContrastUITests.swift; sourceTree = "<group>"; };
 		369CBDFE007B61C9401815AE /* EULAStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EULAStore.swift; sourceTree = "<group>"; };
 		36A49E7805CE3BA7B1C28D7D /* ChildModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildModels.swift; sourceTree = "<group>"; };
 		37107EBA95204DA57C471D8E /* AuthCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthCopy.swift; sourceTree = "<group>"; };
@@ -1009,6 +1008,7 @@
 		6A6790ACCC855EC78DA5C69D /* GrowthChartCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthChartCardView.swift; sourceTree = "<group>"; };
 		6A8630C948451C3739D8A263 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		6BA26A86C22BB42E622033E3 /* AlbumImportCoordinatorStreamingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumImportCoordinatorStreamingTests.swift; sourceTree = "<group>"; };
+		6BB38058B4832541BF318454 /* ElementPixels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementPixels.swift; sourceTree = "<group>"; };
 		6BD7AE63A0EB0C80DA9C5851 /* TapTargetGateHarness+Family.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TapTargetGateHarness+Family.swift"; sourceTree = "<group>"; };
 		6C7E229440047D04B81BCE30 /* ChildrenStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildrenStoreTests.swift; sourceTree = "<group>"; };
 		6CEC2DB158EF3CEA379FAB31 /* LSExceptionCatcher.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LSExceptionCatcher.h; sourceTree = "<group>"; };
@@ -1473,7 +1473,6 @@
 				17ADF30BD9D82AA5300EFF5B /* DiaryCardVideoBadgeGeometryTests.swift */,
 				B1C7A785A791F12CA1B57CA1 /* DiaryDetailCommentsUITests.swift */,
 				FFBB1C1A417258050587E1F8 /* DiaryDetailVideoUITests.swift */,
-				366DF64FCA1649EDF886AE45 /* EntryFlowContrastUITests.swift */,
 				A05876AFE3C04B88B1864992 /* EntryFlowInteractionUITests.swift */,
 				F6285B1B5FB63C7DA86B874B /* EntryFlowUITests.swift */,
 				CF78305F7D375B0D04B208D8 /* EULAConsentUITests.swift */,
@@ -1620,6 +1619,7 @@
 			isa = PBXGroup;
 			children = (
 				215A4C89A62254227DDB8953 /* AssertNoOverlap.swift */,
+				6BB38058B4832541BF318454 /* ElementPixels.swift */,
 				7F62B8A0EC356B247800CF5B /* FoodRecordUITestSupport.swift */,
 				FEB27B44D4CB1497A22EC1F7 /* LittleSproutUITests-Bridging-Header.h */,
 				6CEC2DB158EF3CEA379FAB31 /* LSExceptionCatcher.h */,
@@ -3012,7 +3012,7 @@
 				A9974BD1FAB09CA34048A2BB /* DiaryDetailCommentsUITests.swift in Sources */,
 				FC7F856A2E7EAB8C9B671789 /* DiaryDetailVideoUITests.swift in Sources */,
 				807A732C47F2294FA3A3CA7C /* EULAConsentUITests.swift in Sources */,
-				62212C4345DA75B42C6E32E9 /* EntryFlowContrastUITests.swift in Sources */,
+				9FF94BEB1ABCD6D97DC2DA84 /* ElementPixels.swift in Sources */,
 				60958697FBD776B3031AA619 /* EntryFlowInteractionUITests.swift in Sources */,
 				149B0FD161B6C145DBAB1084 /* EntryFlowUITests.swift in Sources */,
 				E772320BB13188A0A3532E7D /* FamilyMembersLeaveFlowUITests.swift in Sources */,
