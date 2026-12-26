@@ -13,7 +13,7 @@ Claude Code PreToolUse hook 的 exit code 語意：**exit 0＝允許**（stdout 
 - 腳本內部的 fail-closed（`RESPONDED` 旗標＋`trap on_exit EXIT`：stdin 空／python3 缺席／引擎異常 → 自己 deny）與 wiring 的 `|| exit 2` 是**兩層、必須同極性**：腳本 fail-closed 但 wiring 不接，「bash 殼本身找不到」那一層仍是 fail-open；腳本 fail-open 但 wiring 接了，腳本刻意的 exit 0 之外任何意外仍被 wiring 轉成 deny，票文明示的 fail-open 就被推翻。
 - **逾時不歸 `|| exit 2` 管**：hook 超過 `timeout` 時 Claude Code 直接放棄它，PreToolUse 預設**放行**；fail-closed 的 hook 因此要有兩層（LS-682／LS-687，五支都有）：
   - 接線設 `"onFailure": "block"`（官方 hooks 文件；CLI ≥2.1.295，涵蓋逾時、起不來、0／2 以外的 exit）。較舊的 CLI 不認得這個欄位，但 hook 照常跑，只是少了這一層。
-  - 引擎自設時限（`TIME_LIMIT`，不超過接線 `timeout` 的一半），到時自己 deny。import `pretool_engine` 的引擎在 `main()` 第一行呼叫 `E.deny_on_timeout(…)`；它直接結束行程、不用例外，免得被判定途中的 `except` 吞掉。
+  - 引擎自設時限（`TIME_LIMIT`，不超過接線 `timeout` 的一半），到時自己 deny。import `pretool_engine` 的引擎在 `main()` 第一行呼叫 `E.deny_on_timeout(…)`；它直接結束行程、不用例外，免得被判定途中的 `except` 吞掉。deny 訊息要寫「機器忙碌時可原樣重試」：時限也可能是機器卡住造成的，不一定是命令太長（LS-690）。
   - **fail-open 的 hook（`fork-guard.sh`、`emu-all-guard.sh`）兩層都不設**：選 fail-open 就是因為擋錯會讓整條產線停擺（所有派工或所有 Bash 卡死），而漏擋可以事後補救；逾時放行正是它們要的行為。
   - 接線與四支引擎的逾時由 `hook-timeout.test.sh` 釘住（`|| exit 2` 與 `onFailure: "block"` 必須同時有或同時沒有）。
 - **自測必須釘住 wiring 極性**（前饋必有反饋）：`fork-guard.test.sh` ⑤②（command **不得**接 `|| exit 2`）、`large-file-read-guard.test.sh` ⑭②（command **必須**接 `|| exit 2`）——新 hook 照抄其中一種；改極性要同時改自測，否則 CI 紅。
