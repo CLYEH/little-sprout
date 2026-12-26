@@ -26,8 +26,10 @@
 #      命令無法斷詞。值查得到的旗標變數（`O="-F 檔"; gh … $O`）攤開後照 G2 掃。
 #      函式本體裡的 gh 同樣看，單行或多行寫法都算（LS-690）；本體裡 cd 過，之後的相對路徑視為看不到。
 #      命令替換裡輸出不會是使用者文字的命令（date、git rev-parse、gh 只取編號／網址之類）不算。
-# 引號裡以 gh 開頭的整句字面當命令看（`watch 'gh …'`），但 grep／rg、git commit／grep／log 之類的引數除外；echo／printf 的引數
-# 只在輸出不可能被執行時除外——沒有接 shell／eval／xargs、也沒有寫成檔後又在同一條命令裡用到（LS-690）。
+# 引號裡以 gh 開頭的整句字面當命令看（`watch 'gh …'`、`echo 'gh …' | bash`）。echo／printf／grep／rg／git commit 之類的引數
+# 符合下列任一條才當說明文字放過（白名單，LS-690），其餘照命令掃：
+#   (a) 輸出只到終端機：在最外層（不在命令替換、函式、bash -c 裡），沒寫檔，下游都在 TEXT_PIPE_CMDS，所在的群組沒接管線或寫檔；
+#   (b) 整條命令每一段都在 INERT_CMDS／INERT_GIT，沒有東西會執行文字或檔案。
 #
 # 已知盲區（docs/COLLABORATION.md §7）——這道守門防的是無意間引用，不是刻意繞過：
 #   - 只管 Claude Code 的 Bash 工具。其他以同一帳號留言的管道不經過它：Codex、瀏覽器、連接器類工具、curl 直打 API。
@@ -36,6 +38,7 @@
 #     命令（tar／unzip／git stash pop／gh run download／scp 到目錄）、sed／awk 程式裡的 r／w 檔名、迴圈後段（下一圈才讀到）、
 #     `&` 背景工作、目的地展不開而且檔名也對不上的寫檔（`cp 檔 "$未知"`、`> "$未知"`）。
 #   - `env -C <目錄> gh …`：目錄不跟，內文檔仍以原本的目錄解析。
+#   - 印出來再執行、但字面不是以 gh 開頭（`echo 'cd x; gh …' | bash`、`git log --format='gh …' | sh`）。
 #   - `case` 分支裡同一行的 `gh "$@"`（`a) gh "$@" ;;`）、把內文藏進 alias；`rsync -t 檔 檔`（單獨的 -t 被當成
 #     目錄旗標，-a／-rt 不受影響）。
 #   - PR 內文取自 commit 訊息（--fill 系列）、範本或編輯器（--template／--recover／--editor）。
@@ -106,10 +109,14 @@ NO_WRITE_CMDS = LITERAL_CMDS | CONCAT_CMDS | FILTER_CMDS | SAFE_CMDS | {
 VAR_READERS = {"read", "mapfile", "readarray", "getopts"}
 GREP_CMDS = {"grep", "egrep", "fgrep", "rg"}
 TEXT_GIT = {"commit", "grep", "log", "show", "diff", "tag", "merge"}   # rebase --exec、submodule foreach 會執行引數，不在內
-# 命令裡有東西會執行別人印出的文字：沒帶腳本檔的 shell（`| bash`、`bash -s`）、eval、source、xargs
-RUNS_TEXT_RE = re.compile(r"""(?<![\w.-])(?:bash|sh|zsh|dash|ksh|csh|tcsh)(?:\s+-\S*)*(?:['"]|\s*(?=$|[;|&)}<>\n])|\s+-s\b)"""
-                          r"""|(?<![\w-])(?:eval|source|xargs|parallel|ssh)(?![\w-])|(?:^|[\s;&|(])\.\s""")
-WRITTEN_RE = re.compile(r"""(?:>\s*|\btee(?:\s+-\S+)*\s+)['"]?([^\s'";|&<>()]+)""")
+# 說明文字的白名單（LS-690 R2）。列「會執行的寫法」列不完，所以只列確定不會執行的；不在內的一律當成可能執行。
+# sed／awk 有執行命令的語法（e、system），rg 有 --pre，都不列。
+TEXT_PIPE_CMDS = {"cat", "head", "tail", "grep", "egrep", "fgrep", "tr", "cut", "sort", "uniq", "fold", "nl", "rev", "tac", "paste",
+                  "wc", "jq", "column"}
+INERT_CMDS = (TEXT_PIPE_CMDS | LITERAL_CMDS | SAFE_CMDS | COPY_CMDS | VAR_READERS | {
+    None, "rg", "tee", "ls", "stat", "file", "diff", "cmp", "rm", "mkdir", "rmdir", "touch", "chmod", "gh", "export", "local", "declare",
+    "readonly", "typeset", "unset", "exit", "return", "[["}) - {"rsync"}
+INERT_GIT = SAFE_GIT | {"grep", "log", "show", "diff", "status", "add"}   # commit／push／merge 會跑 git hook，不在內
 FUNC_RE = re.compile(r"[({]*[^\s(){}$'\"=]+\(\)(.*)", re.S)   # `post(){`、`post()(gh`
 # install 的短旗標：前面可以黏不帶值的字母（-Dm 644）；-D／-S／-T 在 BSD 與 GNU 意思不同，一律當成不帶值（只會多擋）
 INSTALL_FLAG_RE = re.compile(r"-[bCcDdpsv]*([mogfBhlMNt])(.*)", re.S)
@@ -427,7 +434,8 @@ class Guard:
         self.touched = [] # 被程式碰過的 token：之後的內文檔若是它，內容不可信
         self.walked = set()  # 走訪過的命令替換：副作用（寫檔）只算一次
         self.in_sub = 0   # 正在走訪命令替換：裡面印出的文字可能被外層拿去執行
-        self.runs = None  # 印出的文字會不會在這條命令裡被執行（惰性算一次）
+        self.top = ""     # 整條命令（處理後的文字）
+        self.inert = None # 整條命令沒有任何一段會執行別的東西（惰性算一次）
         self.code = []    # 執行過的內嵌程式原文：裡面提到內文檔路徑同樣算碰過
 
     # ---- 檔案 ----
@@ -652,18 +660,73 @@ class Guard:
                 deny_marker("命令文字")
 
     # ---- gh 寫入段 ----
-    def text_args(self, c, args):
-        """這個命令的引號字面只是文字，不會被當成命令執行。"""
+    def is_text(self, c, args, segs, i, depth):
+        """segs[i] 的引號字面只是說明文字，不會被當成命令執行。判定不了就回 False（當命令看）。"""
         if c in GREP_CMDS:
-            return True
-        if c == "git":
-            return M.git_parse(args, None)[1] in TEXT_GIT
-        if c not in LITERAL_CMDS or self.in_sub:
+            if any(t.startswith(("--pre", "--hostname-bin")) for t, _ in args):   # rg 會執行它的值
+                return False
+        elif c == "git":
+            sub = M.git_parse(args, None)[1]
+            if sub not in TEXT_GIT or ("-c", False) in args[:[t for t, _ in args].index(sub)]:   # -c core.pager=… 會執行
+                return False
+        elif c not in LITERAL_CMDS or args[:1] == [("-v", False)]:   # printf -v：文字進了變數，不是印出來
             return False
-        if self.runs is None:
-            self.runs = bool(RUNS_TEXT_RE.search(self.raw)) or any(
-                n != "/dev/null" and self.raw.count(os.path.basename(n.rstrip("/"))) > 1 for n in set(WRITTEN_RE.findall(self.raw)))
-        return not self.runs
+        if re.search(r"\$\{?_\b", self.raw):   # $_ 是上一個命令的最後一個引數
+            return False
+        if depth == 0 and not self.in_sub and self.to_terminal(segs, i):
+            return True
+        if self.inert is None:
+            self.inert = all(self.is_inert(seg) for t in [self.top] + [v for k, v in self.defs.items() if k.startswith("__S")]
+                             for seg in self.segments(t))
+        return self.inert
+
+    @staticmethod
+    def to_terminal(segs, i):
+        """segs[i] 的輸出只會印到終端機：沒寫檔、下游都是純文字命令，所在的群組也沒有被接走。"""
+        def writes(pairs):
+            for k, (t, q) in enumerate(pairs):
+                m = None if q else M.REDIR_RE.match(t)
+                if m and (m.group(3) or (pairs[k + 1][0] if k + 1 < len(pairs) else "")) != "/dev/null":
+                    return True
+            return False
+        if sum(seg[4][0] - seg[4][1] for seg in segs):   # `$(case a in a) echo …)`：分支的 `)` 被當成替換的結尾，層次不可信
+            return False
+        for pairs, _, last, _, (opens, closes), (func, _, rbrace) in segs:
+            if func or {("exec", False), ("alias", False)} & set(pairs):   # 函式的輸出去哪要看呼叫端；exec 會改掉整個 shell 的輸出
+                return False
+            closing = rbrace or closes > opens or (pairs and pairs[0] in [("done", False), ("fi", False), ("esac", False)])
+            if closing and (not last or writes(pairs)):
+                return False
+        while not writes(segs[i][0]):
+            if segs[i][2]:
+                return True
+            i += 1
+            pairs, _, _, _, (opens, _), (_, lbrace, _) = segs[i]
+            if opens or lbrace or strip_reserved(pairs) != pairs or not Guard.runs_only(pairs, TEXT_PIPE_CMDS):
+                return False
+            c, idx = find_cmd(pairs)
+            if c == "sort" and any(re.match(r"-\w*o|--[oc]", t) for t, _ in pairs) or c == "uniq" and M.positionals(pairs[idx + 1:]):
+                return False   # sort -o 檔、uniq 輸入 輸出：不靠重導也會寫檔
+        return False
+
+    @staticmethod
+    def runs_only(pairs, cmds):
+        c, idx = find_cmd(pairs)
+        # ./cat、"$PATH_TO/cat" 不是系統的 cat
+        return c in cmds and (c is None or "/" not in pairs[idx][0] or pairs[idx][0].startswith(("/bin/", "/usr/bin/")))
+
+    @staticmethod
+    def is_inert(seg):
+        """這段不會執行任何文字或檔案。"""
+        pairs = seg[0]
+        if pairs[:1] == [("for", False)]:
+            return True
+        pairs = strip_reserved(pairs)
+        c, idx = find_cmd(pairs)
+        if c == "git":
+            args = pairs[idx + 1:]
+            return args[:1] != [("-c", False)] and M.git_parse(args, None)[1] in INERT_GIT
+        return Guard.runs_only(pairs, INERT_CMDS)
 
     def spread(self, pairs):
         """gh 之後放在變數裡的旗標與子命令攤開成實際參數；攤不開又可能藏著內文旗標的就擋。"""
@@ -842,7 +905,8 @@ class Guard:
         writers = [] if writers is None else writers
         pipeline, stack, left = [], [], 0
         depth_now, funcs = 0, []   # 大括號深度；還沒收掉的函式定義：(深度, 進去之前的目錄)
-        for pairs, piped, _, group, (opens, closes), (func, lbrace, rbrace) in self.segments(text):
+        segs = self.segments(text)
+        for n, (pairs, piped, _, group, (opens, closes), (func, lbrace, rbrace)) in enumerate(segs):
             cur = self.leave(left, stack, cur)
             left = closes
             stack += [cur] * opens
@@ -869,7 +933,7 @@ class Guard:
             if new != cur:
                 self.env["OLDPWD"], cur = cur, new
 
-            seen = [(t, q) for t, q in pairs if not (q and len(t.split()) > 1)] if self.text_args(c, args) else pairs
+            seen = [(t, q) for t, q in pairs if not (q and len(t.split()) > 1)] if self.is_text(c, args, segs, n, depth) else pairs
             gh_pairs = self.spread(seen)
             gh = gh_write(gh_pairs, self.env)
             if gh:
@@ -966,14 +1030,16 @@ class Guard:
             if dest in srcs:   # 最後一個；`-t 目錄` 可能寫在來源前面
                 del srcs[len(srcs) - 1 - srcs[::-1].index(dest)]
             where = self.path_of(dest, cur)
-            if dest and (len(srcs) != 1 or dest.endswith(("/", ".")) or not where or os.path.isdir(where)):   # 放進目錄：檔名沿用來源
+            # 寫了 -t 就一定是目錄，即使它在同一條命令裡才建立（rsync 的 -t 是保留時間，不是目錄）
+            to_dir = c != "rsync" and any(not q and (t == "-t" or t.startswith("--target-directory")) for t, q in args)
+            if dest and (to_dir or len(srcs) != 1 or dest.endswith(("/", ".")) or not where or os.path.isdir(where)):   # 放進目錄：檔名沿用來源
                 for src in srcs:
                     sp = self.path_of(src, cur)
                     for f in (glob.glob(sp) if sp and GLOB_RE.search(sp) else [src]):
                         add(dest.rstrip("/") + "/" + os.path.basename(f.rstrip("/")), False, [(c, False), (f, True)])
                     if sp is None or os.path.isdir(sp):
                         add(dest, False, tree=True)
-            if not where or not os.path.isdir(where):
+            if not to_dir and (not where or not os.path.isdir(where)):
                 add(dest, False, [(c, False)] + [(x, True) for x in srcs])
 
 
@@ -983,7 +1049,8 @@ def judge(cmd, cwd):
         return None
     g = Guard(cmd.replace("\\\n", ""))
     try:
-        g.walk(Lexer(g.defs).lex(cmd)[0], cwd)
+        g.top = Lexer(g.defs).lex(cmd)[0]
+        g.walk(g.top, cwd)
     except Deny as e:
         return str(e)
     except (E.Ambiguous, RecursionError):

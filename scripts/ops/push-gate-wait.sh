@@ -230,8 +230,8 @@ launch() {
   done
 }
 
-# 只在真的要等的時候呼叫（已確認 gate 在跑，或別的呼叫正在啟動）。不可放在迴圈開頭：從 start_ts 到第一次比對之間剛好
-# 跨過整秒時，--max-seconds 1 會在還沒啟動 gate 前就印「仍在跑」exit 3，接著 --confirm 便放行（LS-690，CI run 51911926046）
+# 只在本次呼叫啟動過、或真的要等的時候呼叫（已確認 gate 在跑，或別的呼叫正在啟動）。不可放在迴圈開頭：從 start_ts 到第一次比對之間剛好
+# 跨過整秒時，--max-seconds 1 會在還沒啟動 gate 前就印「仍在跑」exit 3，接著 --confirm 也看不到 gate 在跑（LS-690，自測 CI run 51911926046）
 stop_if_over_budget() {
   # MUTATION-BUDGET-START（自測拿掉：gate 比 --max-seconds 久時呼叫不再乾淨回傳，一路等到 gate 結束＝被 Bash 工具截斷）
   local elapsed
@@ -261,6 +261,8 @@ while :; do
     mv -f "$log" "${log}.failed"
     exit 1
   fi
+  # MUTATION-RELAUNCH（自測拿掉：log 寫不進去時既對不上 tree 也沒有 rc，會一直重新啟動、超過上限也不停）
+  [ "$launched" -eq 0 ] || stop_if_over_budget
   if acquire_launch_lock; then
     if ! gate_running; then
       if [ -f "$log" ] && [ "$(log_tree)" = "$cur_tree" ]; then
