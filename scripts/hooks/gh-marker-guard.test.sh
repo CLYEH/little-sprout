@@ -117,6 +117,29 @@ deny '② 子殼寫成內文檔' "(cat $work/bad.md; echo x) > $work/g2.md; gh p
 deny '② pr new -F' "gh pr new -t x -F $work/bad.md"
 deny '② 未加引號的 heredoc 內 \$(cat 檔)' "gh pr comment 5 -F - <<EOF${nl}\$(cat $work/bad.md)${nl}EOF"
 
+# LS-687 n2：掃錯檔或漏掃——內文檔原本就在且乾淨，內容在同一條命令裡才換掉。$work/sub/ok.md 乾淨、$work/twin 下同名檔帶字樣
+mkdir -p "$work/twin"; cp "$work/bad.md" "$work/twin/good.md"; cp "$work/bad.md" "$work/twin/ok.md"
+deny '② 命令替換裡先 cd' "gh pr comment 5 --body \"\$(cd twin && cat good.md)\""
+deny '② 子殼裡的 cd 不影響外面' "cd twin; (cd ../sub && ls); gh pr comment 5 -F ok.md"
+deny '② 整段在子殼裡的 cd' "cd twin; (cd ../sub); cat ok.md | gh pr comment 5 -F -"
+deny '② \$PWD 組成的路徑' "cp bad.md \"\$PWD/good.md\"; gh pr comment 5 -F good.md"
+deny '② cp 到目錄（目的地是 .）' "cp twin/good.md . && gh pr comment 5 -F good.md"
+deny '② cp 後面接重導' "cp bad.md good.md 2>/dev/null; gh pr comment 5 -F good.md"
+deny '② cp -t 目錄' "cp -t . twin/good.md && gh pr comment 5 -F good.md"
+deny '② cp 目錄' "cp -R twin/ . && gh pr comment 5 -F good.md"
+deny '② cp glob 到目錄' "cp twin/g*.md . && gh pr comment 5 -F good.md"
+deny '② cp 目的地展不開、檔名相同' "cp twin/good.md \"\$LS687_UNSET/good.md\"; gh pr comment 5 -F good.md"
+deny '② rsync' "rsync twin/good.md good.md; gh pr comment 5 -F good.md"
+deny '② install' "install twin/good.md good.md; gh pr comment 5 -F good.md"
+deny '② ln -sf' "ln -sf bad.md good.md; gh pr comment 5 -F good.md"
+deny '② bash -c 寫檔' "bash -c 'cat bad.md > good.md'; gh pr comment 5 -F good.md"
+deny '② eval 寫檔' "eval 'cp bad.md good.md'; gh pr comment 5 -F good.md"
+deny '② 命令替換裡寫檔' "x=\$(cat bad.md > good.md); gh pr comment 5 -F good.md"
+deny '② 寫檔後在命令替換裡留言' "cat bad.md >> good.md; u=\$(gh pr comment 5 -F good.md)"
+deny '② tee 到 process substitution' "cat bad.md | tee >(cat > good.md); gh pr comment 5 -F good.md"
+deny '② sed 的程式文字帶入' "sed \"s/a/\$(cat bad.md)/\" good.md | gh pr comment 5 -F -"
+deny '② timeout 60 之後的讀檔命令' "timeout 60 cat bad.md | gh pr comment 5 -F -"
+
 # ---- ③ heredoc ----
 deny '③ stdin heredoc' "gh pr comment 5 --body-file - <<'EOF'${nl}說明${nl}$A${nl}EOF"
 deny '③ $(cat <<EOF)' "gh pr comment 5 --body \"\$(cat <<'EOF'${nl}it's${nl}$A${nl}EOF${nl})\""
@@ -144,6 +167,34 @@ deny '④ 同一條命令先用程式改內文檔' "python3 fix.py $work/good.md
 deny '④ 內嵌程式改內文檔' "python3 -c \"open('$work/good.md','a').write(x)\"; gh pr edit 5 --body-file $work/good.md"
 deny '④ 內嵌程式呼叫 gh（字樣看不到）' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body',x])\""
 deny '④ 斷詞失敗：引號不平衡且帶內文檔' "gh pr comment 5 --body-file $work/good.md --title \"x"
+# LS-687 n1：位置參數、陣列、整段旗標放在變數
+deny '④ \$1' "post(){ gh pr comment 5 --body \"\$1\"; }; post \"\$(cat bad.md)\""
+deny '④ \${1}' "post(){ gh pr comment 5 --body \"\${1}\"; }; post \"\$(cat bad.md)\""
+deny '④ \$@' "post(){ gh pr comment 5 --body \"\$@\"; }; post \"\$(cat bad.md)\""
+deny '④ \$*' "post(){ gh pr comment 5 --body \"\$*\"; }; post \"\$(cat bad.md)\""
+deny '④ set --' "set -- \"\$(cat bad.md)\"; gh pr comment 5 --body \"\$1\""
+deny '④ 位置參數先放進變數' "post(){ local b=\"\$1\"; gh pr comment 5 --body \"\$b\"; }; post \"\$(cat bad.md)\""
+deny '④ \${x:-\$1}' "post(){ gh pr comment 5 --body \"\${LS687_X:-\$1}\"; }; post \"\$(cat bad.md)\""
+deny '④ bash -c 的位置參數' "bash -c 'gh pr comment 5 --body \"\$1\"' _ \"\$(cat bad.md)\""
+deny '④ 未加引號的 heredoc 內 \$1' "gh pr comment 5 -F - <<EOF${nl}\$1${nl}EOF"
+deny '④ gh \"\$@\"' "set -- pr comment 5 -F bad.md; gh \"\$@\""
+deny '④ gh pr comment \"\$@\"' "post(){ gh pr comment \"\$@\"; }; post 5 -F bad.md"
+deny '④ 旗標放在變數' "O='-F bad.md'; gh pr comment 5 \$O"
+deny '④ 旗標放在變數、檔名又是變數' "f=bad.md; O=\"-F \$f\"; gh pr comment 5 \$O"
+deny '④ 旗標放在加引號的變數' "O=--body-file=bad.md; gh pr comment 5 \"\$O\""
+deny '④ 旗標放在陣列' "a=(-F bad.md); gh pr comment 5 \"\${a[@]}\""
+deny '④ 內文放在陣列' "a=(x); a+=(y \"\$(cat bad.md)\"); gh pr comment 5 --body \"\${a[*]}\""
+deny '④ 間接引用' "y=LS687_X; gh pr comment 5 --body \"\${!y}\""
+deny '④ 展不開的變數放在旗標位置' "read -r O < list; gh pr comment 5 \$O"
+deny '④ 子命令放在變數' "V=comment; gh pr \$V 5 -F bad.md"
+deny '④ gh api 的欄位旗標放在變數' "O='-F body=@bad.md'; gh api repos/o/r/issues/5/comments \$O"
+# LS-687 n2：同一條命令裡由別的程式寫出內文檔
+for w in 'curl -so good.md http://x' 'curl -O http://x/good.md' 'wget -O good.md http://x' 'dd if=bad.md of=good.md' 'patch good.md < p' \
+         'sort -o good.md bad.md' 'git checkout x -- good.md' 'find . -name bad.md -exec cp {} good.md \;' './gen good.md'; do
+  deny "④ 內文檔由 ${w%% *} 產生：${w}" "$w; gh pr comment 5 -F good.md"
+done
+deny '④ 內嵌程式以相對路徑改內文檔' "python3 -c \"open('good.md','a').write(x)\"; gh pr edit 5 -F good.md"
+deny '④ sed 讀的檔名有一部分展不開' "n=\$(ls x); sed p /tmp/\$n.md | gh pr comment 5 -F -"
 hook "gh pr comment 5 --body-file $work/none.md"; expect_has "$out" '再用另一條命令' '④ 訊息寫明怎麼做'
 hook "gh pr comment 5 --body '$A'"; expect_not_has "$out" "$A" '④ deny 訊息不回顯字樣'
 
@@ -175,6 +226,22 @@ allow '⑤ gh pr merge／run rerun' "gh pr merge 5 --merge && gh run rerun 9 --f
 allow '⑤ 不是 gh 的命令不管（寫文件、跑 gate）' "printf '%s' '$A' | bash scripts/gates/destructive-approval-check.sh"
 allow '⑤ heredoc 寫的文件提到 gh 與字樣，但沒有執行 gh' "cat > $work/doc.md <<'EOF'${nl}gh pr comment 5 --body '$A'${nl}EOF"
 allow '⑤ 查 gate 腳本後另外留言（該檔不是內文來源）' "grep -c x ${root}/scripts/gates/destructive-approval-check.sh; gh pr comment 5 --body ok"
+
+allow '⑤ 函式參數只當 PR 編號' "post(){ gh pr comment \"\$1\" --body ok; }; post 5"
+allow '⑤ 展不開的變數當 PR 編號' "while read -r n; do gh pr comment \$n -F good.md; done < good.md"
+allow '⑤ 旗標變數指到乾淨檔' "O='-F good.md'; gh pr comment 5 \$O"
+allow '⑤ 展不開的變數當旗標的值' "gh pr create --base development --title \"\$LS687_T\" --body-file good.md"
+allow '⑤ gh api 端點放在變數' "gh api \"\$LS687_U\" -f state=success"
+allow '⑤ 唯讀子命令的參數' "gh pr list \"\$@\"; gh run view \"\$id\" --log"
+allow '⑤ \$? 只是數字' "gh pr comment 5 --body \"rc=\$?\""
+allow '⑤ 單引號內的 \$1 是文字' "gh pr comment 5 --body 'pay \$1'"
+allow '⑤ 子殼的 cd 之後回到原處' "(cd twin && ls); gh pr comment 5 -F good.md"
+allow '⑤ cp 乾淨檔到目錄' "cp good.md sub/ && gh pr comment 5 -F sub/good.md"
+allow '⑤ 先用 shell 腳本驗內文' "timeout 60 bash x.sh good.md && gh pr create -t x -F good.md"
+allow '⑤ 讀過、比對過內文檔' "wc -l good.md; diff good.md bad.md; gh pr comment 5 -F good.md"
+allow '⑤ sed -i 改字' "sed -i '' 's/a/b/' good.md; gh pr comment 5 -F good.md"
+allow '⑤ 命令替換取網址後再用' "u=\$(gh pr comment 5 -F good.md) && bash scripts/ops/post-status.sh abc --url \"\$u\" --id \"\${u##*-}\""
+allow '⑤ curl 寫別的檔' "curl -so other.json http://x; gh pr comment 5 -F good.md"
 
 # ---- ⑥ 主 session 與 subagent 都擋；輸入異常 fail-closed ----
 for who in '' '"agent_id":"a1","agent_type":"ios-dev",'; do
@@ -264,6 +331,19 @@ mut 'M11 變數來源不明時放行' '                deny_unseen(f"變數 {nam
 mut 'M12 不追 xargs → 放行' '        if "xargs" not in before:=>        if True:' "cat $work/bad.md | xargs -0 gh pr comment 5 --body"
 mut 'M13 不看內嵌程式 → 放行' '        elif c in M.INTERPRETERS:=>        elif False:' "python3 -c \"import subprocess; subprocess.run(['gh','pr','comment','5','--body',x])\""
 mut 'M14 不展開 glob → 放行' '            for f in found:=>            for f in []:' "cat $work/b*.md | gh pr comment 5 -F -"
+mut 'M15 位置參數不算來源不明 → 放行' '            deny_unseen("內文用到位置參數或陣列")=>            pass' "set -- \"\$(cat bad.md)\"; gh pr comment 5 --body \"\$1\""
+mut 'M16 不攤開旗標變數 → 放行' '            gh_pairs = self.spread(pairs)=>            gh_pairs = pairs' "O='-F bad.md'; gh pr comment 5 \$O"
+mut 'M17 展不開的旗標變數放行' '        if many:
+            return True=>        if many:
+            return False' "a=(-F bad.md); gh pr comment 5 \"\${a[@]}\""
+mut 'M18 命令替換裡不跟 cd → 掃到外面的乾淨檔' 'cur = self.leave(closes, stack, self.chdir(pairs, cur))=>pass' "gh pr comment 5 --body \"\$(cd twin && cat good.md)\""
+mut 'M19 離開子殼不還原目錄 → 掃錯檔' '            cur = stack.pop() if stack else cur=>            pass' "cd twin; (cd ../sub && ls); gh pr comment 5 -F ok.md"
+mut 'M20 cp 到目錄不換算檔名 → 放行' '                for src in srcs:=>                for src in []:' "cp twin/good.md . && gh pr comment 5 -F good.md"
+mut 'M21 bash -c 寫的檔不算 → 放行' 'cur = self.walk(Lexer(self.defs).lex(p)[0], cur, depth + 1, writers)=>cur = self.walk(Lexer(self.defs).lex(p)[0], cur, depth + 1)' "bash -c 'cat bad.md > good.md'; gh pr comment 5 -F good.md"
+mut 'M22 不記別的程式碰過的檔 → 放行' '                self.note_touch(c, args)=>                pass' "curl -so good.md http://x; gh pr comment 5 -F good.md"
+mut 'M23 路徑只有一部分展不開時略過 → 放行' '                    self.check_source(t, cur, writers)
+            script = script and flag=>                    pass
+            script = script and flag' "n=\$(ls x); sed p /tmp/\$n.md | gh pr comment 5 -F -"
 mut 'M6 不管 gh api → 放行' 'KINDS = ("pr", "issue", "api")=>KINDS = ("pr", "issue")' "gh api repos/o/r/issues/5/comments -f body='$A'"
 
 if [ "${selftest_helpers_fail}" -ne 0 ]; then echo "✗ gh-marker-guard.test.sh：有失敗" >&2; exit 1; fi

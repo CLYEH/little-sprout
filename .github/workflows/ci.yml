@@ -299,6 +299,8 @@ jobs:
           # LS-682：擋 agent 用 gh 留言／改內文時寫出核可標記或正式站部署 token（命令字面／內文檔／heredoc 三種帶入方式的
           # 正負樣本＋看不到內文時 fail-closed＋settings.json 接線＋mutation）
           bash scripts/hooks/gh-marker-guard.test.sh || rc=1
+          # LS-687：擋人的 hook 逾時仍要擋（四支引擎卡住→時限內 deny＋拿掉時限的 mutation；接線 onFailure: block 與 fail-open 兩支不得有）
+          bash scripts/hooks/hook-timeout.test.sh || rc=1
           # LS-78：正式站部署面 hook（supabase db push／functions deploy／secrets set／--linked／非 localhost --db-url
           # 無當日 PROD-PUSH-APPROVED-BY-USER token 即 deny；正負樣本＋fail-closed＋settings.json 接線＋mutation）
           bash scripts/gates/prod-push-guard.test.sh || rc=1

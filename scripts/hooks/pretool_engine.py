@@ -93,8 +93,29 @@ failure 路徑：任何未被下面邏輯明確攔到的例外，一律在 __mai
 import sys
 import re
 import os
+import signal
 
 COLL_REF = "docs/COLLABORATION.md §7"
+
+# 判定時限（LS-687）：Claude Code 對逾時的 PreToolUse hook 預設放行，所以引擎要在 settings.json 的 timeout（10 秒）之前
+# 自己先擋。一般命令約 0.05 秒、過往命令最長那條 0.08 秒，5 秒只有構造過的輸入或機器卡死才碰得到。
+TIME_LIMIT = 5
+
+
+def deny_on_timeout(write_deny, seconds=None):
+    """到時呼叫 write_deny(理由) 後直接結束行程（exit 2）。不用例外：判定途中的 except 可能把它吞掉。
+    main_checkout_guard.py、large_file_read_guard.py 也用這支。"""
+    seconds = seconds or TIME_LIMIT
+
+    def on_alarm(*_):
+        write_deny(f"判定超過 {seconds} 秒，fail-closed。命令太長或太複雜時先寫成檔案或拆成幾條，見 {COLL_REF}")
+        os._exit(2)
+    signal.signal(signal.SIGALRM, on_alarm)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+
+
+def write_fd(fd, text):
+    os.write(fd, text.encode("utf-8", "replace"))
 
 # ---- 命令位置正規化用表 ----
 TRANSPARENT = {
@@ -1102,6 +1123,7 @@ def _h3b_holder_worktree(cur_dir):
 
 
 def main():
+    deny_on_timeout(lambda why: write_fd(1, "H0：" + why))
     command = sys.stdin.read()
     cwd = os.environ.get("PRETOOL_CWD") or os.getcwd()
     reason = evaluate(command, 0, None, cwd)
