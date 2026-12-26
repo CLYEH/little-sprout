@@ -38,7 +38,8 @@
 #     命令（tar／unzip／git stash pop／gh run download／scp 到目錄）、sed／awk 程式裡的 r／w 檔名、迴圈後段（下一圈才讀到）、
 #     `&` 背景工作、目的地展不開而且檔名也對不上的寫檔（`cp 檔 "$未知"`、`> "$未知"`）。
 #   - `env -C <目錄> gh …`：目錄不跟，內文檔仍以原本的目錄解析。
-#   - 沒有真的執行到的寫檔也算數：多行函式本體或 if 分支裡先 `cp 乾淨檔 內文檔`，之後就當它已換掉（單行函式的第一個命令除外）。
+#   - 沒有真的寫成的檔也算數：多行函式本體、if 分支、`&&`／`||` 之後沒執行到的 `cp 乾淨檔 內文檔`，或寫檔命令本身失敗（權限、旗標
+#     不支援），之後都當它已換掉。單行函式的第一個命令、`-t 目錄`、install 帶值旗標例外，會連現有內容一起查。
 #   - 印出來再執行、但字面不是以 gh 開頭（`echo 'cd x; gh …' | bash`、`cat <<EOF | bash`、`git log --format='gh …' | sh`）。
 #   - 重導符號黏著帶引號的檔名（`cat 檔 >"內文檔"`）：看不出寫了檔；中間有空格的寫法認得。
 #   - `case` 分支裡同一行的 `gh "$@"`（`a) gh "$@" ;;`）、把內文藏進 alias；`rsync -t 檔 檔`（單獨的 -t 被當成
@@ -487,7 +488,7 @@ class Guard:
         if hits and not any(w["append"] for w in hits):
             return
         if p is None:
-            if not hits:
+            if not hits or any(w["may_fail"] for w in hits):
                 deny_unseen(f"路徑 {label} 展不開")
         elif GLOB_RE.search(p) and not os.path.exists(p):
             found = glob.glob(p, recursive=True)
@@ -947,6 +948,9 @@ class Guard:
 
     def note_writes(self, pairs, c, args, stages, cur, writers):
         """記下這段寫出的檔（重導、tee、複製類命令、sed -i），供之後同一條命令的 gh 讀它時追來源。"""
+        # install 帶值旗標：macOS 不認 --mode 644、-Dm 644，一定失敗、舊內容還在，所以現有內容也要查
+        may_fail = c == "install" and install_args(args) != args
+
         def add(tok, append, own=pairs, tree=False):
             tok = norm(tok)
             if not tok:
@@ -955,7 +959,8 @@ class Guard:
             if not append and not tree:
                 writers[:] = [w for w in writers if not ((path and w["path"] == path) or w["tok"] == tok)]
                 self.touched = [t for t in self.touched if norm(t) != tok]
-            writers.append({"tok": tok, "path": path, "append": append, "tree": tree, "stages": stages[:-1] + [(own, cur)]})
+            writers.append({"tok": tok, "path": path, "append": append, "tree": tree, "may_fail": may_fail,
+                            "stages": stages[:-1] + [(own, cur)]})
 
         for i, (t, q) in enumerate(pairs):
             m = None if q else M.REDIR_RE.match(t)
@@ -978,15 +983,16 @@ class Guard:
             where = self.path_of(dest, cur)
             # 寫了 -t 就一定是目錄，即使它在同一條命令裡才建立（rsync 的 -t 是保留時間，不是目錄）
             to_dir = c != "rsync" and any(not q and (t == "-t" or t.startswith("--target-directory")) for t, q in args)
+            keep = to_dir or may_fail   # macOS 的 cp／install 也沒有 -t，同樣一定失敗
             if dest and (to_dir or len(srcs) != 1 or dest.endswith(("/", ".")) or not where or os.path.isdir(where)):   # 放進目錄：檔名沿用來源
                 for src in srcs:
                     sp = self.path_of(src, cur)
                     for f in (glob.glob(sp) if sp and GLOB_RE.search(sp) else [src]):
-                        add(dest.rstrip("/") + "/" + os.path.basename(f.rstrip("/")), False, [(c, False), (f, True)])
+                        add(dest.rstrip("/") + "/" + os.path.basename(f.rstrip("/")), keep, [(c, False), (f, True)])
                     if sp is None or os.path.isdir(sp):
                         add(dest, False, tree=True)
             if not to_dir and (not where or not os.path.isdir(where)):
-                add(dest, False, [(c, False)] + [(x, True) for x in srcs])
+                add(dest, keep, [(c, False)] + [(x, True) for x in srcs])
 
 
 def judge(cmd, cwd):

@@ -206,6 +206,14 @@ deny '④ 函式包裝：整條命令在子殼裡' '(post(){ gh "$@"; }; post pr
 deny '④ 子殼函式本體裡的 gh' 'post()(gh pr comment 5 -F bad.md); post'
 deny '④ 單行函式裡 cd 之後的內文檔' 'post(){ cd twin; gh pr comment 5 -F good.md; }; post'
 deny '④ 函式裡 cd 過，之後的相對路徑不明' 'go(){ cd twin; }; go; gh pr comment 5 -F good.md'
+# macOS 的 cp／install 沒有 -t，也不認 --mode 644、-Dm 644：一定失敗、舊內容還在，不能當成已換成乾淨的（dirty/good.md 帶字樣）
+mkdir -p "$work/dirty"; cp "$work/bad.md" "$work/dirty/good.md"
+for w in 'cp -t dirty good.md' 'install -t dirty good.md' 'install -m 644 -t dirty good.md' 'install -Dt dirty good.md' 'cp --target-directory=dirty good.md' \
+         'install --mode 644 good.md dirty/good.md' 'install -Dm 644 good.md dirty/good.md' 'install -m 644 good.md dirty/'; do
+  deny "④ 複製失敗、舊內容還在：${w}" "$w; gh pr comment 5 -F dirty/good.md"
+done
+deny '④ install 的目的地展不開，看不到現有內容' 'install -m 644 good.md "$LS687_UNSET/good.md"; gh pr comment 5 -F "$LS687_UNSET/good.md"'
+deny '④ if 裡沒執行到的 install' 'if false; then install -m 644 good.md bad.md; fi; gh pr comment 5 -F bad.md'
 # 定義不等於呼叫過：本體裡的寫檔與賦值不能讓帶字樣的檔變成「已換成乾淨的」
 for b in 'cp good.md bad.md' 'mv good.md bad.md' 'install -m 644 good.md bad.md' 'echo hi | tee bad.md' "bash -c 'cp good.md bad.md'"; do
   deny "④ 函式本體寫檔不算數：${b}" "p(){ $b; }; gh pr comment 5 -F bad.md"
@@ -431,11 +439,12 @@ open(sys.argv[2], "w", encoding="utf-8").write(s.replace(a, b))' "${root}/script
   hook "$3" "$d/gh-marker-guard.sh"
   if [ "$base" -eq 0 ] && [ "$rc" -eq 2 ]; then ok "⑧ $1"; else fail "⑧ ${1}（原版 exit ${base}、mutant exit ${rc}，期望 0→2）"; fi
 }
-mut_allow 'M33 install 的旗標值當來源檔 → 誤擋' 'args = install_args(args) if c == "install" else args=>pass' "install -m 644 good.md new.md && gh pr comment 5 -F new.md"
+mut_allow 'M33 install 的旗標值當來源檔 → 誤擋' '            args = install_args(args) if c == "install" else args=>            pass' "install -m 644 good.md new.md && gh pr comment 5 -F new.md"
 mut_allow 'M41 -t 目錄 當成檔案 → 誤擋' 'to_dir = c != "rsync" and any(=>to_dir = False and any(' "mkdir -p zz && cp -t zz good.md && gh pr comment 5 -F zz/good.md"
 mut 'M28 函式本體的寫檔算數 → 放行' '            if func:
                 book = =>            if False:
                 book = ' 'p(){ cp good.md bad.md; }; gh pr comment 5 -F bad.md'
+mut 'M29 -t／install 旗標不查現有內容 → 放行' 'keep = to_dir or may_fail=>keep = False' 'cp -t dirty good.md; gh pr comment 5 -F dirty/good.md'
 mut 'M27 引號字面不當命令 → 印給 shell 的放行' 'if words and words[0].rsplit("/", 1)[-1] == "gh":
                 at, head=>if len(words) == 1 and words[0].rsplit("/", 1)[-1] == "gh":
                 at, head' "echo '$G5' | bash 2>&1"
