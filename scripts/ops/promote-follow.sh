@@ -43,8 +43,8 @@ set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# LS-683：60 → 180 分。macOS job 改 3 個名額排隊後，單一 run 理想約 53 分，最重的名額照各 job timeout-minutes 算是 100 分
-# （ci 50＋ci-ui-2 50），前面再排一個 run 約 53 分，加上等 runner 的時間。
+# LS-683：60 → 180 分。macOS job 改 3 個名額排隊後，單一 run 理想約 68 分（LS-691 起 ci-ui 四片，最重的名額是
+# ci-ui-3＋archive＋ci-ui-4），前面再排一個 run 約 68 分，其餘約 44 分留給等 runner。
 POLL_MAX=180
 
 usage() { echo "用法：promote-follow.sh <from> <to>（development test ／ test main）" >&2; exit 2; }

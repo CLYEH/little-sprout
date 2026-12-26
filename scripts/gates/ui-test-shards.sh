@@ -1,7 +1,7 @@
 #!/bin/bash
 # LS-385：CI `ci-ui` job 的 UITests 分片——把 LittleSproutUITests 的測試類別分到 n 片、各片在獨立 runner 上並行跑
 # （09-24 單一 `ci` job 串跑單元測試＋整包 UITests 43–51 分、三次撞 timeout-minutes 被 cancelled；UITests 本身
-# 約 36–37 分，切三片後每片約 12 分＋建置）。呼叫端：scripts/gates/tap-target-check.sh --shard <i>/<n>。
+# 約 36–37 分；UITests 變多後總量到約 106 分，LS-691 由三片改四片）。呼叫端：scripts/gates/tap-target-check.sh --shard <i>/<n>。
 #
 # 輸出的是「略過清單」而非「執行清單」——這是本腳本的安全方向：掃描漏掉的類別（宣告跨行、繼承自共用基底類別而非
 # 直接繼承 XCTestCase、寫法跳脫下列規則）不會出現在任何一片的略過清單裡，於是**每一片都會跑它**（重複跑、多花時間、
@@ -12,7 +12,7 @@
 #   類別：`class <Name>: XCTestCase`（前面可有 `final`／`@MainActor` 等修飾；`//` 開頭的註解行不算）。
 #   支數：該類別宣告之後、同檔下一個 XCTestCase 類別宣告之前的 `func test…(` 數（`class func setUp()`、巢狀
 #         helper class 等其他 class 行不切換歸屬）；0 支也記 1，保證每個類別都被分配。
-#   權重（LS-685）：估計的 CI 秒數——查下面的 `default_table`；表裡沒有的類別（新加的）＝支數×15。支數本身不是
+#   權重（LS-685）：估計的 CI 秒數——查下面的 `default_table`；表裡沒有的類別（新加的）＝支數×20。支數本身不是
 #         好代理值：同一次 CI 實測 8 支的對比類別 283 秒、6 支的截圖類別 0.7 秒，片 3 因此超過 50 分鐘被取消。
 #         表可以舊：只影響分得勻不勻，不會漏跑。表是空的（`LS_UI_SHARD_WEIGHTS=`，自測夾具用）＝權重就是支數。
 # 分配：權重大到小（同權重依類別名）逐一放進目前總權重最小的分片（同為最小取編號小者）——LPT 貪婪，決定性，
@@ -27,59 +27,63 @@
 # 自測：scripts/gates/ui-test-shards.test.sh（CI rules job）。規約見 docs/COLLABORATION.md §7。
 set -uo pipefail
 
-# 權重表：`<Class> <估計 CI 秒數>`。LS-685 的量法：本機整包 UITests（337 支 3700 秒）的各類別耗時 × 1.40
-# （同一版片 3 在 CI／本機的合計比），片 3 既有類別改用該次 CI xcresult 的實測值；QASmokeTests CI 不跑記 1。
-# 要重量：各片「印 test bundle 耗時」明顯失衡時，用 `xcresulttool get test-results tests` 取各類別耗時換算。
+# 權重表：`<Class> <估計 CI 秒數>`＝LS-685 的類別秒數 × 1.074 ＋ 實際執行的支數（不含 skip）× 2.5，合計校正到 CI run
+# 51927189697 三片實測總和 6361 秒（LS-691）。
+#   類別秒數（LS-685）：本機整包 UITests 各類別耗時 × 1.40，部分類別改用 CI 片 3 的 xcresult 實測值。
+#   每支 2.5 秒：測試與測試之間的時間不算在任何類別的秒數裡。CI run 51884835129 片 3 的類別合計 2171 秒、整片 2439 秒，
+#   差 267 秒／106 支。沒加這項時，支數多的片 1（145 支）被低估最多：實測／權重 1.32，另兩片 1.17、1.19。
+# 各片 log 只印整片合計，沒有逐類別秒數。要重量：失敗 run 上傳的 xcresult 或本機整包，用 `xcresulttool get test-results tests` 取。
+# 整類都 skip 的（*IPadTests、截圖）與 CI 不跑的 QASmokeTests 記 1。
 default_table='
-TapTargetGateTests 467
-FoodBookEntryUITests 395
-UploadQueueSheetRemovalUITests 352
-EntryFlowUITests 327
-FoodRecordDetailUITests 284
-UploadQueueEntryUITests 238
-EntryFlowInteractionUITests 226
-FoodRecordSheetUITests 222
-ContentActionsUITests 198
-FoodFirstCardUITests 181
-FoodBookUITests 178
-DiaryCardBabyCaptionUITests 153
-FoodRecordDetailFlowUITests 138
-PhotoCardBabyCaptionUITests 111
-ThumbnailCountLabelUITests 111
-ImportFlowTopBarSafeAreaUITests 107
-InteractionRowUITests 105
-SettingsViewIPadTests 102
-SettingsViewTests 97
-AlbumCardImprintCaptionUITests 87
-DiaryCardPaperScreenshotUITests 76
-CommentsSheetUITests 70
-TimelineHeaderNarrowWidthUITests 67
-UploadQueueSheetUITests 65
-AlbumDetailViewTests 62
-DiaryDetailVideoUITests 62
-SectionTabBarTests 59
-DeleteConfirmationAX3UITests 52
-AlbumsViewTests 51
-ContentActionsAX3UITests 49
-DeleteAccountFlowUITests 47
-SectionTabBarPushRegressionTests 45
-LegalDocumentSheetUITests 43
-SettingsPushRowUITests 41
-DeleteAccountFlowAX3UITests 39
-DeleteConfirmationUITests 35
-EULAConsentUITests 32
-DiaryDetailCommentsUITests 31
-DiaryCardVideoBadgeGeometryTests 28
-PushPrepromptUITests 24
-ForkViewSignOutUITests 20
-FamilyMembersLeaveFlowUITests 18
-TapTargetGateSelfTests 18
-TimelineImportEntryUITests 16
-CreateChildAvatarFieldUITests 12
-PasswordSignInUITests 12
-AlbumDetailAX3UITests 11
-TimelineHeaderAX3UITests 10
-AlbumDetailCountTextUITests 7
+TapTargetGateTests 672
+FoodBookEntryUITests 457
+UploadQueueSheetRemovalUITests 396
+EntryFlowUITests 371
+FoodRecordDetailUITests 335
+UploadQueueEntryUITests 273
+FoodRecordSheetUITests 266
+EntryFlowInteractionUITests 260
+ContentActionsUITests 248
+FoodBookUITests 221
+FoodFirstCardUITests 212
+DiaryCardBabyCaptionUITests 177
+FoodRecordDetailFlowUITests 166
+PhotoCardBabyCaptionUITests 142
+InteractionRowUITests 133
+ThumbnailCountLabelUITests 132
+SettingsViewTests 127
+ImportFlowTopBarSafeAreaUITests 125
+SettingsViewIPadTests 125
+AlbumCardImprintCaptionUITests 108
+CommentsSheetUITests 90
+DiaryCardPaperScreenshotUITests 87
+TimelineHeaderNarrowWidthUITests 87
+UploadQueueSheetUITests 87
+AlbumDetailViewTests 82
+SectionTabBarTests 81
+DiaryDetailVideoUITests 72
+AlbumsViewTests 62
+DeleteConfirmationAX3UITests 61
+DeleteAccountFlowUITests 60
+ContentActionsAX3UITests 58
+SectionTabBarPushRegressionTests 58
+LegalDocumentSheetUITests 56
+SettingsPushRowUITests 52
+DeleteAccountFlowAX3UITests 49
+DeleteConfirmationUITests 45
+EULAConsentUITests 42
+DiaryCardVideoBadgeGeometryTests 38
+DiaryDetailCommentsUITests 38
+PushPrepromptUITests 31
+TapTargetGateSelfTests 27
+ForkViewSignOutUITests 26
+FamilyMembersLeaveFlowUITests 24
+TimelineImportEntryUITests 22
+CreateChildAvatarFieldUITests 15
+PasswordSignInUITests 15
+AlbumDetailAX3UITests 14
+TimelineHeaderAX3UITests 13
+AlbumDetailCountTextUITests 10
 AlbumsViewIPadTests 1
 ChildrenManagementViewIPadTests 1
 FoodBookEntryIPadTests 1
@@ -87,11 +91,11 @@ FoodBookIPadTests 1
 FoodRecordDetailIPadTests 1
 FoodRecordSheetScreenshotTests 1
 LaunchFailureClassifierTests 1
+QASmokeTests 1
 TimelineViewIPadTests 1
 UploadQueueEntryIPadTests 1
-QASmokeTests 1
 '
-per_test_seconds=15
+per_test_seconds=20   # 6361 秒／314 支
 
 usage() {
   echo "用法：ui-test-shards.sh --shard <i>/<n> [<UI 測試目錄>] | --plan <n> [<UI 測試目錄>]" >&2
