@@ -24,13 +24,20 @@
 #      （$1、$@）或陣列、gh 的旗標放在展不開的變數裡、內文由程式產生（含 `--body "$(程式)"`、同一條命令先用程式碰過內文檔
 #      ——curl -o、dd、patch、git checkout 與任何不認得的命令，參數提到該檔就算）、gh 寫入由 python／node 等內嵌程式呼叫、
 #      命令無法斷詞。值查得到的旗標變數（`O="-F 檔"; gh … $O`）攤開後照 G2 掃。
+#      函式本體裡的 gh 同樣看，單行或多行寫法都算（LS-690）；本體裡 cd 過，之後的相對路徑視為看不到。
 #      命令替換裡輸出不會是使用者文字的命令（date、git rev-parse、gh 只取編號／網址之類）不算。
+# 引號裡以 gh 開頭的整句字面當命令看（`watch 'gh …'`），但 grep／rg、git commit／grep／log 之類的引數除外；echo／printf 的引數
+# 只在輸出不可能被執行時除外——沒有接 shell／eval／xargs、也沒有寫成檔後又在同一條命令裡用到（LS-690）。
 #
 # 已知盲區（docs/COLLABORATION.md §7）——這道守門防的是無意間引用，不是刻意繞過：
 #   - 只管 Claude Code 的 Bash 工具。其他以同一帳號留言的管道不經過它：Codex、瀏覽器、連接器類工具、curl 直打 API。
 #   - gh 寫入包在腳本檔裡執行（`bash x.sh`、`python3 x.py`）；自訂的 gh alias／extension。
 #   - 同一條命令裡由下列方式改掉內文檔：shell 腳本（`bash x.sh 內文檔`——先驗內文再送出是日常寫法，不能擋）、參數沒寫出檔名的
-#     命令（tar／unzip／git stash pop）、sed／awk 程式裡的 r／w 檔名、迴圈後段（下一圈才讀到）、`&` 背景工作。
+#     命令（tar／unzip／git stash pop／gh run download／scp 到目錄）、sed／awk 程式裡的 r／w 檔名、迴圈後段（下一圈才讀到）、
+#     `&` 背景工作、目的地展不開而且檔名也對不上的寫檔（`cp 檔 "$未知"`、`> "$未知"`）。
+#   - `env -C <目錄> gh …`：目錄不跟，內文檔仍以原本的目錄解析。
+#   - `case` 分支裡同一行的 `gh "$@"`（`a) gh "$@" ;;`）、把內文藏進 alias；`rsync -t 檔 檔`（單獨的 -t 被當成
+#     目錄旗標，-a／-rt 不受影響）。
 #   - PR 內文取自 commit 訊息（--fill 系列）、範本或編輯器（--template／--recover／--editor）。
 #   - 命令執行當下才組出來的字樣：文字經 sed／tr／awk 改寫後才變成字樣、內文檔在判定之後被別的行程改掉。
 #   - `gh api` 只追 body／query 欄位的變數來源；其他欄位與標題只看命令文字。gh discussion／release 不管（核可 gate 不讀它們）。
@@ -97,6 +104,16 @@ NO_WRITE_CMDS = LITERAL_CMDS | CONCAT_CMDS | FILTER_CMDS | SAFE_CMDS | {
     "rmdir", "touch", "chmod", "gh", "open", "column", "export", "local", "declare", "readonly", "typeset", "unset", "source",
     ".", "exit", "return", "kill", "wait", "sleep", "[[", "for", "case", "function"}
 VAR_READERS = {"read", "mapfile", "readarray", "getopts"}
+GREP_CMDS = {"grep", "egrep", "fgrep", "rg"}
+TEXT_GIT = {"commit", "grep", "log", "show", "diff", "tag", "merge"}   # rebase --exec、submodule foreach 會執行引數，不在內
+# 命令裡有東西會執行別人印出的文字：沒帶腳本檔的 shell（`| bash`、`bash -s`）、eval、source、xargs
+RUNS_TEXT_RE = re.compile(r"""(?<![\w.-])(?:bash|sh|zsh|dash|ksh|csh|tcsh)(?:\s+-\S*)*(?:['"]|\s*(?=$|[;|&)}<>\n])|\s+-s\b)"""
+                          r"""|(?<![\w-])(?:eval|source|xargs|parallel|ssh)(?![\w-])|(?:^|[\s;&|(])\.\s""")
+WRITTEN_RE = re.compile(r"""(?:>\s*|\btee(?:\s+-\S+)*\s+)['"]?([^\s'";|&<>()]+)""")
+FUNC_RE = re.compile(r"[({]*[^\s(){}$'\"=]+\(\)(.*)", re.S)   # `post(){`、`post()(gh`
+# install 的短旗標：前面可以黏不帶值的字母（-Dm 644）；-D／-S／-T 在 BSD 與 GNU 意思不同，一律當成不帶值（只會多擋）
+INSTALL_FLAG_RE = re.compile(r"-[bCcDdpsv]*([mogfBhlMNt])(.*)", re.S)
+INSTALL_LONG = {"--mode", "--owner", "--group", "--suffix"}
 DECL_CMDS = {None, "export", "local", "declare", "readonly", "typeset"}
 
 
@@ -362,6 +379,46 @@ def takes_value(prev):
     return is_redir(prev) or (len(prev) > 1 and prev[0] == "-" and "=" not in prev)
 
 
+def peel_func(tokens):
+    """單行函式定義 `post(){ gh …`／`function post { gh …`：去掉函式頭，讓本體第一個命令回到命令位置。
+    回 (token 列, 是不是函式定義)。"""
+    i = 0
+    while i < len(tokens) and not tokens[i][1] and tokens[i][0] != "function" \
+            and tokens[i][0].strip("({!") in E.RESERVED_KEYWORDS | {""}:
+        i += 1
+    rest = tokens[i:]
+    keyword = rest[:1] == [("function", False)]
+    if keyword:
+        rest = rest[1:]
+    if not rest or rest[0][1]:
+        return tokens, False
+    m = FUNC_RE.fullmatch(rest[0][0])
+    if m:
+        return [(m.group(1), False)] + rest[1:], True
+    if len(rest) > 1 and not rest[1][1] and rest[1][0].startswith("()"):
+        return [(rest[1][0][2:], False)] + rest[2:], True
+    return (rest[1:], True) if keyword else (tokens, False)
+
+
+def install_args(args):
+    """拿掉 install 帶值旗標的值（-m 644、--owner x），免得被當成來源檔；`-Dt 目錄`／`-t目錄` 寫成 dest_of 認得的樣子。"""
+    out, i = [], 0
+    while i < len(args):
+        t, q = args[i]
+        if t == "--" and not q:
+            return out + args[i:]
+        m = None if q else INSTALL_FLAG_RE.fullmatch(t)
+        i += 1
+        if m and m.group(1) == "t":
+            out += [("-t", False)] + ([(m.group(2), True)] if m.group(2) else args[i:i + 1])
+            i += not m.group(2)
+        elif m or (t in INSTALL_LONG and not q):
+            i += not (m and m.group(2))
+        else:
+            out.append((t, q))
+    return out
+
+
 class Guard:
     def __init__(self, raw):
         self.raw = raw
@@ -369,6 +426,8 @@ class Guard:
         self.env = {}     # 變數 → 展開後的值；None＝展不開
         self.touched = [] # 被程式碰過的 token：之後的內文檔若是它，內容不可信
         self.walked = set()  # 走訪過的命令替換：副作用（寫檔）只算一次
+        self.in_sub = 0   # 正在走訪命令替換：裡面印出的文字可能被外層拿去執行
+        self.runs = None  # 印出的文字會不會在這條命令裡被執行（惰性算一次）
         self.code = []    # 執行過的內嵌程式原文：裡面提到內文檔路徑同樣算碰過
 
     # ---- 檔案 ----
@@ -465,7 +524,7 @@ class Guard:
     def check_sub(self, text, cur, writers):
         """命令替換的輸出會進到內文：每條管線的最後輸出都要看得到。"""
         pipeline, stack = [], []
-        for pairs, piped, last, group, (opens, closes) in self.segments(text):
+        for pairs, piped, last, group, (opens, closes), _ in self.segments(text):
             stack += [cur] * opens
             pairs = strip_reserved(pairs)
             pipeline = (pipeline if piped else []) + [(group + pairs, cur)]
@@ -593,6 +652,19 @@ class Guard:
                 deny_marker("命令文字")
 
     # ---- gh 寫入段 ----
+    def text_args(self, c, args):
+        """這個命令的引號字面只是文字，不會被當成命令執行。"""
+        if c in GREP_CMDS:
+            return True
+        if c == "git":
+            return M.git_parse(args, None)[1] in TEXT_GIT
+        if c not in LITERAL_CMDS or self.in_sub:
+            return False
+        if self.runs is None:
+            self.runs = bool(RUNS_TEXT_RE.search(self.raw)) or any(
+                n != "/dev/null" and self.raw.count(os.path.basename(n.rstrip("/"))) > 1 for n in set(WRITTEN_RE.findall(self.raw)))
+        return not self.runs
+
     def spread(self, pairs):
         """gh 之後放在變數裡的旗標與子命令攤開成實際參數；攤不開又可能藏著內文旗標的就擋。"""
         at = None
@@ -635,7 +707,7 @@ class Guard:
         """words：gh 之後已看到的位置參數。PR 編號與 API 路徑的位置允許看不出內容，其他位置不行。"""
         if tok[:1] != "$" or expand(tok, self.env) is not None:
             return False
-        many = re.search(r"\$[@*]|\[[@*]\]", tok)   # 可以展開成好幾個參數
+        many = re.search(r"\$\{?[@*]|\[[@*]\]", tok)   # 可以展開成好幾個參數
         if not words:
             return is_cmd and not takes_value(prev)
         if words[0] not in KINDS:
@@ -724,7 +796,8 @@ class Guard:
 
     # ---- 走訪命令 ----
     def segments(self, text):
-        """[(token 對, 是否接在管線之後, 是否為該管線最後一段, 群組記號, (左括號數, 右括號數))]。text 已經過 Lexer。
+        """[(token 對, 是否接在管線之後, 是否為該管線最後一段, 群組記號, (左括號數, 右括號數), (是否函式定義, 左大括號數, 右大括號數))]。
+        text 已經過 Lexer。
         群組記號：這段收掉前面開的 `(`——它的輸出是整個群組的，不只這一段，當內文來源時不能只看這段。"""
         text = FD_DUP_RE.sub("", text.replace(">|", "> ").replace("&>", ">")).replace("|&", "|")
         segs, _ = E.tokenize_segments(text)
@@ -732,10 +805,13 @@ class Guard:
         for seg in segs:
             pos = text.find(seg["raw"], pos) + len(seg["raw"])
             pipe = text[pos:pos + 1] == "|" and text[pos:pos + 2] != "||"
-            pairs = [(clean(t, q), q) for t, q in seg["tokens"]]
+            tokens, func = peel_func(seg["tokens"])
+            pairs = [(clean(t, q), q) for t, q in tokens]
+            words = [t for t, q in seg["tokens"] if not q]
+            braces = (func, sum(t == "{" or t.endswith("(){") for t in words), sum(t.rstrip(")") == "}" for t in words))
             bare = QUOTED_RE.sub("", seg["raw"]).replace("()", "")   # `f()` 不是子殼
             opens, closes = bare.count("("), bare.count(")")
-            out.append((pairs, piped, not pipe, [GROUP] if closes > opens else [], (opens, closes)))
+            out.append((pairs, piped, not pipe, [GROUP] if closes > opens else [], (opens, closes), braces))
             piped = pipe
         return out
 
@@ -765,10 +841,17 @@ class Guard:
             deny_unseen("命令巢狀過深")
         writers = [] if writers is None else writers
         pipeline, stack, left = [], [], 0
-        for pairs, piped, _, group, (opens, closes) in self.segments(text):
+        depth_now, funcs = 0, []   # 大括號深度；還沒收掉的函式定義：(深度, 進去之前的目錄)
+        for pairs, piped, _, group, (opens, closes), (func, lbrace, rbrace) in self.segments(text):
             cur = self.leave(left, stack, cur)
             left = closes
             stack += [cur] * opens
+            if func:
+                funcs.append((depth_now, cur))
+            depth_now += lbrace - rbrace
+            if rbrace and funcs and depth_now <= funcs[-1][0]:
+                before = funcs.pop()[1]
+                cur = cur if cur == before else None   # 本體裡 cd 過：何時呼叫看不出來，之後的目錄不明
             pipeline = pipeline if piped else []
             for t, _ in pairs:
                 self.walk_subs(t, cur, depth, writers)
@@ -786,7 +869,8 @@ class Guard:
             if new != cur:
                 self.env["OLDPWD"], cur = cur, new
 
-            gh_pairs = self.spread(pairs)
+            seen = [(t, q) for t, q in pairs if not (q and len(t.split()) > 1)] if self.text_args(c, args) else pairs
+            gh_pairs = self.spread(seen)
             gh = gh_write(gh_pairs, self.env)
             if gh:
                 self.check_gh(gh[0], gh[1], gh[2], gh_pairs, pipeline, cur, writers)
@@ -806,7 +890,9 @@ class Guard:
                 continue
             self.walked.add(n)
             if n.startswith("__S"):
+                self.in_sub += 1
                 self.walk(self.defs[n], cur, depth + 1, writers)
+                self.in_sub -= 1
             else:
                 self.walk_subs(self.defs[n], cur, depth, writers)
 
@@ -874,10 +960,11 @@ class Guard:
             for t in M.inplace_files(args):
                 add(t, True)
         elif c in COPY_CMDS:
+            args = install_args(args) if c == "install" else args
             dest = M.dest_of(c, args) or ""
             srcs = M.positionals(args)
-            if srcs[-1:] == [dest]:
-                srcs.pop()
+            if dest in srcs:   # 最後一個；`-t 目錄` 可能寫在來源前面
+                del srcs[len(srcs) - 1 - srcs[::-1].index(dest)]
             where = self.path_of(dest, cur)
             if dest and (len(srcs) != 1 or dest.endswith(("/", ".")) or not where or os.path.isdir(where)):   # 放進目錄：檔名沿用來源
                 for src in srcs:
@@ -939,7 +1026,7 @@ if __name__ == "__main__":
     try:
         rc = main()
     except TooSlow:
-        print(f"G0：判定超過 {TIME_LIMIT} 秒，fail-closed。命令太長時先把內文寫成檔，再用另一條命令送出，見 {COLL_REF}")
+        print(f"G0：判定超過 {TIME_LIMIT} 秒，fail-closed。機器忙碌時可原樣重試；命令太長時先把內文寫成檔，再用另一條命令送出，見 {COLL_REF}")
         rc = 2
     except Exception as e:  # noqa: BLE001 — 任何未預期錯誤都 fail-closed
         print(f"G0：gh_marker_guard.py 執行異常（{type(e).__name__}），fail-closed，見 {COLL_REF}")

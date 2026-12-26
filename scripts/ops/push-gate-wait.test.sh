@@ -12,12 +12,13 @@
 # 驗的事：①啟動→跑完 exit 0（log 尾＋rc、下一步 --confirm）②同 tree 再呼叫不重跑 ③tree 變了重跑 ④gate 比
 # --max-seconds 久 → exit 3「仍在跑」、再呼叫接續等待且不重複啟動 ⑤gate 紅 → exit 1、下一次呼叫重跑 ⑥--confirm
 # 命中 0／未命中 4／無 Swift 0／紅 1／rc 0 卻沒字樣 1（fail closed）／gate 在跑時 3 ⑥b（R2）① 綠但 --confirm 回 4 → 下一次 ① 重暖 ⑦--verify-push 對得上 0、
-# 對不上 1 ⑧stdin 沒關時兩條路徑都不卡 ⑨範圍：LS-90011 前綴、sibling 呼叫、舊手寫迴圈都不算「在跑」，本 worktree
+# 對不上 1 ⑥a（LS-690）讀秒跨整秒時仍先啟動 gate 才 exit 3 ⑧stdin 沒關時兩條路徑都不卡 ⑨範圍：LS-90011 前綴、sibling 呼叫、舊手寫迴圈都不算「在跑」，本 worktree
 # 的 push-gate.sh 才算 ⑩主 checkout／--ticket 不一致／預算過大 → exit 2；--ticket 可從主 checkout 找到 worktree
 # ⑪腳本依賴的字樣真的在 push-gate.sh 裡（字樣契約）。
 # mutation（sed 改一份副本、同情境重跑，必須翻紅）：M1 拿掉 pattern 尾斜線→⑨LS-90011 被等到；M2 拿掉 push-gate-wait
 # 過濾→⑨sibling 被等到；M3 拿掉 pgrep -f 過濾→⑨舊迴圈被等到；M4 脫離子樹不改接 stdout／stderr→④呼叫端被握住管線、
-# 等到 gate 跑完；M5 拿掉 --confirm 的 < /dev/null→⑧卡住；M6 拿掉單次等待上限→④不再 exit 3、一路等到 gate 跑完；M7（R2）拿掉 --confirm 回 4 時挪開 log→⑥b 不再重暖。
+# 等到 gate 跑完；M5 拿掉 --confirm 的 < /dev/null→⑧卡住；M6 拿掉單次等待上限→④不再 exit 3、一路等到 gate 跑完；M7（R2）拿掉 --confirm 回 4 時挪開 log→⑥b 不再重暖；
+# M8（LS-690）迴圈開頭就比對預算→⑥a 沒啟動就回 exit 3、--confirm 放行。
 # 脫離啟動那條的 `< /dev/null` 沒有 mutation：非互動 bash 的 `&` 本來就把 stdin 接到 /dev/null，拿掉明寫的那一段
 # 行為不變（實測），⑧ 只驗行為；會卡住的是 --confirm 的前景呼叫（M5）。
 set -uo pipefail
@@ -199,6 +200,34 @@ else
 fi
 wait_gone
 
+# ---- ⑥a（LS-690，CI run 51911926046 紅過）：exit 3「仍在跑」＝真的有 gate 在跑。start_ts 與第一次比對之間跨過整秒時，
+#      舊版還沒啟動就回 exit 3，緊接的 --confirm 看不到 gate 而放行。用假 date 讓每次讀秒都往前一秒，必定重現跨秒 ----
+fakebin="${work}/fakebin"
+mkdir -p "$fakebin"
+cat > "${fakebin}/date" <<EOF
+#!/bin/bash
+[ "\$*" = "+%s" ] || exec $(type -P date) "\$@"
+echo x >> "${work}/ticks"
+echo \$((1000 + \$(wc -l < "${work}/ticks")))
+EOF
+chmod +x "${fakebin}/date"
+scenario_tick() {   # $1＝腳本；設 rc6t（①）／launched6t（啟動增量）／rc6u（緊接的 --confirm）
+  local before
+  bump
+  before=$(runs)
+  : > "${work}/ticks"
+  out6t=$(PATH="${fakebin}:$PATH" FAKE_SLEEP=5 dl 10 bash "$1" --worktree "$wt" --max-seconds 1 --interval 1 < /dev/null 2>&1); rc6t=$?
+  pgw "$script" 10 --worktree "$wt" --confirm; rc6u=$rc
+  launched6t=$(( $(runs) - before ))
+  wait_gone
+}
+scenario_tick "$script"
+if [ "$rc6t" -eq 3 ] && [ "$launched6t" -eq 1 ] && [ "$rc6u" -eq 3 ]; then
+  ok "⑥a 讀秒跨過整秒：仍先啟動 gate 才回 exit 3，緊接的 --confirm 也是 exit 3"
+else
+  bad "⑥a 跨秒時應先啟動 gate（實得 ①=${rc6t}、啟動 +${launched6t}、confirm=${rc6u}）"; printf '%s\n' "$out6t" | sed 's/^/    /' >&2
+fi
+
 # ---- ⑥b R2（merge-review R1 M1）：① 綠、快取標記卻已不在（24h 過期／被清／NO_CACHE）→ --confirm 回 4 → 下一次 ①
 #      必須重新啟動 gate，不能一直回報舊的 rc=0 log（否則照 exit code 走＝① 0 → --confirm 4 → ① 0 … 死循環）----
 scenario_stale() {   # $1＝腳本；設 rc6a（①）／rc6b（--confirm miss）／rc6c（再一次 ①）／launched6（第二次 ① 的啟動增量）
@@ -326,9 +355,12 @@ if [ "$rc4a" -ne 3 ] && [ "$took4a" -ge 5 ]; then ok "M6 拿掉單次等待上�
 m=$(mutate M7 '/mv -f "$log" "${log}.stale"/d')
 scenario_stale "$m"
 if [ "$launched6" -eq 0 ]; then ok "M7 拿掉 --confirm 回 4 時挪開 log → 下一次 ① 仍回報舊 rc=0、不重暖（啟動 +0，紅）"; else bad "M7 應翻紅（實得啟動 +${launched6}）"; fi
+m=$(mutate M8 's/^  # MUTATION-LOOP-HEAD.*/  stop_if_over_budget/')
+scenario_tick "$m"
+if [ "$rc6t" -eq 3 ] && [ "$launched6t" -eq 1 ] && [ "$rc6u" -eq 0 ]; then ok "M8 迴圈開頭就比對預算 → 沒啟動 gate 就回「仍在跑」，--confirm 放行（紅）"; else bad "M8 應翻紅（實得 ①=${rc6t}、啟動 +${launched6t}、confirm=${rc6u}）"; fi
 wait_gone
 
 if [ "$fail" -eq 0 ]; then
-  echo "✓ push-gate-wait 自測通過（${n} 組，含 7 個 mutation）"
+  echo "✓ push-gate-wait 自測通過（${n} 組，含 8 個 mutation）"
 fi
 exit "$fail"

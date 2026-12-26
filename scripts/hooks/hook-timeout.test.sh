@@ -70,7 +70,7 @@ assert s.count(sys.argv[2]) == 1
 open(sys.argv[1], "w", encoding="utf-8").write(s.replace(sys.argv[2], "TIME_LIMIT = 1"))
 PY
   run "$work/m/$1" "$5"
-  if [ "$rc" = 2 ] && has "$out" 'deny' && has "$out" '判定超過'; then ok "① $1 引擎卡住 → 時限到即 deny（${el} 秒）"; else fail "① $1 引擎卡住應 deny（rc=${rc}，${out}）"; fi
+  if [ "$rc" = 2 ] && has "$out" 'deny' && has "$out" '判定超過' && has "$out" '機器忙碌時可原樣重試'; then ok "① $1 引擎卡住 → 時限到即 deny（${el} 秒）"; else fail "① $1 引擎卡住應 deny（rc=${rc}，${out}）"; fi
   mutant "$2" "$3=>$3${nl}${stall}" "$4=>" || { fail "① $1 mutation 沒建成"; return; }
   run "$work/m/$1" "$5"
   if [ "$rc" = hang ]; then ok "① mutation：$1 拿掉時限 → 卡到被放棄"; else fail "① mutation：$1 拿掉時限後仍有結論（rc=${rc}）"; fi

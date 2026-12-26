@@ -230,18 +230,27 @@ launch() {
   done
 }
 
-start_ts=$(date +%s)
-launched=0
-while :; do
-  elapsed=$(( $(date +%s) - start_ts ))
+# 只在真的要等的時候呼叫（已確認 gate 在跑，或別的呼叫正在啟動）。不可放在迴圈開頭：從 start_ts 到第一次比對之間剛好
+# 跨過整秒時，--max-seconds 1 會在還沒啟動 gate 前就印「仍在跑」exit 3，接著 --confirm 便放行（LS-690，CI run 51911926046）
+stop_if_over_budget() {
   # MUTATION-BUDGET-START（自測拿掉：gate 比 --max-seconds 久時呼叫不再乾淨回傳，一路等到 gate 結束＝被 Bash 工具截斷）
+  local elapsed
+  elapsed=$(( $(date +%s) - start_ts ))
   if [ "$elapsed" -ge "$max_seconds" ]; then
     echo "仍在跑：本次已等 $((elapsed / 60)) 分 $((elapsed % 60)) 秒（log ${log}）／再呼叫一次 ${self_cmd}（Bash 工具 timeout 600000）"
     [ -f "$log" ] && tail -n 3 "$log" | sed 's/^/  /'
     exit 3
   fi
   # MUTATION-BUDGET-END
+  return 0
+}
+
+start_ts=$(date +%s)
+launched=0
+while :; do
+  # MUTATION-LOOP-HEAD（自測在這裡補一次預算檢查：還沒啟動就回「仍在跑」）
   if gate_running; then
+    stop_if_over_budget
     sleep "$interval"; continue
   fi
   if [ "$(log_tree)" = "$cur_tree" ] && [ -n "$(log_rc)" ]; then
@@ -266,5 +275,6 @@ while :; do
     continue
   fi
   # 啟動鎖在別的呼叫手上（它正在啟動）：稍等再看
+  stop_if_over_budget
   sleep 1
 done

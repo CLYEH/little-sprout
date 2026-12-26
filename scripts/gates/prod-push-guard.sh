@@ -395,6 +395,6 @@ case "$rc" in
   2) final_deny "LS-78：偵測到對正式站的部署面指令（supabase db push／functions deploy／secrets set，或 --linked／非 localhost 的 --db-url），且同一條命令沒有使用者當次給的核可字面。正式站每次部署需使用者當次授權（${COLL_REF}）：請停下回報使用者；使用者在對話中給出 PROD-PUSH-APPROVED-BY-USER=<YYYY-MM-DD>（當日日期）後，把該字面原樣放進同一條命令，例如 env PROD-PUSH-APPROVED-BY-USER=<YYYY-MM-DD> supabase db push …（名稱含連字號，不是合法的 shell 賦值前綴，要經 env 或寫成同命令內的 echo／註解）。agent 不得自行生成日期或改寫指令繞過。本機容器（--local／127.0.0.1／localhost／host.docker.internal）不受限。" ;;
   4) final_deny "LS-503：supabase config push 無 dry-run、會逐服務覆蓋正式站 auth／api／db 設定；supabase/config.toml 不是正式站 auth 的單一來源（SMTP／Apple provider 由 Management API 管，LS-487／LS-488）；要推請使用者在自己終端機互動執行（! 前綴），逐服務看 CLI 印的 diff 答 y/n——agent 不代推，有無 PROD-PUSH-APPROVED-BY-USER 核可字面都擋（${COLL_REF}；--local／--help／-h 放行）。" ;;
   3) final_deny "LS-78：hook JSON 解析失敗（fail-closed），見 ${COLL_REF}" ;;
-  5) final_deny "LS-78：判定超過時限（fail-closed）。命令太長或太複雜時先寫成檔案或拆成幾條，見 ${COLL_REF}" ;;
+  5) final_deny "LS-78：判定超過時限（fail-closed）。機器忙碌時可原樣重試；命令太長或太複雜時先寫成檔案或拆成幾條，見 ${COLL_REF}" ;;
   *) final_deny "LS-78：prod-push-guard 判定引擎執行異常（rc=${rc}，fail-closed），見 ${COLL_REF}" ;;
 esac
