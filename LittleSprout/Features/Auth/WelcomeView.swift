@@ -23,6 +23,7 @@ struct WelcomeView: View {
     @State var presentedLegalDocument: LegalDocumentKind?
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     // LS-39：presentation context 由 SwiftUI 環境提供（iOS 16+），不必自己寫
     // `ASWebAuthenticationPresentationContextProviding` 去找 key window。
@@ -88,6 +89,9 @@ struct WelcomeView: View {
     private var compactLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
             heroPhoto
+                // iPhone 橫向框寬遠大於照片，滿版裁切裝不下兩張臉：固定高、寬跟著臉部範圍的比例縮。
+                .frame(height: verticalSizeClass == .compact ? 200 : nil)
+                .frame(maxWidth: .infinity)
             brandSection
                 .padding(.top, AppSpacing.item)
             trustRow
@@ -132,11 +136,14 @@ struct WelcomeView: View {
 
     // MARK: - Sections
 
+    /// 阿嬤頭頂到嬰兒下巴在原圖（682×1024）上的範圍。
+    static let heroFaces: ClosedRange<CGFloat> = 0.063...0.46
+
     private var heroPhoto: some View {
         EntryPhoto(
             imageName: "HeroGrandma",
-            height: 200,
-            focusY: 0.11,
+            height: horizontalSizeClass == .regular || verticalSizeClass == .compact ? nil : 200,
+            faces: Self.heroFaces,
             accessibilityLabel: "祖母抱著嬰兒在晨光中的合照"
         )
     }

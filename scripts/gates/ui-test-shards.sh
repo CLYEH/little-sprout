@@ -35,14 +35,14 @@ set -uo pipefail
 # 各片 log 只印整片合計，沒有逐類別秒數。要重量：失敗 run 上傳的 xcresult 或本機整包，用 `xcresulttool get test-results tests` 取。
 # 整類都 skip 的（*IPadTests、截圖）與 CI 不跑的 QASmokeTests 記 1。
 default_table='
-TapTargetGateTests 672
+TapTargetGateTests 778
 FoodBookEntryUITests 457
 UploadQueueSheetRemovalUITests 396
-EntryFlowUITests 371
+EntryFlowUITests 382
 FoodRecordDetailUITests 335
 UploadQueueEntryUITests 273
 FoodRecordSheetUITests 266
-EntryFlowInteractionUITests 260
+EntryFlowInteractionUITests 344
 ContentActionsUITests 248
 FoodBookUITests 221
 FoodFirstCardUITests 212

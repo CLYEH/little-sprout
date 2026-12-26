@@ -69,15 +69,19 @@ enum TapTargetMeasurement {
     /// merge-review R1 B1 第二道防線：0 個元件本身就 `XCTFail`（不能只靠 `assertScreenRendered`
     /// 的 sentinel，OTP 畫面的 sentinel 是 staticText，就算它存在也不保證 Button 有渲染出來）。
     static func violations(
-        in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+        in app: XCUIApplication, includingLinks: Bool = false,
+        file: StaticString = #filePath, line: UInt = #line
     ) -> [String] {
-        let elements = app.buttons.allElementsBoundByIndex
+        var elements = app.buttons.allElementsBoundByIndex
         XCTAssertFalse(
             elements.isEmpty,
             "畫面沒有任何 Button／tappable 元件——0 個元件會被誤判成 0 個違規＝綠，" +
             "harness 可能沒生效（merge-review R1 B1）",
             file: file, line: line
         )
+        if includingLinks {
+            elements += app.links.allElementsBoundByIndex
+        }
         var found: [String] = []
         for element in elements {
             let frame = element.frame

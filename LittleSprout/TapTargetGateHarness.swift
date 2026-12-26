@@ -90,7 +90,8 @@ enum TapTargetGateHarness {
             importBatchFlowEntryHost(for: screen)
         case .passwordSignIn: passwordSignInHost
         // LS-505：enum body 貼齊 `type_body_length` 上限，`.forkViewNoFamily`／`.familyLookupFailed` 併進 `.welcome` 分派。
-        case .welcome, .forkViewNoFamily, .familyLookupFailed, .emailSignIn, .createFamily, .joinCode: entryHost(screen)
+        case .welcome, .forkViewNoFamily, .familyLookupFailed, .emailSignIn, .createFamily, .joinCode, .joinWaiting:
+            entryHost(screen)
         case .profileEdit: profileEditHost
         case .familyMembers: familyMembersHost
         case .deleteAccountGeneralMember: deleteAccountGeneralMemberHost

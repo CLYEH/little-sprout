@@ -26,29 +26,61 @@ struct EntryHeader: View {
     }
 }
 
-/// `cmp/Entry Photo`（`L54Az`／`FOvaN`）：固定高、滿版裁切。`focusY`（0＝貼頂、1＝貼底）決定直式素材
-/// 裁成橫框時保留哪一段，讓臉留在框內。
+/// `cmp/Entry Photo`（`L54Az`／`FOvaN`）：滿版裁切。`focusY`（0＝貼頂、1＝貼底）決定直式素材裁成橫框時
+/// 保留哪一段；要保證臉完整的照片改給 `faces`（人臉在原圖上的上下範圍，單位座標），此時不看 `focusY`。
 struct EntryPhoto: View {
     let imageName: String
-    let height: CGFloat
-    let focusY: CGFloat
+    /// nil＝不固定高度：框的比例取 `faces` 那一段，高度跟著可用寬度走（LS-694，iPad）。
+    let height: CGFloat?
+    var focusY: CGFloat = 0
+    var faces: ClosedRange<CGFloat>?
     var cornerRadius: CGFloat = AppSpacing.radiusLarge
     let accessibilityLabel: String
 
     var body: some View {
-        Color.lsSurface2
-            .frame(height: height)
+        frame
             .overlay(alignment: .top) {
                 Image(imageName)
                     .resizable()
                     .scaledToFill()
-                    .alignmentGuide(.top) { ($0.height - height) * focusY }
+                    .alignmentGuide(.top) {
+                        Self.topCrop(imageHeight: $0.height, height: height, focusY: focusY, faces: faces)
+                    }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .overlay(Color.lsPhotoDim)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
             .accessibilityImage(accessibilityLabel)
+    }
+
+    @ViewBuilder
+    private var frame: some View {
+        if let height {
+            Color.lsSurface2.frame(height: height)
+        } else {
+            Color.lsSurface2.aspectRatio(facesAspectRatio, contentMode: .fit)
+        }
+    }
+
+    private var facesAspectRatio: CGFloat {
+        guard let faces, let size = UIImage(named: imageName)?.size, size.height > 0 else { return 1 }
+        return Self.aspectRatio(imageSize: size, faces: faces)
+    }
+
+    /// 框的寬高比＝原圖寬對上 `faces` 那一段的高。
+    static func aspectRatio(imageSize: CGSize, faces: ClosedRange<CGFloat>) -> CGFloat {
+        imageSize.width / (imageSize.height * (faces.upperBound - faces.lowerBound))
+    }
+
+    /// 原圖放大到框寬之後，從頂端裁掉多少。固定高且給了 `faces`：框底對齊臉部下緣（框不夠高時寧可
+    /// 裁到頭頂的頭髮，也不切下巴）。
+    static func topCrop(
+        imageHeight: CGFloat, height: CGFloat?, focusY: CGFloat, faces: ClosedRange<CGFloat>?
+    ) -> CGFloat {
+        guard let height else { return imageHeight * (faces?.lowerBound ?? 0) }
+        guard let faces else { return (imageHeight - height) * focusY }
+        return min(max(imageHeight * faces.upperBound - height, 0), max(imageHeight - height, 0))
     }
 }
 

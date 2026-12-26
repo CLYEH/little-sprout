@@ -35,7 +35,21 @@ extension TapTargetGateHarness {
         case .familyLookupFailed: ForkViewSignOutHost(showsLookupFailed: true)
         case .emailSignIn: NavigationStack { EmailSignInView(authStore: .preview()) { _ in } }
         case .createFamily: NavigationStack { CreateFamilyView(familyStore: .preview()) }
-        case .joinCode: NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
+        case .joinCode:
+            NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
+                // `-LSEntryPasteboard <字串>`：由 app 自己放剪貼簿，UITest 貼上時才不會跳權限框卡住主執行緒。
+                .onAppear {
+                    if let text = UserDefaults.standard.string(forKey: "LSEntryPasteboard") {
+                        UIPasteboard.general.string = text
+                    }
+                }
+        case .joinWaiting:
+            NavigationStack {
+                JoinWaitingView(
+                    familyStore: .preview(), path: .constant([]), requestID: UUID(), familyID: UUID(),
+                    familyName: "陳家", submittedAt: Date()
+                )
+            }
         default: welcomeHost
         }
     }

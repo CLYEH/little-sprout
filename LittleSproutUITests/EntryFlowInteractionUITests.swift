@@ -1,7 +1,7 @@
 import XCTest
 
 /// LS-685：進入流程的互動——大字級開著鍵盤按主鈕要看得到回話、返回鈕與邊緣右滑、輸入框裡的右拖不能
-/// 返回、大小字級的版面與點擊目標、匯入流程文字鈕顏色。版面與淺／深對比在 `EntryFlowUITests`。
+/// 返回、最大字級的版面、匯入流程文字鈕顏色。版面與淺／深對比在 `EntryFlowUITests`，點擊目標在 `TapTargetGateTests`。
 @MainActor
 final class EntryFlowInteractionUITests: XCTestCase {
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
@@ -35,6 +35,40 @@ final class EntryFlowInteractionUITests: XCTestCase {
         assertReply(app.staticTexts["還沒填家庭名稱。在上面打上名字，再按一次。"], isVisibleAbove: submit, in: app)
     }
 
+    func testOTP_accessibility3WithKeyboard_earlySubmitReplyIsVisible() {
+        let app = launch(.otpVerification, size: Self.ax3)
+        let code = app.otherElements.matching(identifier: "qa.otp.codeField").firstMatch
+        XCTAssertTrue(code.waitForHittable(timeout: UITestTimeouts.standard))
+        code.tap()
+        app.typeText("12")
+        let submit = app.buttons["確認登入"]
+        XCTAssertTrue(submit.waitForHittable(timeout: UITestTimeouts.standard))
+        submit.tap()
+        assertReply(app.staticTexts["還要再填 4 個數字"], isVisibleAbove: submit, in: app)
+    }
+
+    // MARK: - 邀請碼欄只收英數
+
+    /// 打進中文要濾掉、欄位還要能繼續用（LS-694：舊寫法濾字時 SwiftUI 丟掉回呼，欄位停在中文字上）。
+    func testJoinCode_chineseInputIsDroppedAndTypingStillWorks() {
+        let app = launch(.joinCode)
+        let field = app.otherElements["邀請碼輸入，共 6 位英數字"]
+        XCTAssertTrue(field.waitForHittable(timeout: UITestTimeouts.standard))
+        field.tap()
+        let delete = XCUIKeyboardKey.delete.rawValue
+        for (typed, expected) in [
+            ("中文邀請", "尚未輸入"), ("AB中2", "A B 2"), ("cdefg", "A B 2 C D E"), (delete, "A B 2 C D")
+        ] {
+            app.typeText(typed)
+            let matches = NSPredicate(format: "value == %@", expected)
+            let shown = XCTNSPredicateExpectation(predicate: matches, object: field)
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard), .completed,
+                "打「\(typed)」後欄位是 \(field.value ?? "")，應為 \(expected)"
+            )
+        }
+    }
+
     // MARK: - 輸入框裡的右拖
 
     /// 在欄位裡往右拖（移游標、捲長字串）不能把人帶回上一頁、打好的字要還在。
@@ -53,22 +87,6 @@ final class EntryFlowInteractionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["使用 Email 登入"].waitForExistence(timeout: 2), "欄位裡右拖不該返回")
         XCTAssertTrue(field.waitForExistence(timeout: UITestTimeouts.standard))
         XCTAssertEqual(field.value as? String, text, "打好的字要還在")
-    }
-
-    // MARK: - 小字級的點擊目標
-
-    /// 歡迎頁不在 tap-target 量測內（Apple 官方鈕），字級調小時在這裡量。
-    func testWelcome_smallTextSizes_loginButtonsStayAtLeast44() {
-        for size in ["UICTContentSizeCategoryXS", "UICTContentSizeCategoryS", "UICTContentSizeCategoryM"] {
-            let app = launch(.welcome, size: size)
-            for label in ["Apple", "Google", "Email 登入"] {
-                let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
-                XCTAssertTrue(button.waitForExistence(timeout: UITestTimeouts.standard), "找不到 \(label) 鈕")
-                // 0.01：版面座標的浮點誤差（實測 43.99999999999994）。
-                XCTAssertGreaterThanOrEqual(button.frame.height, 43.99, "\(size)「\(button.label)」高度不足 44pt")
-            }
-            app.terminate()
-        }
     }
 
     // MARK: - 返回列
@@ -130,11 +148,11 @@ final class EntryFlowInteractionUITests: XCTestCase {
 
     // MARK: - helpers
 
-    private func launch(
-        _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL"
+    func launch(
+        _ screen: TapTargetGateScreenName, size: String = "UICTContentSizeCategoryL", extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = TapTargetMeasurement.launch(
-            screen, contentSizeCategory: size, extraLaunchArguments: ["-LSEntryScheme", "light"]
+            screen, contentSizeCategory: size, extraLaunchArguments: ["-LSEntryScheme", "light"] + extraArguments
         )
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app

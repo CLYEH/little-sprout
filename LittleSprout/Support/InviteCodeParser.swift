@@ -47,7 +47,7 @@ enum InviteCodeParser {
     }
 
     private static func normalize(_ raw: String) -> String? {
-        let filtered = raw.uppercased().filter { $0.isLetter || $0.isNumber }
+        let filtered = raw.filter(InviteCodeField.isCodeCharacter).uppercased()
         return filtered.isEmpty ? nil : filtered
     }
 }

@@ -10,6 +10,7 @@ import XCTest
 final class TapTargetGateTests: XCTestCase {
     func testOTPVerificationView() {
         assertAllTappablesMeetMinimum(.otpVerification)
+        assertEntryTappables(.otpVerification, sizes: ["XS", "S", "M"])
     }
 
     func testSettingsView() {
@@ -205,6 +206,7 @@ final class TapTargetGateTests: XCTestCase {
     /// `TapTargetMeasurement.violations` 文件註解）三顆按鈕都要 ≥44pt。
     func testEULAConsentView() {
         assertAllTappablesMeetMinimum(.eulaConsent)
+        assertEntryTappables(.eulaConsent, sizes: ["XS"])
     }
 
     /// LS-190：刪除日記確認 sheet——「刪除這篇日記」（危險色外框）與「取消」兩顆按鈕。

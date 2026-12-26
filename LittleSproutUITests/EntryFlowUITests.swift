@@ -39,6 +39,7 @@ final class EntryFlowUITests: XCTestCase {
         for element in [apple, google, email, app.links["《使用條款》"], app.links["《隱私權政策》"]] {
             XCTAssertGreaterThanOrEqual(element.frame.height, 44, "「\(element.label)」命中區 <44pt")
         }
+        assertLandscapePhotoKeepsFaceRatio(app.images["祖母抱著嬰兒在晨光中的合照"])
         assertDarkReadable(.welcome, welcomeTexts)
     }
 
@@ -68,6 +69,12 @@ final class EntryFlowUITests: XCTestCase {
         ])
         // 重寄在內容區，不跟主鈕擠在釘底帶（稿 `QzTQi` y=436 vs `qSH1X` y=748）。
         assertPinnedBottom(submit, above: resend, in: app)
+        let reply = app.staticTexts["還要再填 6 個數字"]
+        XCTAssertFalse(reply.exists, "還沒按送出時不催碼數")
+        submit.tap()
+        XCTAssertTrue(reply.waitForExistence(timeout: UITestTimeouts.standard), "未滿 6 碼就按「確認登入」要回話")
+        resend.tap()
+        XCTAssertTrue(reply.waitForNonExistence(timeout: UITestTimeouts.standard), "重寄之後不催碼數")
         assertDarkReadable(.otpVerification, otpVerificationTexts)
     }
 
@@ -170,6 +177,24 @@ final class EntryFlowUITests: XCTestCase {
     ) {
         let app = launch(screen, scheme: "dark")
         assertReadable(texts(app), dark: true, screen: screen, in: app, file: file, line: line)
+    }
+
+    /// iPhone 橫向：照片框維持臉部範圍的寬高比（約 1.68），不能拉成滿版扁條把臉裁掉。
+    private func assertLandscapePhotoKeepsFaceRatio(
+        _ photo: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let fitted = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                photo.frame.height > 0 && abs(photo.frame.width / photo.frame.height - 1.68) < 0.05
+            },
+            object: nil
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [fitted], timeout: UITestTimeouts.standard), .completed,
+            "橫向照片框 \(photo.frame) 沒有維持臉部範圍比例", file: file, line: line
+        )
     }
 
     private func assertTopToBottom(
