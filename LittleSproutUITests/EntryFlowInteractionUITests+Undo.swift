@@ -67,7 +67,18 @@ extension EntryFlowInteractionUITests {
         guard alert.waitForExistence(timeout: 2) else { return }
         let undo = alert.buttons.matching(NSPredicate(format: "label IN %@", ["還原", "Undo"])).firstMatch
         let cancel = alert.buttons.matching(NSPredicate(format: "label IN %@", ["取消", "Cancel"])).firstMatch
-        (undo.exists ? undo : cancel).tap()
+        let didUndo = undo.exists
+        (didUndo ? undo : cancel).tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: UITestTimeouts.standard), "搖一搖的確認框沒關掉")
+        if didUndo { dismissUndoTutorial(app) }
+    }
+
+    /// 模擬器第一次按「還原」後，iOS 會跳一張教學卡（三指點兩下）整張蓋住 app，之後打的字進不了欄位。每台模擬器只跳
+    /// 一次（CI 每次都是新的、本機多半早跳過）。沒跳就往下走。
+    private func dismissUndoTutorial(_ app: XCUIApplication) {
+        let confirm = app.buttons.matching(NSPredicate(format: "label IN %@", ["OK", "好"])).firstMatch
+        guard confirm.waitForExistence(timeout: 5) else { return }
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: UITestTimeouts.standard), "還原的教學卡沒關掉")
     }
 }
