@@ -268,7 +268,7 @@ EOF
 
 # ---- PR（open）：gh 未裝／失敗一律略過並標示原因，不炸 ----
 # LS-385：ci job 耗時預警門檻（分）。09-24 `ci` job 43–51 分、三次撞 timeout-minutes 50 被 cancelled，事前沒有任何訊號；
-# UITests 拆成 ci-ui 分片後各 job 約 13–21 分，≥40 分＝又逼近上限（分片失衡或 UITests 成長），該調分片數了。
+# UITests 拆成 ci-ui 分片後各片估約 32 分（LS-691 起四片），≥40 分＝又逼近上限（分片失衡或 UITests 成長），該調分片數了。
 CI_SLOW_MIN=${PATROL_CI_SLOW_MIN:-40}
 case "$CI_SLOW_MIN" in ''|*[!0-9]*) echo "✗ patrol：PATROL_CI_SLOW_MIN 須為整數分鐘（得到「${CI_SLOW_MIN}」）" >&2; exit 2 ;; esac
 PR_CHECKED=0; pr_skip=; pr_total=0; pr_flagged=0; PR_LINES=; J_PRS=; PR_HEADS=; pr_raw=
