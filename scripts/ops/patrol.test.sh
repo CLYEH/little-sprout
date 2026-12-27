@@ -373,6 +373,9 @@ hjc="$(printf '{}' | CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$repo" bash "$h
 rc_is '⑥ 雲端 session：exit 0' 0 "$rc" "$hjc"
 jq_ok '⑥ 雲端 session：合法 JSON、不跑巡檢（LS-700）' "$hjc" '.hookSpecificOutput.additionalContext | test("雲端 session") and (test("主 checkout 落後") | not)'
 
+hjc2="$(printf '{}' | CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$work/nope" bash "$hook" 2>/dev/null)"
+jq_ok '⑥ 雲端 session：hooks 啟用失敗 → context 有 ⚠（仍合法 JSON）' "$hjc2" '.hookSpecificOutput.additionalContext | test("gate hooks 沒有啟用")'
+
 # ---- ⑥b LS-209（push 韌性）：SessionStart hook 冪等設定 core.sshCommand（SSH keepalive），不改使用者全域
 #        ~/.gitconfig；已是目標值就不重複寫、context 不重複提醒；設定寫進的是 $repo 自己的（合成）git config，
 #        不碰真的 ~/.gitconfig。LS-333：目標值 ServerAliveCountMax 由 20 拉高到 120 ----

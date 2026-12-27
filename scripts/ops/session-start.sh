@@ -12,8 +12,13 @@ set -uo pipefail
 cat >/dev/null 2>&1 || true   # 吞掉 hook 的 stdin payload（本 hook 用不到）
 
 if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
-  git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" config core.hooksPath .githooks 2>/dev/null || true   # 啟用本機 gate；失敗不擋，CI 會再驗
-  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"雲端 session：未跑巡檢，需要時執行 bash scripts/ops/patrol.sh。這裡沒有 Xcode，iOS 建置與測試以 CI 為準。"}}'
+  # 啟用本機 gate 並讀回：失敗不擋 session，但要說出來——repo 公開，secrets 只靠 CI 掃時金鑰已經推上去了
+  cloud_root="${CLAUDE_PROJECT_DIR:-$(pwd)}"; cloud_note=
+  git -C "$cloud_root" config core.hooksPath .githooks 2>/dev/null
+  if [ "$(git -C "$cloud_root" config --get core.hooksPath 2>/dev/null)" != .githooks ] || [ ! -x "$cloud_root/.githooks/pre-commit" ]; then
+    cloud_note="⚠ 本機 gate hooks 沒有啟用（含 secrets 掃描）：commit 前先修好 git config core.hooksPath .githooks。"
+  fi
+  printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s雲端 session：未跑巡檢，需要時執行 bash scripts/ops/patrol.sh。這裡沒有 Xcode，iOS 建置與測試以 CI 為準。"}}\n' "$cloud_note"
   exit 0
 fi
 

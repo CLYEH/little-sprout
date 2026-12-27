@@ -98,7 +98,7 @@ if [ -n "$repo" ]; then
     src=
   fi
   if [ -n "$src" ]; then
-    emit hit true true false "$src" "→ CI 去重：沿用 run ${src}（tree ${tree}）——同 tree 已有完整全綠 run，lint／ci／ci-ui／ci-ipad／db 不重跑（rules 照跑；強制全跑見 COLLABORATION §7）"
+    emit hit true true false "$src" "→ CI 去重：沿用 run ${src}（tree ${tree}）——同 tree 已有完整全綠 run，lint／ci／ci-ui／ci-ipad／db 不重跑（rules 照跑；強制全跑：刪掉 ci-tree-<tree> artifact 後 rerun）"
   fi
 else
   echo "::warning::CI 去重：無 --repo／GITHUB_REPOSITORY，不查快取"

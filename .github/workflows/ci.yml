@@ -142,14 +142,11 @@ jobs:
       # 呼叫同一支腳本，這裡是伺服器端兜底）。來源：LS-53／LS-56 兩個 agent 共用 scratchpad/pr-body.md 撞檔，
       # LS-53 的 gh pr edit 把 LS-56 的 body 貼上 PR #78——暫存檔命名規約在 repo 外無法機械驗，驗它要防的結果。
       # 同 LS-50 只在工作分支 head 執行：promote／back-merge 的 head 是保護分支，沒有「本票」可比。
-      # LS-140：同一支腳本再對全 body 逐行驗「申報可驗證」——含「已修」的行必帶 7–40 位 hex SHA；`--verify` 反查：
-      # SHA 須 `git cat-file -e` 且為 HEAD（PR merge ref）祖先（fetch-depth 0 已含 PR 全部 commit）。
-      # LS-513：待辦池申報與 Linear 反查已移除，這一步不再需要任何 secret。
       # LS-260（LS-96 池項 `c67b65ca` i3）：本步驟自己也補 `!cancelled()`——LS-256 只補了它**之後**的 14 步，
       # 這步仍被前三步（PR direction／branch naming／branch-ticket）連坐 skip。前三步是「PR 形狀本身」的
-      # gate，紅了代表 PR 不該存在，維持連坐；但它們紅的時候「body 檔頭段／申報是否可驗證」仍然驗得動，
+      # gate，紅了代表 PR 不該存在，維持連坐；但它們紅的時候「body 檔頭段」仍然驗得動，
       # 而且正是下一輪修 PR 時最需要先知道的事（LS-234 R7／R8 兩次都在這條連坐鏈上白跑一輪）。
-      - name: PR body 檔頭段含本票票號＋申報可驗證（pr-body-check，LS-63／LS-140）
+      - name: PR body 檔頭段含本票票號（pr-body-check，LS-63）
         if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/')) }}
         env:
           # LS-316 merge-review R1 M1：--verify 的 design-ref 分支反查段要讀 PR head 的 .pen 快照；本 job 簽出的是

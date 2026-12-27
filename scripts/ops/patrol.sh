@@ -982,7 +982,7 @@ EOF
         reds_flagged=$((reds_flagged + 1))
         REDS_LINES="${REDS_LINES}  ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 §5-b 升票"$'\n'
         J_REDS="${J_REDS:+${J_REDS},}{\"signature\":$(json_str "$r_sig"),\"runs\":${r_n}}"
-        add_flag "[CI 同類紅] ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 §5-b「同類事故 ≥2 次升 High」開票，別再靠人工記憶計數（LS-260）"
+        add_flag "[CI 同類紅] ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 COLLABORATION §5-b 開票優先處理（LS-260）"
       done <<EOF
 $(printf '%s' "$reds_sigs" | sort | uniq -c | awk '$1 >= 2 { n = $1; $1 = ""; sub(/^ +/, ""); printf "%d\t%s\n", n, $0 }' | sort -rn)
 EOF
@@ -1051,7 +1051,7 @@ if [ -n "$pen_wt_ticket" ]; then
     PEN_WRONG_LINE="⚠ Pen：目前開在 ${pen_wt_ticket} worktree，lane ?（查詢失敗，不擋）"
   elif [ "$pen_lane" != "lane:design" ]; then
     PEN_WRONG_LINE="⚠ Pen 開錯檔（實作票 ${pen_wt_ticket}）"
-    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——不得在實作票 worktree 開 Pen，見 ios-dev.md 硬規則）"
+    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen，照行末命令切回）"
   fi
 fi
 # LS209-PEN-WRONG-END

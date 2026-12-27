@@ -24,8 +24,10 @@
 
 - 票＝GitHub issue，票號 `LS-<n>` 的 `<n>` 是 issue 編號；LS-513（含）以前是 Linear 舊票，匯出在 `docs/archive/linear/`。開票掛一個 `lane:*` 標籤。狀態看 issue、PR 與 commit status（`merge-review`、`qa`）。
 - 工作分支 `feature|fix/LS-<n>-<slug>`；雲端 session 的 `claude/<任意>` 也可以，票號取自 commit。Commit 第一行 `<type>(<scope>): LS-<n> <摘要>`。
-- 同一台機器上有多個 agent 時，每張票用自己的 worktree（`.claude/worktrees/LS-<n>`），不改別人的 worktree 或主 checkout。雲端 session 的 clone 是自己的，可以直接用。
+- 同一台機器上有多個 agent 時，每張票用自己的 worktree（`.claude/worktrees/LS-<n>`），不改別人的 worktree 或主 checkout。雲端 session 的 clone 是自己的，可以直接用；只有 `supabase-lock.sh --hold` 一定要在 worktree 裡跑。
 - PR body 第一段寫票號；CI 用 `scripts/gates/pr-body-check.sh` 驗。
+- 雲端 session 的 `gh` 只有 REST 可用：`gh pr`、`gh issue` 和靠它們的腳本（`ticket-query.sh`、`merge-follow.sh`、`patrol.sh` 的 PR 與票段）會失敗，`patrol.sh` 這時印的「PR 0／異常 0（略過…）」不代表沒事。改用 `gh api repos/CLYEH/little-sprout/…`：讀票 `issues/<n>`、讀留言 `issues/<n>/comments`、留言 `issues/<n>/comments -F body=@<檔>`、PR `pulls/<n>`。commit status 目前在雲端寫不進去（403），要在 Mac 或有權限的環境貼。
+- 雲端也沒有 `.env`，figma 與 supabase MCP 不能用。
 - 沒有 Xcode 的環境跑不了 iOS 建置與測試：push gate 會略過那幾步並標明以 CI 為準。這時 iOS 部分要等 CI 綠才算驗過。
 - 產品硬約束：長輩優先（Dynamic Type 到 AX 字級不破版、點擊目標 iOS ≥44pt／Android ≥48dp、icon 帶文字）、私密優先。新畫面先有設計稿。
 

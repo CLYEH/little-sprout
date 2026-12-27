@@ -72,7 +72,7 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 | 新畫面實作前 | 要有設計稿。設計稿先經 visual-reviewer，再由使用者核可 |
 | commit | 保護分支直接 commit、secrets、衝突標記、大型二進位、取證檔入庫、.pen 落地過舊、commit 第一行格式、SwiftLint |
 | push | 直推 `test`／`main`、票號不一致、與 target 衝突、migration 規則；有工具的機器再跑 lint、unit test、點擊目標、Android 檢查 |
-| PR（CI） | 上面全部再驗一次，加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據；`merge-review` status |
+| PR（CI） | 上面大多再驗一次（有衝突的 PR 不會觸發 CI，先解衝突），加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據；`merge-review` status |
 | 晉升到 `main` | `qa` status |
 
 工具不存在的環境（例如 Linux 沒有 Xcode），push gate 會略過該段並印 ⚠；CI 仍會擋。
