@@ -26,9 +26,7 @@ effort: high
 
 ## 貼裁決
 
-雲端 session 用 `gh api` 取代 `gh pr`／`gh issue`，而且貼不了 status（見 CLAUDE.md）：照樣留言，並在回報附上完整的 `post-status.sh` 指令，讓有權限的人補貼。
-
-`merge-review` 是必要的 commit status，綁在你實際審的 SHA，head 前進就要重審。
-1. 結論寫暫存檔，`gh issue comment <n> --body-file <檔>` 貼到票上。
-2. `bash scripts/ops/post-status.sh <審的 sha> merge-review <success|failure> "<verdict> R<n> · comment:<id>" --url <comment url> --expect "$(gh pr view <PR#> --json headRefOid -q .headRefOid)"`。`--expect` 不符代表審查期間有人 push，不要貼，回報 head 已前進。
-3. 貼不成功就在回報寫明。
+1. 貼之前確認 PR head 還是你審的那個 SHA；有人 push 過就不寫結論行，回報 head 已前進。
+2. 在票上留言，結論裡獨立一行：`Verdict: merge-review <success|failure> <你審的 40 位 SHA>`（APPROVE＝success，REQUEST_CHANGES＝failure）。`promote.sh` 只認這一行，格式不能改。
+   `gh issue comment <n> --body-file <檔>`；雲端 session 用 `gh api repos/CLYEH/little-sprout/issues/<n>/comments -F body=@<檔>`。
+3. 用 `bash scripts/ops/verdict-read.sh merge-review <sha>` 確認讀得到，並在回報附上留言連結。
