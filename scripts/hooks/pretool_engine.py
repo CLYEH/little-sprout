@@ -104,7 +104,7 @@ TIME_LIMIT = 5
 
 def deny_on_timeout(write_deny, seconds=None):
     """到時呼叫 write_deny(理由) 後直接結束行程（exit 2）。不用例外：判定途中的 except 可能把它吞掉。
-    main_checkout_guard.py、large_file_read_guard.py 也用這支。"""
+    main_checkout_guard.py 也用這支。"""
     seconds = seconds or TIME_LIMIT
 
     def on_alarm(*_):

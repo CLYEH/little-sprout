@@ -14,6 +14,7 @@
 # 不在 repo 內 → W0 deny 並印 stderr 首行（mutation M4 把全剝換回五個具名：worktree 變紅、主 checkout 退成 W0；
 # M5 拿掉安全網：壞 .git 根下 Write 變綠）。
 set -uo pipefail
+unset CLAUDE_CODE_REMOTE   # 在雲端 session 裡跑自測時，環境帶著 true 會讓整支放行（LS-700）
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 guard="${root}/scripts/hooks/main-checkout-guard.sh"

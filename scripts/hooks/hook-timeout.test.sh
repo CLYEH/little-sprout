@@ -5,6 +5,7 @@
 # 守門消失。fail-open 的 hook（fork-guard、emu-all-guard）相反：不得設，否則 hook 一壞整條產線停擺。
 # gh-marker-guard 自己的逾時樣本在 gh-marker-guard.test.sh ⑥，這裡只驗它的接線。
 set -uo pipefail
+unset CLAUDE_CODE_REMOTE
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=../gates/lib/selftest-helpers.sh
@@ -77,7 +78,6 @@ PY
 }
 check pretool.sh pretool_engine.py 'def evaluate(cmd, depth, wrapper_haystack, cwd=None):' '    deny_on_timeout(lambda why: write_fd(1, "H0：" + why))' 'ls'
 check main-checkout-guard.sh main_checkout_guard.py 'def heredoc_bodies(raw):' '    E.deny_on_timeout(write_timeout_deny)' 'ls'
-check large-file-read-guard.sh large_file_read_guard.py 'def _bash_denies_tasks_output(command):' '    E.deny_on_timeout(lambda why: E.write_fd(1, "H-LF0：" + why))' 'ls'
 check prod-push-guard.sh prod-push-guard.sh 'def scan(command, depth=0):' 'signal.setitimer(signal.ITIMER_REAL, TIME_LIMIT)' 'ls'
 
 # ---- ② 真的會拖垮引擎的輸入（LS-687 量到：原本超過 30 秒），用未改動的 hook 跑 ----
@@ -85,7 +85,7 @@ run "${root}/scripts/gates/prod-push-guard.sh" "@'<<A ' * 15000 + '\nsupabase db
 if [ "$rc" = 2 ] && [ "$el" -le 8 ]; then ok "② prod-push-guard 遇到拖垮引擎的長命令 ${el} 秒內 deny"; else fail "② prod-push-guard 長命令應 deny（rc=${rc}，${el} 秒）"; fi
 
 # ---- ③ 正常與偏長的命令不碰時限 ----
-for h in hooks/pretool.sh hooks/main-checkout-guard.sh hooks/large-file-read-guard.sh gates/prod-push-guard.sh; do
+for h in hooks/pretool.sh hooks/main-checkout-guard.sh gates/prod-push-guard.sh; do
   for c in 'ls -la' "@'cat > /tmp/ls687-none.md <<\"E\"\n' + 'some text line\n' * 4000 + 'E'"; do
     run "${root}/scripts/$h" "$c"
     if [ "$rc" = 0 ] && [ "$el" -le 3 ]; then ok "③ ${h##*/} 放行正常命令（${el} 秒）"; else fail "③ ${h##*/} 應放行（rc=${rc}，${el} 秒，${out}）"; fi
@@ -97,7 +97,7 @@ wiring() {   # wiring <settings.json>：印出問題，沒問題則無輸出
   python3 - "$1" "$root" <<'PY'
 import json, re, sys
 hooks = [h for e in json.load(open(sys.argv[1], encoding="utf-8"))["hooks"]["PreToolUse"] for h in e["hooks"]]
-closed = {"pretool.sh", "main-checkout-guard.sh", "prod-push-guard.sh", "large-file-read-guard.sh", "gh-marker-guard.sh"}
+closed = {"pretool.sh", "main-checkout-guard.sh", "prod-push-guard.sh", "gh-marker-guard.sh"}
 opened = {"fork-guard.sh", "emu-all-guard.sh"}
 seen = set()
 for h in hooks:
@@ -132,7 +132,7 @@ json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
 PY
   if [ -n "$(wiring "$work/s.json")" ]; then ok "④ mutation：$1 → 紅"; else fail "④ mutation：$1 應紅"; fi
 }
-for h in pretool.sh main-checkout-guard.sh prod-push-guard.sh large-file-read-guard.sh gh-marker-guard.sh; do
+for h in pretool.sh main-checkout-guard.sh prod-push-guard.sh gh-marker-guard.sh; do
   wm "$h 拿掉 onFailure" "del hs['$h']['onFailure']"
 done
 wm 'onFailure 改成 continue' "hs['pretool.sh']['onFailure'] = 'continue'"

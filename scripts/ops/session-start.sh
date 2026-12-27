@@ -1,5 +1,6 @@
 #!/bin/bash
-# SessionStart hook（LS-71）：session startup／resume／clear／compact 後跑巡檢，把摘要與兩條指示注入 context。
+# SessionStart hook（LS-71）：session startup／resume／clear／compact 後跑巡檢，把摘要注入 context。雲端 session（CLAUDE_CODE_REMOTE=true）不跑：
+# 沒有本機 worktree／模擬器可巡，多個 session 各巡一次只會重複（LS-700）。
 # 掛在專案層 .claude/settings.json（入版控；與使用者層的 SessionStart hook 並存、不覆蓋）。規約 docs/COLLABORATION.md §4-b。
 # 輸出（stdout）：{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"…"}}；不讀 stdin。
 # fail-soft：patrol 失敗／repo 找不到／本檔任何內部錯誤都仍輸出合法 JSON 且 exit 0——巡檢壞了不能擋 session，
@@ -10,13 +11,19 @@
 set -uo pipefail
 cat >/dev/null 2>&1 || true   # 吞掉 hook 的 stdin payload（本 hook 用不到）
 
+if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+  git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" config core.hooksPath .githooks 2>/dev/null || true   # 啟用本機 gate；失敗不擋，CI 會再驗
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"雲端 session：未跑巡檢，需要時執行 bash scripts/ops/patrol.sh。這裡沒有 Xcode，iOS 建置與測試以 CI 為準。"}}'
+  exit 0
+fi
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 stale="${PATROL_STALE:-45}"
 printed=0
 # 任何沒預期到的中途死亡（set -u 撞到未定義變數之類）都由 EXIT trap 補一份合法 JSON，且 exit 0
 fallback() {
-  [ "$printed" -eq 1 ] || printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"⚠ 巡檢 hook 內部錯誤（scripts/ops/session-start.sh），本次略過；請手動跑 bash scripts/ops/patrol.sh，並依 docs/COLLABORATION.md §4-b 建巡檢 cron。"}}'
+  [ "$printed" -eq 1 ] || printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"⚠ 巡檢 hook 內部錯誤（scripts/ops/session-start.sh），本次略過；請手動跑 bash scripts/ops/patrol.sh，規約見 docs/COLLABORATION.md §4-b。"}}'
   exit 0
 }
 trap fallback EXIT
@@ -77,7 +84,7 @@ if printf '%s' "$out" | grep -q '^\[hooks\]'; then
   ctx="${ctx}⚠ gate hooks 未裝好（上列 [hooks] 行）：本機 commit／push gate 靜默不跑、只剩 CI 攔——先照指示修（\`git config core.hooksPath .githooks\`／\`chmod +x .githooks/*\`）再 commit／push 或派工（COLLABORATION §2，LS-87）。"$'\n'
 fi
 [ -n "$ssh_note" ] && ctx="${ctx}${ssh_note}"$'\n'
-ctx="${ctx}先 CronList 確認本 session 是否已有巡檢 cron（compact／resume 後 session 仍在，cron 不會消失），沒有才用 CronCreate 建 \`*/26 * * * *\`（模板見 docs/COLLABORATION.md §4-b）；已有就不要重建。"
+ctx="${ctx%$'\n'}"
 printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$(json_str "$ctx")"
 printed=1
 exit 0

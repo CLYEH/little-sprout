@@ -131,7 +131,7 @@ if mode == "emu":
     assert '"$CLAUDE_PROJECT_DIR/scripts/gates/emu-all-guard.sh"' in cmd, cmd
 elif mode == "others":
     need = ["pretool.sh", "main-checkout-guard.sh", "prod-push-guard.sh",
-            "large-file-read-guard.sh", "fork-guard.sh"]
+            "gh-marker-guard.sh", "fork-guard.sh"]
     cmds = " ".join(h["command"] for e in entries for h in e["hooks"])
     missing = [n for n in need if n not in cmds]
     assert not missing, "既有 hook 條目缺：%s" % missing

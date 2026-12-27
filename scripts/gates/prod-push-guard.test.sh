@@ -162,7 +162,7 @@ expect 'R3-n here-string <<< 不是 heredoc（allow）' 0 'cat <<< hello'
 
 # ---- R4：接收端只看含 << 的 simple command 首詞＋其後管線段首詞（m3／i5）----
 expect 'R4-a 每份 handoff 的標準寫法：cat heredoc 後 && bash 檢查腳本（allow）' 0 $'cat > f <<\'X\'\nsupabase db push --linked\nX\n'
-expect 'R4-a2 同一行 cat <<X 後接 && bash scripts/gates/handoff-evidence-check.sh f（allow）' 0 $'cat > f <<\'X\' && bash scripts/gates/handoff-evidence-check.sh f\nsupabase db push --linked\nX'
+expect 'R4-a2 同一行 cat <<X 後接 && bash scripts/gates/pr-body-check.sh f（allow）' 0 $'cat > f <<\'X\' && bash scripts/gates/pr-body-check.sh f\nsupabase db push --linked\nX'
 expect 'R4-b linear-post.sh 備援：bash 腳本 stdin（allow）' 0 $'bash scripts/ops/linear-post.sh comment LS-78 /dev/stdin <<\'X\'\n本票 supabase db push --linked 已授權\nX'
 expect 'R4-c bash <<X 內文含 supabase db push（deny）' 2 $'bash <<\'X\'\nsupabase db push\nX'
 expect 'R4-d bash -s <<X（deny）' 2 $'bash -s <<\'X\'\nsupabase db push --linked\nX'

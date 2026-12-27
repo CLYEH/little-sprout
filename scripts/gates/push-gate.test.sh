@@ -2100,6 +2100,27 @@ else
 fi
 rm -rf "$mut43" "$cache_dir"
 
+# ============================================================
+# ㊺ LS-700：非 macOS（雲端 Linux session）沒有 Apple 工具 → 印 ⚠ 以 CI 為準、不擋；macOS 缺 SwiftLint 仍擋。
+#    PATH 只留系統目錄；系統目錄裡就有 xcodebuild 的機器（macOS）跑不了這組，略過並印 SKIP。
+# ============================================================
+if PATH=/usr/bin:/bin command -v xcodebuild >/dev/null 2>&1 || PATH=/usr/bin:/bin command -v swiftlint >/dev/null 2>&1; then
+  echo "SKIP ㊺（系統目錄內有 Apple 工具）"
+else
+  g checkout -q -B feature/LS-700-linux origin/development
+  mkdir -p "$R/LittleSprout"; echo 'let x = 1' > "$R/LittleSprout/Linux44.swift"; g add LittleSprout/Linux44.swift; g commit -qm 'feat: LS-700 swift on linux'
+  out44=$(run_gate PATH=/usr/bin:/bin LS_HOST_OS=Linux); rc44=$?
+  if [ "$rc44" -eq 0 ] && has "$out44" '沒有 SwiftLint，略過' && has "$out44" '沒有 Xcode，略過 unit tests' && has "$out44" '✓ push gate 通過'; then
+    echo "✓ ㊺ Linux 缺 SwiftLint／Xcode：印 ⚠ 以 CI 為準、不擋"
+  else
+    echo "✗ ㊺ Linux 缺工具應略過（exit ${rc44}）" >&2; printf '%s\n' "$out44" | sed 's/^/    /' >&2; fail=1
+  fi
+  out44=$(run_gate PATH=/usr/bin:/bin LS_HOST_OS=Darwin); rc44=$?
+  if [ "$rc44" -ne 0 ] && has "$out44" '未安裝 SwiftLint'; then echo "✓ ㊺ macOS 缺 SwiftLint：仍擋"; else
+    echo "✗ ㊺ macOS 缺 SwiftLint 應擋（exit ${rc44}）" >&2; printf '%s\n' "$out44" | sed 's/^/    /' >&2; fail=1
+  fi
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "✓ push-gate 模擬器自測通過"
 fi

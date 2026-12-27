@@ -102,16 +102,23 @@ esac
 android_only_diff=0   # 1＝Android 軸要跑、iOS 軸全跳過（只動 android/** 等）——步驟 1a 據此也跳過 xcodegen 漂移檢查
 [ "$skip_swift_steps" = 1 ] && [ "$skip_android_steps" = 0 ] && android_only_diff=1
 
-# 1) SwiftLint（有 Swift 檔才要求；有檔沒工具 → fail loud；LS-76：無 Swift／專案檔變更則跳過）
+# LS-700：Apple 工具只存在於 macOS。macOS 上缺工具仍 fail loud；其他系統（雲端 Linux session）缺工具時印 ⚠ 略過、以 CI
+# 為準——CI 的 lint／ci／ci-ui／ci-ipad 是必要 check，照樣擋得住。LS_HOST_OS 只給自測用。
+host_os="${LS_HOST_OS:-$(uname -s)}"
+
+# 1) SwiftLint（有 Swift 檔才要求；macOS 有檔沒工具 → fail loud；LS-76：無 Swift／專案檔變更則跳過）
 if [ -n "$(git ls-files '*.swift')" ]; then
   if [ "$skip_swift_steps" = 1 ]; then
     echo "→ push gate：無 Swift 變更，跳過 SwiftLint（CI 仍跑）"
   else
-    if ! command -v swiftlint >/dev/null 2>&1; then
+    if command -v swiftlint >/dev/null 2>&1; then
+      swiftlint lint --strict --quiet
+    elif [ "$host_os" = Darwin ]; then
       echo "✗ push gate：repo 內有 Swift 檔但未安裝 SwiftLint（brew install swiftlint）。" >&2
       exit 1
+    else
+      echo "⚠ push gate：本機（${host_os}）沒有 SwiftLint，略過 Swift lint——以 CI 為準" >&2
     fi
-    swiftlint lint --strict --quiet
   fi
 fi
 
@@ -136,6 +143,8 @@ XCODE_SCHEME="${XCODE_SCHEME:-LittleSprout}"
 #     版本逐位元組相同）。
 if [ -f project.yml ] && [ "$android_only_diff" = 1 ]; then
   echo "→ push gate：diff 只動 Android 路徑（無 iOS 變更），跳過 XcodeGen 漂移檢查（LS-477；CI 仍跑）"
+elif [ -f project.yml ] && [ "$host_os" != Darwin ] && ! command -v xcodegen >/dev/null 2>&1; then
+  echo "⚠ push gate：本機（${host_os}）沒有 xcodegen，略過 XcodeGen 漂移檢查——以 CI 為準" >&2
 elif [ -f project.yml ]; then
   if ! command -v xcodegen >/dev/null 2>&1; then
     echo "✗ push gate：repo 內有 project.yml 但未安裝 xcodegen（brew install xcodegen）。" >&2
@@ -410,6 +419,8 @@ fi
 #    理由與位置見上方步驟 3 註記。
 if [ "$skip_swift_steps" = 1 ]; then
   echo "✓ push gate：無 Swift 變更，跳過 unit tests（CI 仍跑）"
+elif [ "$host_os" != Darwin ] && ! command -v xcodebuild >/dev/null 2>&1; then
+  echo "⚠ push gate：本機（${host_os}）沒有 Xcode，略過 unit tests 與點擊目標量測——以 CI 為準" >&2
 elif ls -d ./*.xcodeproj >/dev/null 2>&1 || ls -d ./*.xcworkspace >/dev/null 2>&1; then
   # LS-306 A1：同 tree 快取——步驟 2（xcodebuild unit tests，含下方 LS-95／LS-209 的 tap-target／iPad
   # best-effort）全綠後在 git-common-dir（worktree 共用）寫一個以本分支 tree sha 為檔名的標記；同一個

@@ -1013,7 +1013,7 @@ fi
 
 # ---- Pen 開錯檔偵測（實作票，LS-209）：Pen 目前開著的文件若落在某票的 worktree（`.claude/worktrees/LS-<n>/`）
 #      且該票 lane 不是 design → 印 ⚠「Pen 開錯檔（實作票 LS-<n>）」——LS-188／LS-192 fork 動 Pen 越權編輯／把
-#      Pen 切到實作票 worktree 的事後偵測（規則本身在 ios-dev.md 硬規則與 agent-tools-check.sh 的 tools: 白名單
+#      Pen 切到實作票 worktree 的事後偵測（規則本身在 agent-tools-check.sh 的 tools: 白名單
 #      擋，但那擋不住 orchestrator 派的 fork／general-purpose 子 agent 自帶完整工具集——這裡是巡檢層的第二道網）。
 #      獨立於上面的「Pencil 連線」段（那段只在 design 分支 worktree 在飛時才跑，抓不到「根本沒有設計票、但 Pen
 #      卻被實作票 agent 打開」這個情境——這正是本段存在的理由）。PATROL_PEN_STATUS_SH 可覆寫供自測餵假身（同上面

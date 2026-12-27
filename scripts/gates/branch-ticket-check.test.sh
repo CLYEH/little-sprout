@@ -118,8 +118,16 @@ expect 0 '⑪ merge 回 development／main（他票 commit 已在保護分支）
 g update-ref -d refs/remotes/origin/main
 expect 1 '⑪′ 拿掉 origin/main ref → 同一條分支變紅（證明排除靠的是保護分支 ref）' '[LS-3]' --base origin/development
 
+# ⑫ LS-700：claude/*（雲端 session 分支）——本票取自 base 之後最早一筆 commit；夾帶他票仍要宣告；沒有帶票號的 commit → exit 2
+g checkout -q -b claude/cloud-x origin/development
+expect 2 '⑫ claude/* 還沒有 commit → exit 2（不靜默放行）' '沒有本票票號' --base origin/development
+c 'feat(db): LS-41 first'
+expect 0 '⑫ claude/* 單一票號 → 綠' '分支票號乾淨（LS-41，1 commits）' --base origin/development
+c 'feat(db): LS-42 stray'
+expect 1 '⑫ claude/* 夾帶他票未宣告 → 紅' '[LS-42]' --base origin/development
+
 if [ "$fail" -ne 0 ]; then
   echo "✗ branch-ticket-check 自測失敗" >&2
   exit 1
 fi
-echo "✓ branch-ticket-check 自測通過（19 組樣本）"
+echo "✓ branch-ticket-check 自測通過（22 組樣本）"

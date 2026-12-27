@@ -18,10 +18,3 @@ LS-
 
 <!-- 新增畫面必填 .pen frame 名稱,CI 會驗;非 UI 票留空即可 -->
 Design:
-
----
-
-- [ ] push gate 已通過(unit tests + SwiftLint)
-- [ ] diff 未超出 ticket 範圍
-- [ ] UI 變更依 ui-designer 的 .pen 設計稿實作
-- [ ] 含 migration:已附 RLS 測試、無未核可的破壞性變更
