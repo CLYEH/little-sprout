@@ -59,6 +59,10 @@ command -v gh >/dev/null 2>&1 || { echo "✗ promote：需要 gh（brew install 
 
 # (a)
 git fetch -q origin || { echo "✗ promote：git fetch origin 失敗。" >&2; exit 2; }
+# shallow 邊界的 commit 看不到 parent，下面逐一核對會漏掉更早的 PR——先補齊歷史（雲端的 clone 是 shallow）
+if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+  git fetch -q --unshallow origin || { echo "✗ promote：這是 shallow clone，git fetch --unshallow 失敗，無法核對完整範圍。" >&2; exit 2; }
+fi
 for b in "$from" "$to"; do
   git rev-parse -q --verify "refs/remotes/origin/${b}" >/dev/null || { echo "✗ promote：本機沒有 origin/${b}。" >&2; exit 2; }
 done
@@ -124,7 +128,7 @@ for m in $(git rev-list --first-parent "${to_sha}..${from_sha}"); do
   elif [ -n "$p2" ]; then
     merged=$(git merge-tree --write-tree "$p1" "$p2" 2>/dev/null); mt=$?
     if [ "$mt" -gt 1 ]; then
-      echo "✗ promote：無法重算 merge ${subj}（git merge-tree exit ${mt}）。shallow clone 先跑 git fetch --unshallow；git 要 2.38 以上。" >&2
+      echo "✗ promote：無法重算 merge ${subj}（git merge-tree exit ${mt}）。git 要 2.38 以上。" >&2
       exit 2
     fi
     if [ "$mt" -eq 0 ] && [ "$merged" = "$(git rev-parse "${m}^{tree}")" ]; then target=$p2

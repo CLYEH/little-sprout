@@ -392,9 +392,19 @@ no_push '⑲ 範圍內有被退的 PR 不推'
 mkdir -p "$work/gitbin"
 printf '#!/bin/bash\n[ "$1" = merge-tree ] && exit 128\nexec %s "$@"\n' "$(command -v git)" > "$work/gitbin/git"; chmod +x "$work/gitbin/git"
 reset_logs
-out="$(cd "$repo" && PATH="$work/gitbin:$PATH" bash "$promote" development test 2>&1)"; is '⑲ merge-tree 本身失敗（shallow clone、git 太舊）→ exit 2，不說成夾帶' "$?" 2
-has '⑲ 提示怎麼處理' "$out" 'git fetch --unshallow'
+out="$(cd "$repo" && PATH="$work/gitbin:$PATH" bash "$promote" development test 2>&1)"; is '⑲ merge-tree 本身失敗（例：git 太舊）→ exit 2，不說成夾帶' "$?" 2
+has '⑲ 提示怎麼處理' "$out" 'git 要 2.38 以上'
 no_push '⑲ merge-tree 失敗不推'
+
+# shallow clone：範圍是 dev3..dev5（PR 4 被退、PR 5 審過）。深度剛好含 test 又切在 PR 4 附近時，不補歷史就會漏看
+for d in 2 3 4; do
+  g clone -q --depth "$d" --no-single-branch "file://$remote" "$work/shallow$d"
+  g -C "$work/shallow$d" config core.hooksPath "$work/hooks"
+  reset_logs
+  out="$(cd "$work/shallow$d" && bash "$promote" development test 2>&1)"; is "⑲ shallow（depth ${d}）也擋下被退的 PR" "$?" 1
+  has "⑲ shallow（depth ${d}）列出被退的 PR" "$out" '——failure（留言 7）'
+  no_push "⑲ shallow（depth ${d}）不推"
+done
 
 # ---- ⑳ 放行：結論在第 2 頁（第 1 頁沒給滿也要往下讀）、CRLF 行尾；test→main 缺 qa 擋、有 qa 留言放行 ----
 g -C "$seed" push -q -f origin "${dev4}:refs/heads/development"
