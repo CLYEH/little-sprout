@@ -34,7 +34,7 @@ while :; do
 }${hits}"
   n=$(printf '%s\n' "$out" | awk -F'\t' '$1 == "n" { print $2 }')
   case "$n" in ''|*[!0-9]*) echo "✗ verdict-read：讀不懂留言列表的回應" >&2; exit 2 ;; esac
-  [ "$n" -eq 100 ] || break
+  [ "$n" -gt 0 ] || break   # 讀到空頁才停：不假設每頁都給滿
   page=$((page + 1))
 done
 

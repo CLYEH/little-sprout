@@ -206,7 +206,7 @@ expect 0 '⑧ 全綠（ci 舊紅新綠）→ exit 0' '已晉升 test' developmen
 is    '⑧ remote test 前進到 origin/development' "$(rsha test)" "$dev1"
 has   '⑧ 摘要：FF 與 commit 數' "$out" '晉升 1 commit'
 has   '⑧ 摘要：四個 check 綠' "$out" 'check rules: ✓ success'
-has   '⑧ 摘要：merge-review status 綠' "$out" 'merge-review: ✓ success'
+has   '⑧ 摘要：merge-review status 綠' "$out" 'merge-review: ✓ '
 hasnt '⑧ dev→test 不要求 qa status' "$out" 'qa: '
 has   '⑧ 查的是 origin/development 的 combined status' "$(cat "$GH_STUB_LOG")" "commits/${dev1}/status"
 has   '⑧ 晉升摘要列 status' "$out" 'merge-review success'
@@ -277,12 +277,12 @@ no_push '⑮ merge-review 缺不推'
 is    '⑮ remote test 未動' "$(rsha test)" "$dev1"
 statuses merge-review:failure:REQUEST_CHANGES\ R1 qa:success
 reset_logs
-expect 1 '⑮ merge-review failure → exit 1' 'merge-review: ✗ failure（REQUEST_CHANGES R1）' development test
+expect 1 '⑮ merge-review failure → exit 1' '——failure（REQUEST_CHANGES R1）' development test
 has   '⑮ 拒絕訊息說明不得改寫結論 繞過' "$out" '不得改寫結論'
 no_push '⑮ merge-review failure 不推'
 statuses merge-review:pending:審查中 qa:success
 reset_logs
-expect 1 '⑮ merge-review pending → exit 1' 'merge-review: ✗ pending' development test
+expect 1 '⑮ merge-review pending → exit 1' '——pending' development test
 no_push '⑮ merge-review pending 不推'
 # check 紅＋status 缺：兩者都列（一次看完，不逐項重跑）
 runs "ci:completed:failure" "db:completed:success" "lint:completed:success" "rules:completed:success"
@@ -305,7 +305,7 @@ statuses merge-review:success
 reset_logs
 expect 1 '⑯ test→main qa 缺 → exit 1' 'qa: 缺' test main
 has   '⑯ 缺的指示：qa agent 貼、orchestrator 不得代寫' "$out" 'orchestrator 不得代寫'
-has   '⑯ merge-review 仍印綠' "$out" 'merge-review: ✓ success'
+has   '⑯ merge-review 仍印綠' "$out" 'merge-review: ✓ '
 no_push '⑯ qa 缺不推'
 is    '⑯ remote main 未動' "$(rsha main)" "$dev1"
 statuses merge-review:success "qa:failure:BLOCKED: 缺實機 R1"
@@ -360,9 +360,12 @@ reset_logs; expect 1 '⑱ 不是 owner 的留言不算' 'merge-review: 缺' deve
 comments 1 "OWNER|$T1|> Verdict: merge-review success ${head4}" "OWNER|$T1|Verdict: qa success ${head4}" "OWNER|$T1|Verdict: merge-review success ${dev3}"
 reset_logs; expect 1 '⑱ 引用、別的 context、別的 SHA 都不算' 'merge-review: 缺' development test
 comments 1 "OWNER|$T1|Verdict: merge-review success ${head4}" "OWNER|$T2|Verdict: merge-review failure ${head4}"
-reset_logs; expect 1 '⑱ 先過後退 → 看較新的 → exit 1' "${head4:0:7} 是 failure" development test
-comments 1 "OWNER|$T1|Verdict: merge-review success ${dev4}" "OWNER|$T2|Verdict: merge-review failure ${dev4}"
-reset_logs; expect 1 '⑱ tip 自己被退 → 不往下看 PR head' 'merge-review: ✗ failure' development test
+reset_logs; expect 1 '⑱ 先過後退 → 看較新的 → exit 1' '——failure（留言 7）' development test
+comments 1 "OWNER|$T1|Verdict: merge-review success ${head4}" "OWNER|$T2|Verdict: merge-review failure ${dev4}"
+reset_logs; expect 1 '⑱ merge commit 自己被退 → 擋' '——failure（留言 7）' development test
+comments 1 "OWNER|$T2|Verdict: merge-review success ${dev4}"
+reset_logs; expect 1 '⑱ merge commit 自己 success 不能代替 PR head' "Verdict: merge-review <success|failure> ${head4}" development test
+no_push '⑱ PR head 沒審不推'
 comments 1 "OWNER|$T2|Verdict: merge-review success ${head4}"
 statuses merge-review:failure:舊的
 jq '.statuses[].updated_at = "2030-01-01T00:00:00Z"' "$GH_STUB_STATUS_JSON" > "$work/s" && mv "$work/s" "$GH_STUB_STATUS_JSON"
@@ -382,10 +385,20 @@ dev5=$(g -C "$seed" rev-parse development); g -C "$seed" push -q origin developm
 comments 1 "OWNER|$T1|Verdict: merge-review success ${head4}" "OWNER|$T1|Verdict: merge-review success ${head5}"
 reset_logs; expect 1 '⑲ merge 夾帶內容 → exit 1' "Verdict: merge-review <success|failure> ${dev5}" development test
 no_push '⑲ 夾帶不推'
+comments 1 "OWNER|$T1|Verdict: merge-review failure ${head4}" "OWNER|$T1|Verdict: merge-review success ${dev5}"
+reset_logs; expect 1 '⑲ tip 審過、但範圍內另一個 PR 被退 → exit 1' '——failure（留言 7）' development test
+has '⑲ 夾帶的 merge 審過它本身 → 該筆算過' "$out" "審的是 ${dev5:0:7}"
+no_push '⑲ 範圍內有被退的 PR 不推'
+mkdir -p "$work/gitbin"
+printf '#!/bin/bash\n[ "$1" = merge-tree ] && exit 128\nexec %s "$@"\n' "$(command -v git)" > "$work/gitbin/git"; chmod +x "$work/gitbin/git"
+reset_logs
+out="$(cd "$repo" && PATH="$work/gitbin:$PATH" bash "$promote" development test 2>&1)"; is '⑲ merge-tree 本身失敗（shallow clone、git 太舊）→ exit 2，不說成夾帶' "$?" 2
+has '⑲ 提示怎麼處理' "$out" 'git fetch --unshallow'
+no_push '⑲ merge-tree 失敗不推'
 
-# ---- ⑳ 放行：結論在留言第 2 頁、CRLF 行尾；test→main 缺 qa 擋、有 qa 留言放行 ----
+# ---- ⑳ 放行：結論在第 2 頁（第 1 頁沒給滿也要往下讀）、CRLF 行尾；test→main 缺 qa 擋、有 qa 留言放行 ----
 g -C "$seed" push -q -f origin "${dev4}:refs/heads/development"
-jq -n '[range(100) | {id: ., author_association: "NONE", created_at: "2030-01-01T00:00:00Z", html_url: "x", body: null}]' > "$GH_STUB_COMMENTS_DIR/p1.json"
+jq -n '[range(40) | {id: ., author_association: "NONE", created_at: "2030-01-01T00:00:00Z", html_url: "x", body: null}]' > "$GH_STUB_COMMENTS_DIR/p1.json"
 jq -n --arg s "$head4" '[{id: 8, author_association: "OWNER", created_at: "2030-01-01T00:00:00Z", html_url: "x", body: "APPROVE\r\nVerdict: merge-review success \($s)\r\n"}]' > "$GH_STUB_COMMENTS_DIR/p2.json"
 reset_logs; expect 0 '⑳ PR head 有留言結論 → dev→test exit 0' '已晉升 test' development test
 is '⑳ remote test 前進到 merge commit' "$(rsha test)" "$dev4"

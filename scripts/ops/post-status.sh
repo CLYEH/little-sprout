@@ -1,6 +1,6 @@
 #!/bin/bash
 # 裁決貼 commit status（LS-87）。LS-702 起是選用：結論以票上留言的 `Verdict:` 行為準（verdict-read.sh），promote.sh 兩種都認、看較新的。
-# merge-follow.sh 仍用它；qa-fail-rate.sh 和晨報也讀 status。雲端 session 沒有寫 status 的權限。status 綁 SHA，head 再 push 就要重貼。
+# qa-fail-rate.sh 和晨報仍讀 status。雲端 session 沒有寫 status 的權限。status 綁 SHA，head 再 push 就要重貼。
 # 這是 `gh api repos/{owner}/{repo}/statuses/<sha>` 的薄封裝：參數驗證（fail closed）＋POST＋回讀核對。
 #
 # 用法：post-status.sh <sha> <merge-review|qa> <success|failure|pending> "<description>" [--url <comment url>] [--expect <sha>]

@@ -44,15 +44,15 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 ```
 
-- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip，由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。
+- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip，由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
 - 只認 repo owner 的留言（repo 是公開的）。查一個 SHA 的結論：`bash scripts/ops/verdict-read.sh <merge-review|qa> <sha>`。
 - `promote.sh` 自動核對晉升範圍內每個 PR merge：PR head 審查通過，而且 merge 沒有夾帶內容；`test`→`main` 另外要 `qa`。
 - GitHub 不會擋沒審過的 PR 併入，所以併入前自己確認審查通過、head 沒有再前進。
 - commit status（`post-status.sh`）是選用的：雲端沒有權限貼。在 Mac 上可以照貼，`qa-fail-rate.sh` 和晨報會讀。
 
-`bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]`（Mac）會等 CI 並併入。
+`bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]`（Mac）會等 CI、確認 PR head 審查通過後併入。
 
-**Hotfix 之後**補一支 back-merge PR `main`→`development`，用「Create a merge commit」併入；squash 或 rebase 會讓祖先鏈斷掉、晉升從此失敗。GitHub 誤判衝突時，在本地合併到 `hotfix/LS-<n>-backmerge-development` 再開 PR。
+**Hotfix 之後**補一支 back-merge PR `main`→`development`，用「Create a merge commit」併入；squash 或 rebase 會讓祖先鏈斷掉、晉升從此失敗。這支 PR 也要審，結論的 SHA 寫 `main` tip。GitHub 誤判衝突時，在本地合併到 `hotfix/LS-<n>-backmerge-development` 再開 PR。
 
 **Harness 檔**（`CLAUDE.md`、`.claude/`、`scripts/`、`.githooks/`、`.github/`）走一般流程。Mac 主 checkout 常駐 `main`，那邊的 agent 定義、settings 和 hook 要晉升到 `main` 並 `git pull --ff-only` 後才生效。改了 CI 定義後，還開著的 PR 要 update-branch 才吃得到。
 

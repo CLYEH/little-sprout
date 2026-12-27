@@ -21,8 +21,9 @@
 #           後會再跑一輪，與 GitHub 分支保護「看最新一筆」一致），status completed 且 conclusion success 才放行；缺／skipped／
 #           failure／in_progress 皆拒絕並印出是哪一個
 #       (d′) 審查與 QA 結論（LS-87／LS-702；來源與格式見 verdict-read.sh）：
-#           merge-review 兩個方向都要：tip 自己有結論就看它；沒有就逐一核對晉升範圍內第一親鏈上的每個 commit——
-#           PR merge 要 PR head 審查通過，且重算的 merge 結果與 commit 內容相同（沒有夾帶）；不是 merge 的 commit 要自己有結論。
+#           merge-review 兩個方向都要：逐一核對晉升範圍內第一親鏈上的每個 commit（tip 過了不代表其他的過了）。
+#           內容與重算結果相同的 PR merge 看 PR head；夾帶內容的 merge 和不是 merge 的 commit 看它自己。
+#           commit 自己若有非 success 的結論一律擋。
 #           test→main 另需 tip 的 `qa` success。(d)(d′) 一次列完全部再拒，不逐項重跑
 #       (e) PROMOTE_VIA_SCRIPT=1 git push origin <驗過的 sha>:refs/heads/<to>——推 (c)(d) 驗過的那個 SHA、不推 origin/<from> ref：
 #           巡檢 cron 每 26 分鐘 fetch 會移動 remote-tracking ref，ref 與驗過的 SHA 之間有空窗（PR #141 R1 F1）；push-gate 憑此
@@ -43,14 +44,13 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # 加片後的過渡期：要晉升的 SHA 若早於加片的 commit，永遠不會有新片的 check，本腳本會拒絕——那種 SHA 用 main 上的舊版腳本晉升（COLLABORATION §2）。
 REQUIRED_CHECKS="ci ci-ipad ci-ui-1 ci-ui-2 ci-ui-3 ci-ui-4 db lint rules android-lint android-unit"
 CHECKS_APP_ID=15368   # GitHub Actions；分支保護的 required checks 也限這個 app（scripts/ops/protection-apply.sh）
-# 審查／QA 結論：merge-review 兩個方向都要；qa 只在 test→main（release 前提＝QA PASS）
 
 usage() { echo "用法：promote.sh <from> <to>（development test ／ test main）" >&2; exit 2; }
 [ $# -eq 2 ] || usage
 from=$1; to=$2
 case "${from}→${to}" in
-  "development→test") REQUIRED_STATUSES="merge-review" ;;
-  "test→main") REQUIRED_STATUSES="merge-review qa" ;;
+  "development→test") verdicts="merge-review" ;;
+  "test→main") verdicts="merge-review／qa" ;;
   *) echo "✗ promote：方向 ${from}→${to} 不合法，只允許 development→test、test→main（hotfix 走 PR 進 main、feature 走 PR 進 development）。" >&2; exit 2 ;;
 esac
 
@@ -115,36 +115,38 @@ verdict() {
   [ "$v_rc" -ne 2 ] || { echo "✗ promote：讀不到 ${2} 的 ${1} 結論——不猜，拒絕晉升。" >&2; exit 2; }
   IFS=$'\t' read -r v_state v_desc v_url <<< "$line"
 }
-for name in $REQUIRED_STATUSES; do
-  verdict "$name" "$from_sha"
-  case "$v_rc" in
-    0) echo "  ${name}: ✓ success（${v_desc}）"; continue ;;
-    1) echo "  ${name}: ✗ ${v_state}（${v_desc}）  ${v_url}"; bad=1; continue ;;
-  esac
-  if [ "$name" = qa ]; then
-    echo "  qa: 缺（qa agent 在 test 驗收後，在票上留言寫一行：Verdict: qa <success|failure> ${from_sha}；test 前進就要重驗，orchestrator 不得代寫）"
-    bad=1; continue
-  fi
-  # tip 通常是 PR 的 merge commit，沒有人直接審它：改看範圍內每個 PR head
-  for m in $(git rev-list --first-parent "${to_sha}..${from_sha}"); do
-    subj=$(git log -1 --format='%h %s' "$m")
-    read -r p1 p2 rest <<< "$(git log -1 --format=%P "$m")"
-    if [ -z "$p2" ]; then
-      target=$m
-    elif [ -z "$rest" ] && merged=$(git merge-tree --write-tree "$p1" "$p2" 2>/dev/null) && [ "$merged" = "$(git rev-parse "${m}^{tree}")" ]; then
-      target=$p2
-    else
-      echo "  merge-review: ✗ ${subj}——merge 內容和重算結果不同（手解衝突或夾帶），要審這個 merge commit 本身：Verdict: merge-review <success|failure> ${m}"
-      target=$m
+for m in $(git rev-list --first-parent "${to_sha}..${from_sha}"); do
+  subj=$(git log -1 --format='%h %s' "$m")
+  read -r p1 p2 rest <<< "$(git log -1 --format=%P "$m")"
+  target=$m; note=
+  if [ -n "$rest" ]; then
+    note='；多親 merge，要審這個 commit 本身'
+  elif [ -n "$p2" ]; then
+    merged=$(git merge-tree --write-tree "$p1" "$p2" 2>/dev/null); mt=$?
+    if [ "$mt" -gt 1 ]; then
+      echo "✗ promote：無法重算 merge ${subj}（git merge-tree exit ${mt}）。shallow clone 先跑 git fetch --unshallow；git 要 2.38 以上。" >&2
+      exit 2
     fi
-    verdict merge-review "$target"
-    case "$v_rc" in
-      0) echo "  merge-review: ✓ ${subj}（審的是 ${target:0:7}，${v_desc}）" ;;
-      1) echo "  merge-review: ✗ ${subj}（${target:0:7} 是 ${v_state}，${v_desc}）  ${v_url}"; bad=1 ;;
-      *) echo "  merge-review: 缺 ${subj}（merge-reviewer 審過後，在票上留言寫一行：Verdict: merge-review <success|failure> ${target}）"; bad=1 ;;
-    esac
-  done
+    if [ "$mt" -eq 0 ] && [ "$merged" = "$(git rev-parse "${m}^{tree}")" ]; then target=$p2
+    else note='；merge 內容和重算結果不同（手解衝突或夾帶），要審這個 commit 本身'; fi
+  fi
+  verdict merge-review "$m"
+  # merge commit 自己被退就擋；其餘（含它自己 success）都還要看 PR head
+  if [ "$v_rc" -ne 1 ] && [ "$target" != "$m" ]; then verdict merge-review "$target"; fi
+  case "$v_rc" in
+    0) echo "  merge-review: ✓ ${subj}（審的是 ${target:0:7}，${v_desc}）" ;;
+    1) echo "  merge-review: ✗ ${subj}——${v_state}（${v_desc}）  ${v_url}"; bad=1 ;;
+    *) echo "  merge-review: 缺 ${subj}${note}（merge-reviewer 審過後，在票上留言寫一行：Verdict: merge-review <success|failure> ${target}）"; bad=1 ;;
+  esac
 done
+if [ "$to" = main ]; then
+  verdict qa "$from_sha"
+  case "$v_rc" in
+    0) echo "  qa: ✓ success（${v_desc}）" ;;
+    1) echo "  qa: ✗ ${v_state}（${v_desc}）  ${v_url}"; bad=1 ;;
+    *) echo "  qa: 缺（qa agent 在 test 驗收後，在票上留言寫一行：Verdict: qa <success|failure> ${from_sha}；test 前進就要重驗，orchestrator 不得代寫）"; bad=1 ;;
+  esac
+fi
 if [ "$bad" -ne 0 ]; then
   echo "✗ promote：origin/${from} ${from_sha} 的 check／審查／QA 未全綠（上列），拒絕晉升。check 未完成的等 CI 跑完再試；失敗的先修再重審／重驗，不得改寫結論繞過；skipped＝CI 在 push 事件下跳過了該 job。" >&2
   exit 1
@@ -158,6 +160,6 @@ if ! PROMOTE_VIA_SCRIPT=1 git push origin "${from_sha}:refs/heads/${to}"; then
 fi
 
 # (f)
-echo "✓ 已晉升 ${to} → ${from_sha}（${ahead} commit；check ${REQUIRED_CHECKS// /／} 全綠；${REQUIRED_STATUSES// /／} success）"
+echo "✓ 已晉升 ${to} → ${from_sha}（${ahead} commit；check ${REQUIRED_CHECKS// /／} 全綠；${verdicts} success）"
 if [ "$to" = main ]; then echo "  → release：打 tag vX.Y.Z（docs/COLLABORATION.md §6）"; fi
 exit 0
