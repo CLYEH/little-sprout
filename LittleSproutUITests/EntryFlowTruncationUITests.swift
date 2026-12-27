@@ -16,7 +16,7 @@ final class EntryFlowTruncationUITests: XCTestCase {
     func testEntryActionsNotTruncatedAtAX5() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
         for page in Self.pages {
-            let app = launch(page.screen)
+            let app = launch(page)
             assertNotTruncated(page, in: app, orientation: "直向")
             app.terminate()
         }
@@ -28,7 +28,7 @@ final class EntryFlowTruncationUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         for page in Self.pages {
             XCUIDevice.shared.orientation = .portrait
-            let app = launch(page.screen)
+            let app = launch(page)
             assertNotTruncated(page, in: app, orientation: "直向")
             // 只有這兩頁有 regular 版面（窄欄）；其他頁橫向只會更寬，不多花 ci-ipad 的時間。
             if page.screen == .welcome || page.screen == .forkViewNoFamily {
@@ -42,12 +42,12 @@ final class EntryFlowTruncationUITests: XCTestCase {
 
     // MARK: - 量測
 
-    private func launch(_ screen: TapTargetGateScreenName) -> XCUIApplication {
+    private func launch(_ page: EntryPage) -> XCUIApplication {
         let app = TapTargetMeasurement.launch(
-            screen, contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL",
-            extraLaunchArguments: ["-LSEntryScheme", "light"]
+            page.screen, contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL",
+            extraLaunchArguments: ["-LSEntryScheme", "light"] + page.arguments
         )
-        TapTargetMeasurement.assertScreenRendered(screen, in: app)
+        TapTargetMeasurement.assertScreenRendered(page.screen, in: app)
         return app
     }
 
@@ -62,7 +62,7 @@ final class EntryFlowTruncationUITests: XCTestCase {
     private func assertNotTruncated(_ page: EntryPage, in app: XCUIApplication, orientation: String) {
         for control in page.controls {
             let element = control.isLink ? app.links[control.label] : app.buttons[control.label]
-            let name = "\(page.screen.rawValue) \(orientation)「\(control.label)」"
+            let name = "\(page.screen.rawValue)\(page.state) \(orientation)「\(control.label)」"
             guard element.waitForExistence(timeout: UITestTimeouts.standard) else {
                 XCTFail("找不到 \(name)")
                 continue
@@ -84,6 +84,9 @@ final class EntryFlowTruncationUITests: XCTestCase {
 private struct EntryPage {
     let screen: TapTargetGateScreenName
     let controls: [EntryControl]
+    /// 同一頁的另一個狀態：失敗訊息裡的名稱與啟動參數。
+    var state = ""
+    var arguments: [String] = []
 }
 
 private struct EntryControl {
@@ -154,6 +157,12 @@ private extension EntryFlowTruncationUITests {
         EntryPage(screen: .forkViewNoFamily, controls: [
             .filled("輸入邀請碼"), .filled("我要自己建立家庭"), .text("登出")
         ]),
+        // 帳號停權：底部多一組「登出／刪除帳號」，欄更高、壓縮落在別顆鈕上。
+        EntryPage(
+            screen: .forkViewNoFamily,
+            controls: [.filled("輸入邀請碼"), .filled("我要自己建立家庭"), .text("登出"), .text("刪除帳號")],
+            state: "（停權）", arguments: ["-LSEntryForkSuspended", "YES"]
+        ),
         EntryPage(screen: .familyLookupFailed, controls: [.text("重試"), .text("登出")]),
         EntryPage(screen: .createFamily, controls: [.back, .filled("建立家庭")]),
         EntryPage(screen: .joinCode, controls: [.back, .filled("改用貼上邀請連結"), .filled("送出加入申請")]),

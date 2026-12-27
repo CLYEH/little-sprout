@@ -20,6 +20,8 @@ final class EntryFlowInteractionUITests: XCTestCase {
         XCTAssertTrue(code.waitForHittable(timeout: UITestTimeouts.standard))
         code.tap()
         // LS-697：剛聚焦（還沒打字、沒按送出）時，邀請碼欄不能被釘上來的貼上鈕蓋住。
+        // 先等貼上鈕釘上來：它還在原位時「欄位在它上面」本來就成立。
+        waitForPinnedPaste(in: app)
         assertCodeField(code, staysAbove: app.buttons["改用貼上邀請連結"])
         app.typeText("ABC")
         let submit = app.buttons["送出加入申請"]
@@ -48,6 +50,24 @@ final class EntryFlowInteractionUITests: XCTestCase {
         XCTAssertTrue(submit.waitForHittable(timeout: UITestTimeouts.standard))
         submit.tap()
         assertReply(app.staticTexts["還要再填 4 個數字"], isVisibleAbove: submit, in: app)
+    }
+
+    /// LS-697：鍵盤開著時貼上失敗的提示把釘底帶撐高，邀請碼欄仍要整個看得到。
+    func testJoinCode_accessibility3WithKeyboard_pasteFailureKeepsCodeFieldVisible() {
+        let app = launch(
+            .joinCode, size: Self.ax3,
+            extraArguments: ["-LSEntryPasteboard", "沒有碼", "-LSEntryPasteFeedbackSeconds", "60"]
+        )
+        let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
+        XCTAssertTrue(code.waitForHittable(timeout: UITestTimeouts.standard))
+        code.tap()
+        waitForPinnedPaste(in: app)
+        let paste = app.buttons["改用貼上邀請連結"]
+        paste.tap()
+        let feedback = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
+        XCTAssertTrue(feedback.waitForExistence(timeout: UITestTimeouts.standard), "貼上失敗沒有提示")
+        assertCodeField(code, staysAbove: paste)
+        XCTAssertGreaterThanOrEqual(code.frame.minY, app.buttons["返回"].frame.maxY, "邀請碼欄捲到返回列後面")
     }
 
     // MARK: - 邀請碼欄只收英數
@@ -162,6 +182,24 @@ final class EntryFlowInteractionUITests: XCTestCase {
         return app
     }
 
+    /// 鍵盤開了、貼上鈕也釘到主鈕上方。
+    private func waitForPinnedPaste(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard),
+            "前提不成立：鍵盤沒開", file: file, line: line
+        )
+        let paste = app.buttons["改用貼上邀請連結"]
+        let submit = app.buttons["送出加入申請"]
+        let pinned = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in paste.frame.maxY <= submit.frame.minY }, object: nil
+        )
+        _ = XCTWaiter.wait(for: [pinned], timeout: UITestTimeouts.standard)
+        XCTAssertLessThanOrEqual(
+            paste.frame.maxY, submit.frame.minY,
+            "貼上鈕藏在釘底鈕後面：貼上 \(paste.frame)、主鈕 \(submit.frame)", file: file, line: line
+        )
+    }
+
     private func assertCodeField(
         _ code: XCUIElement, staysAbove paste: XCUIElement, file: StaticString = #filePath, line: UInt = #line
     ) {
@@ -180,22 +218,10 @@ final class EntryFlowInteractionUITests: XCTestCase {
     private func assertPasteButtonWorksWithKeyboard(
         in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertTrue(
-            app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard),
-            "前提不成立：鍵盤沒開", file: file, line: line
-        )
+        waitForPinnedPaste(in: app, file: file, line: line)
         let paste = app.buttons["改用貼上邀請連結"]
-        let submit = app.buttons["送出加入申請"]
         let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
         let back = app.buttons["返回"]
-        let visible = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in paste.frame.maxY <= submit.frame.minY }, object: nil
-        )
-        _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
-        XCTAssertLessThanOrEqual(
-            paste.frame.maxY, submit.frame.minY,
-            "貼上鈕藏在釘底鈕後面：貼上 \(paste.frame)、主鈕 \(submit.frame)", file: file, line: line
-        )
         XCTAssertGreaterThanOrEqual(paste.frame.minY, back.frame.maxY, "貼上鈕捲到返回列後面", file: file, line: line)
         assertCodeField(code, staysAbove: paste, file: file, line: line)
         XCTAssertGreaterThanOrEqual(code.frame.minY, back.frame.maxY, "邀請碼欄捲到返回列後面", file: file, line: line)

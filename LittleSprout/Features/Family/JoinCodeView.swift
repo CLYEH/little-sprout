@@ -267,6 +267,15 @@ struct JoinCodeView: View {
         }
     }
 
+    private static var pasteFeedbackSeconds: Double {
+        #if DEBUG
+        // `-LSEntryPasteFeedbackSeconds <秒>`：UITest 量「提示還在時的版面」，3 秒不夠慢機器量完。
+        let override = UserDefaults.standard.double(forKey: "LSEntryPasteFeedbackSeconds")
+        if override > 0 { return override }
+        #endif
+        return 3
+    }
+
     private func pasteFromClipboard() {
         guard let text = UIPasteboard.general.string, let parsed = InviteCodeParser.extractCode(from: text) else {
             showPasteFeedback("剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。")
@@ -282,7 +291,7 @@ struct JoinCodeView: View {
         pasteFeedback = message
         guard message != nil else { return }
         pasteFeedbackTask = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(Self.pasteFeedbackSeconds))
             guard !Task.isCancelled else { return }
             pasteFeedback = nil
         }

@@ -158,6 +158,11 @@ final class FamilyStore {
     func seedOwnerUserIDForPreview(_ userID: UUID) {
         ownerUserID = userID
     }
+
+    /// LS-697：三岔路停權出口（`suspendedOrRegistrationClosedError`）的 harness 樣本。
+    func seedSuspendedForPreview() {
+        createFamilyState = .failure(.rejected(message: "", code: LSErrorCode.accountSuspended.rawValue))
+    }
     #endif
 
     /// R1 F1：`AuthenticatedGate` 用 `.task(id: authStore.session?.userID)` 驅動這支——

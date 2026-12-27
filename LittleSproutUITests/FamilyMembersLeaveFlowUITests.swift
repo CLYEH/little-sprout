@@ -47,6 +47,32 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
         add(attachment)
     }
 
+    /// LS-697：主鈕在大字級換成兩行時，確認卡的說明、主鈕、「取消」不能疊在一起。
+    func testTransferOwnershipSheet_largestTextSizes_controlsDoNotOverlap() {
+        for size in ["AccessibilityXXL", "AccessibilityXXXL"] {
+            let app = TapTargetMeasurement.launch(.familyMembers, contentSizeCategory: "UICTContentSizeCategory\(size)")
+            TapTargetMeasurement.assertScreenRendered(.familyMembers, in: app)
+            let menu = app.buttons["陳阿公的動作"]
+            for _ in 0..<6 where !menu.isHittable { app.swipeUp() }
+            menu.tapWhenHittable()
+            app.buttons["轉移家庭管理者"].tapWhenHittable()
+
+            let cancel = app.buttons["取消"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
+            let confirm = app.buttons["轉移家庭管理者"]
+            let detail = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '轉移後'")).firstMatch
+            XCTAssertLessThanOrEqual(
+                detail.frame.maxY, confirm.frame.minY + 0.5,
+                "\(size)：主鈕蓋住說明：說明 \(detail.frame)、主鈕 \(confirm.frame)"
+            )
+            XCTAssertLessThanOrEqual(
+                confirm.frame.maxY, cancel.frame.minY + 0.5,
+                "\(size)：主鈕壓到「取消」：主鈕 \(confirm.frame)、取消 \(cancel.frame)"
+            )
+            app.terminate()
+        }
+    }
+
     /// R3（merge-review R2 N1）：`profileEditHost` 原本沒有 seed `ownerUserID`，
     /// `refreshProfile()` 的 m7 世代守門直接 return、渲染出空白 placeholder（頭像圈內無縮寫、
     /// 姓名欄空白）。`testProfileEditView`（`TapTargetGateTests`）只斷言三顆按鈕 ≥44pt，不會
