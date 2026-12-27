@@ -1,0 +1,42 @@
+# 暫時：LS-697 在 iPhone SE／iPad mini 上實測（ci.yml 只有 iPhone 17 Pro 與 iPad Air）。開 PR 前移除。
+name: LS-697 probe
+on:
+  push:
+    branches: [claude/project-thread-49rtup]
+concurrency:
+  group: ls697-probe
+  cancel-in-progress: true
+env:
+  TEST_RUNNER_LS_UITEST_SLOW_RUNNER: "1"
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: |
+          sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < .xcode-version).app/Contents/Developer"
+          rt=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and "iOS" in r["identifier"]][-1])')
+          echo "runtime $rt"
+          D=com.apple.CoreSimulator.SimDeviceType
+          xcrun simctl list devicetypes | grep -E 'SE \(3|17 Pro|mini'
+          mini=$(xcrun simctl list devicetypes | grep -oE "$D"'\.iPad-mini[A-Za-z0-9-]*' | tail -1)
+          P=$(xcrun simctl create p17 $D.iPhone-17-Pro "$rt"); S=$(xcrun simctl create se $D.iPhone-SE-3rd-generation "$rt"); M=$(xcrun simctl create mini "$mini" "$rt")
+          C=LittleSproutUITests/JoinCodeKeyboardVisibilityUITests
+          build() { xcodebuild build-for-testing -scheme LittleSprout -destination "platform=iOS Simulator,id=$P" -derivedDataPath dd > b.log 2>&1 || { grep -E "error:|warning: unused" b.log | sort -u | head -40; exit 1; }; }
+          t() { name=$1; dev=$2; shift 2; echo "=== $name"; xcrun simctl boot "$dev" 2>/dev/null; xcrun simctl bootstatus "$dev" -b >/dev/null
+            xcodebuild test-without-building -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd -parallel-testing-enabled NO "$@" > t.log 2>&1; rc=$?
+            grep -E "JOINCODE-VISIBLE|error: -|Test Case .*(passed|failed|skipped)" t.log | sort -u; echo "=== $name rc=$rc"; [ $rc = 0 ] || bad=1; }
+          bad=0; set +e
+          build
+          t "修正後 17Pro" $P -only-testing:$C -only-testing:LittleSproutUITests/EntryFlowInteractionUITests
+          t "修正後 SE" $S -only-testing:$C/testTypedCodeStaysVisible_portrait -only-testing:$C/testPasteFailureHint_keyboardArrivesLater_keepsInputVisible
+          t "修正後 mini" $M -only-testing:$C
+          after=$bad
+          git checkout -q origin/development -- LittleSprout; build
+          t "修正前 17Pro" $P -only-testing:$C
+          t "修正前 SE" $S -only-testing:$C/testTypedCodeStaysVisible_portrait -only-testing:$C/testPasteFailureHint_keyboardArrivesLater_keepsInputVisible
+          t "修正前 mini" $M -only-testing:$C
+          exit $after
+        shell: bash
