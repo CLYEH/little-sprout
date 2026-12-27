@@ -138,6 +138,8 @@ struct SecondaryButton: View {
             .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
             .frame(minHeight: Self.minHeight)
+            // LS-697：同 `PrimaryButton`——停權狀態的三岔路欄更高時，被壓的會換成這顆（「我要自己…」）。
+            .fixedSize(horizontal: false, vertical: true)
         }
         .secondaryButtonSurface(isDimmed: isDimmed)
         .disabled(isDimmed)
