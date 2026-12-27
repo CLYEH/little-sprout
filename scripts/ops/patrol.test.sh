@@ -1297,7 +1297,7 @@ rc_is '㉖(a) 非 design 票 worktree 仍 exit 0（異常在輸出）' 0 "$rc" "
 has   '㉖(a) human 有「Pen 開錯檔偵測」段並印 ⚠' "$out26a" '⚠ Pen 開錯檔（實作票 LS-777）'
 brief26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㉖(a) --brief 印 ⚠ 行' "$brief26a" '⚠ Pen 開錯檔（實作票 LS-777）'
-has   '㉖(a) --brief 掛 [Pen] flag（lane 帶進訊息）' "$brief26a" '[Pen] ⚠ 開錯檔（實作票 LS-777；lane=lane:backend，非 lane:design'
+has   '㉖(a) --brief 掛 [Pen] flag（lane 帶進訊息）' "$brief26a" '[Pen] ⚠ 開錯檔（實作票 LS-777；lane=lane:backend，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh'
 
 out26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(b) lane:design 票 worktree → 不印 ⚠（正常設計票工作流）' "$out26b" '⚠ Pen 開錯檔'
@@ -2210,7 +2210,7 @@ hasnt_jq '㉚c3 門檻 45 分 → 40.9／33.1 分的兩個 run 不再算 timeout
 out30c4="$(PATROL_REDS_TIMEOUT_MIN=0 PATROL_REDS_MAX_FETCH=10 reds_env "$work/reds-cache-c4" bash "$patrol" --repo "$repo" --no-fetch "$STALE" 2>&1)"
 has_jq '㉚c4 門檻 0 分 → 3 次（有 failure step 的 34746091627 仍被判準 1 擋掉，不是 4 次）' "$out30c4" '⚠ 同類紅 3 次（timeout（cancelled、無 failure／timed_out step、cancelled job ≥0 分'
 brief30="$(reds_env "$cache30" bash "$patrol" --repo "$repo" --no-fetch --brief "$STALE" 2>&1)"
-has   '㉚a2 旗標行指向 §5-b 升票（不是只印在人類段）' "$brief30" '[CI 同類紅] ⚠ 同類紅 2 次（-[LittleSproutUITests.SettingsViewIPadTests testAccountSectionDeleteRowPushesAndBackReturns]）→ 依 §5-b「同類事故 ≥2 次升 High」開票'
+has   '㉚a2 旗標行指向 §5-b 升票（不是只印在人類段）' "$brief30" '[CI 同類紅] ⚠ 同類紅 2 次（-[LittleSproutUITests.SettingsViewIPadTests testAccountSectionDeleteRowPushesAndBackReturns]）→ 依 COLLABORATION §5-b 開票優先處理'
 json30="$(reds_env "$cache30" bash "$patrol" --repo "$repo" --no-fetch --json "$STALE" 2>&1)"
 jq_ok '㉚a3 --json repeat_failures 三筆（方法名 2 次、class 3 次、timeout 2 次）' "$json30" '(.repeat_failures | length) == 3 and ([.repeat_failures[].runs] | sort) == [2,2,3]'
 # ㉚i（R2 M3 附帶）：類別層級簽章——9001／9002／9003 是同一個測試類別的兩個不同方法，方法層級聚不起來，

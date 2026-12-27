@@ -1051,7 +1051,7 @@ if [ -n "$pen_wt_ticket" ]; then
     PEN_WRONG_LINE="⚠ Pen：目前開在 ${pen_wt_ticket} worktree，lane ?（查詢失敗，不擋）"
   elif [ "$pen_lane" != "lane:design" ]; then
     PEN_WRONG_LINE="⚠ Pen 開錯檔（實作票 ${pen_wt_ticket}）"
-    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen，照行末命令切回）"
+    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh ${ROOT}"
   fi
 fi
 # LS209-PEN-WRONG-END
@@ -1552,7 +1552,7 @@ case "$MODE" in
     [ -n "$lock_queue_flag" ] && echo "  ${lock_queue_flag}——持有者「${hold_label}」剩餘 ${lock_hold_remain_min} 分"
     echo "== Supabase 容器啟動時間（LS-260／LS-264；先依 StartedAt 分批（視窗起點取 supabase-lock hold.log 的最近一次取鎖，取不到才退回固定秒數），最新一批若不是 db reset 的群組、且 rest／kong／db／auth 之間差 >${SUPA_SKEW_MIN} 分＝有人單獨重啟過某台；形狀是 db reset 時改比群組內差，LS-246）"
     echo "  ${SUPA_LINE}"
-    echo "== 近 ${REDS_DAYS} 日 CI 同類紅（LS-260；失敗測試名／失敗型別跨 run 聚合，同簽章 ≥2 個 run 即 ⚠ → §5-b 升 High）"
+    echo "== 近 ${REDS_DAYS} 日 CI 同類紅（LS-260；失敗測試名／失敗型別跨 run 聚合，同簽章 ≥2 個 run 即 ⚠ → 依 §5-b 優先處理）"
     [ -n "$reds_note" ] && echo "  ${reds_note}"
     if [ -n "$REDS_LINES" ]; then printf '%s' "$REDS_LINES"; else echo "  （無同簽章重複 ≥2 次的紅）"; fi
     echo "== Pencil 連線（LS-180；有 design 分支 worktree 時探：行程／目前路徑；MCP 訊號自 LS-308 起只 informational、不影響 exit；✗ 先呼叫一次 get_app_state，失敗才請使用者 /mcp 再派設計票）"
