@@ -15,6 +15,7 @@ struct JoinCodeView: View {
     @State private var earlySubmitCount = 0
 
     private static let codeSectionID = "joinCode.codeSection"
+    private static let codeFieldID = "joinCode.codeField"
     @State private var pasteFeedback: String?
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
@@ -55,9 +56,18 @@ struct JoinCodeView: View {
                     scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
                     AccessibilityNotification.Announcement(errorHeadline).post()
                 }
-                // 貼上鈕釘上去後可視區變矮，大字級要把邀請碼欄捲回來。
+                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來——
+                // 釘上去後可視區變矮，大字級不捲欄位會被蓋住。
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isKeyboardUp = true
+                        scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    }
+                }
+                // 貼上失敗的提示讓釘底帶更高：只捲到欄位本身（不含下方說明），欄位才不會被蓋住。
+                .onChange(of: pasteFeedback) { _, feedback in
+                    guard feedback != nil, pinsPasteSection else { return }
+                    withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(Self.codeFieldID, anchor: .bottom) }
                 }
         }
     }
@@ -92,9 +102,6 @@ struct JoinCodeView: View {
             }
             .entryBottomBar()
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isKeyboardUp = true
-        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardUp = false
         }
@@ -114,6 +121,7 @@ struct JoinCodeView: View {
     private var codeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
             InviteCodeField(code: $code, isError: phase.isError)
+                .id(Self.codeFieldID)
             if phase.isError {
                 errorRow
             } else {
