@@ -272,7 +272,11 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             let step = min(80, (bottom - top) * 0.4) * (middle < top + 10 ? 1 : -1)
             let start = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: app.windows.firstMatch.frame.width / 2, dy: (top + bottom) / 2))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: step)))
+            // 放手前停一下：還在慣性捲動時，下一個點擊只會讓它停下來，不會點到欄位。
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: step)),
+                withVelocity: .slow, thenHoldForDuration: 0.3
+            )
         }
     }
 
@@ -315,6 +319,20 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in gap() >= -1 }, object: nil)
         _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
         let measured = "欄位 \(input.frame)、返回 \(app.buttons["返回"].frame)、釘底帶上緣 \(bottomBarTop(in: app))"
+        // PROBE-BEGIN
+        let hint = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
+        let paste = app.buttons["改用貼上邀請連結"]
+        print("PROBE \(name) 主鈕 \(app.buttons["送出加入申請"].frame) 貼上 \(paste.exists ? paste.frame : .zero)"
+            + " 提示 \(hint.exists ? hint.frame : .zero) 鍵盤 \(app.keyboards.firstMatch.frame)")
+        let shot = app.screenshot().image
+        let size = CGSize(width: shot.size.width / 2, height: shot.size.height / 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.5) { _ in
+            shot.draw(in: CGRect(origin: .zero, size: size))
+        }
+        print("SHOT|\(name)|\(small.base64EncodedString())")
+        // PROBE-END
         print("JOINCODE-VISIBLE \(name)：\(measured)")
         XCTAssertGreaterThanOrEqual(gap(), -1, "\(name)：看不到邀請碼欄。\(measured)", file: file, line: line)
     }

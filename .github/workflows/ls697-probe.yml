@@ -31,10 +31,10 @@ jobs:
           C=LittleSproutUITests/JoinCodeKeyboardVisibilityUITests
           only=(-only-testing:$C); extra=()
           case "$DEVICE" in
-            p17) type=$D.iPhone-17-Pro; extra=(-only-testing:LittleSproutUITests/EntryFlowInteractionUITests) ;;
+            p17) type=$D.iPhone-17-Pro; extra=(-only-testing:LittleSproutUITests/EntryFlowInteractionUITests/testBackHeader_buttonAndEdgeSwipeBothPop) ;;
             se) type=$D.iPhone-SE-3rd-generation
                 only=(-only-testing:$C/testTypedCodeStaysVisible_portrait -only-testing:$C/testPasteFailureHint_keyboardArrivesLater_keepsInputVisible) ;;
-            mini) type=$(xcrun simctl list devicetypes | grep -oE "$D"'\.iPad-mini[A-Za-z0-9-]*' | tail -1) ;;
+            mini) type=$(xcrun simctl list devicetypes | grep -oE "$D"'\.iPad-mini-A17-Pro' | head -1) ;;
           esac
           echo "device $type runtime $rt"
           dev=$(xcrun simctl create "$DEVICE" "$type" "$rt") || exit 1
@@ -42,7 +42,7 @@ jobs:
           build() { xcodebuild build-for-testing -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd > b.log 2>&1 || { grep -E "error:" b.log | sort -u | head -40; tail -5 b.log; exit 1; }; }
           t() { name=$1; shift; echo "=== $name"; xcrun simctl bootstatus "$dev" -b >/dev/null
             xcodebuild test-without-building -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd -parallel-testing-enabled NO "$@" > t.log 2>&1; rc=$?
-            grep -E "JOINCODE-VISIBLE|error: -|Test Case .*(passed|failed|skipped)" t.log | sort -u; echo "=== $name rc=$rc"; return $rc; }
+            grep -E "JOINCODE-VISIBLE|PROBE|SHOT|error: -|Test Case .*(passed|failed|skipped)" t.log | sort -u; echo "=== $name rc=$rc"; return $rc; }
           build; t "修正後 $DEVICE" "${only[@]}" ${extra[@]+"${extra[@]}"}; after=$?
           git checkout -q origin/development -- LittleSprout
           build; t "修正前 $DEVICE（預期紅）" "${only[@]}"
