@@ -39,6 +39,9 @@ struct PrimaryButton: View {
             .padding(.vertical, Self.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
             .frame(minHeight: Self.minHeight)
+            // LS-697：同欄其他文字都 `fixedSize` 時（iPad 三岔路 AX5），只剩這行可壓，會被截成「輸入邀…」
+            // 而不換行。高度一律取內容需要的值。
+            .fixedSize(horizontal: false, vertical: true)
         }
         .primaryButtonSurface()
         .disabled(isLoading)
