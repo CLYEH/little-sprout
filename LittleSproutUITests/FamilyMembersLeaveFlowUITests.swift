@@ -69,6 +69,12 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
                 confirm.frame.maxY, cancel.frame.minY + 0.5,
                 "\(size)：主鈕壓到「取消」：主鈕 \(confirm.frame)、取消 \(cancel.frame)"
             )
+            XCTAssertLessThanOrEqual(
+                cancel.frame.maxY, app.windows.firstMatch.frame.maxY,
+                "\(size)：「取消」掉到畫面外：\(cancel.frame)"
+            )
+            // 半屏放不下時說明會被壓成一行「轉移後，陳阿…」，看不到後果就得按確認（一行約 55pt）。
+            XCTAssertGreaterThan(detail.frame.height, 100, "\(size)：說明只剩一行：\(detail.frame)")
             app.terminate()
         }
     }
