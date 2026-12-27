@@ -15,14 +15,17 @@ final class EntryFlowInteractionUITests: XCTestCase {
     // MARK: - 按下去的回話要看得到（按鈕不變灰，全靠回話）
 
     func testJoinCode_accessibility3WithKeyboard_earlySubmitReplyIsVisible() {
-        let app = launch(.joinCode, size: Self.ax3)
+        let app = launch(.joinCode, size: Self.ax3, extraArguments: ["-LSEntryPasteboard", "k7m-2fd"])
         let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
         XCTAssertTrue(code.waitForHittable(timeout: UITestTimeouts.standard))
         code.tap()
+        // LS-697：剛聚焦（還沒打字、沒按送出）時，邀請碼欄不能被釘上來的貼上鈕蓋住。
+        assertCodeField(code, staysAbove: app.buttons["改用貼上邀請連結"])
         app.typeText("ABC")
         let submit = app.buttons["送出加入申請"]
         submit.tap()
         assertReply(app.staticTexts["還要再填 3 個字"], isVisibleAbove: submit, in: app)
+        assertPasteButtonWorksWithKeyboard(in: app)
     }
 
     func testCreateFamily_accessibility3WithKeyboard_emptyNameReplyIsVisible() {
@@ -51,7 +54,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
 
     /// 打進中文要濾掉、欄位還要能繼續用（LS-694：舊寫法濾字時 SwiftUI 丟掉回呼，欄位停在中文字上）。
     func testJoinCode_chineseInputIsDroppedAndTypingStillWorks() {
-        let app = launch(.joinCode)
+        let app = launch(.joinCode, extraArguments: ["-LSEntryPasteboard", "k7m-2fd"])
         let field = app.otherElements["邀請碼輸入，共 6 位英數字"]
         XCTAssertTrue(field.waitForHittable(timeout: UITestTimeouts.standard))
         field.tap()
@@ -67,6 +70,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
                 "打「\(typed)」後欄位是 \(field.value ?? "")，應為 \(expected)"
             )
         }
+        assertPasteButtonWorksWithKeyboard(in: app)
     }
 
     // MARK: - 輸入框裡的右拖
@@ -156,6 +160,52 @@ final class EntryFlowInteractionUITests: XCTestCase {
         )
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
         return app
+    }
+
+    private func assertCodeField(
+        _ code: XCUIElement, staysAbove paste: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let clear = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in code.frame.maxY <= paste.frame.minY }, object: nil
+        )
+        _ = XCTWaiter.wait(for: [clear], timeout: UITestTimeouts.standard)
+        XCTAssertLessThanOrEqual(
+            code.frame.maxY, paste.frame.minY,
+            "邀請碼欄被貼上鈕蓋住：欄 \(code.frame)、貼上 \(paste.frame)", file: file, line: line
+        )
+    }
+
+    /// LS-697：鍵盤開著時「改用貼上邀請連結」要整顆露在返回列與主鈕之間、點下去真的填碼，邀請碼欄也要看得到。
+    /// 不只看 `isHittable`：整顆藏在釘底鈕後面時它照樣回 true。
+    private func assertPasteButtonWorksWithKeyboard(
+        in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard),
+            "前提不成立：鍵盤沒開", file: file, line: line
+        )
+        let paste = app.buttons["改用貼上邀請連結"]
+        let submit = app.buttons["送出加入申請"]
+        let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
+        let back = app.buttons["返回"]
+        let visible = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in paste.frame.maxY <= submit.frame.minY }, object: nil
+        )
+        _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
+        XCTAssertLessThanOrEqual(
+            paste.frame.maxY, submit.frame.minY,
+            "貼上鈕藏在釘底鈕後面：貼上 \(paste.frame)、主鈕 \(submit.frame)", file: file, line: line
+        )
+        XCTAssertGreaterThanOrEqual(paste.frame.minY, back.frame.maxY, "貼上鈕捲到返回列後面", file: file, line: line)
+        assertCodeField(code, staysAbove: paste, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(code.frame.minY, back.frame.maxY, "邀請碼欄捲到返回列後面", file: file, line: line)
+        paste.tap()
+        let expected = NSPredicate(format: "value == %@", "K 7 M 2 F D")
+        let filled = XCTNSPredicateExpectation(predicate: expected, object: code)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [filled], timeout: UITestTimeouts.standard), .completed,
+            "點了貼上鈕但欄位是 \(code.value ?? "")", file: file, line: line
+        )
     }
 
     /// 回話要整段落在返回列與主鈕之間（鍵盤在主鈕下面，看得到才算）。
