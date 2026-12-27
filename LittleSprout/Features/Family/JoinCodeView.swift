@@ -15,12 +15,16 @@ struct JoinCodeView: View {
     @State private var earlySubmitCount = 0
 
     private static let codeSectionID = "joinCode.codeSection"
-    private static let codeFieldID = "joinCode.codeField"
     @State private var pasteFeedback: String?
+    /// 提示和貼上鈕一起釘著、邀請碼欄就放不下時（小螢幕大字級），提示顯示期間暫代貼上鈕的位置。
+    @State private var feedbackReplacesPaste = false
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
     @State private var pasteFeedbackTask: Task<Void, Never>?
     @State private var isKeyboardUp = false
+    @State private var metrics = LayoutMetrics()
+    /// 鍵盤開著、放不下整段時優先露出哪一個：正在打的字，還是剛按送出得到的回話。
+    @State private var revealTarget = RevealTarget.field
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -50,24 +54,40 @@ struct JoinCodeView: View {
     var body: some View {
         ScrollViewReader { scroller in
             form
-                .onChange(of: earlySubmitCount) { _, _ in scroller.scrollTo(Self.codeSectionID, anchor: .bottom) }
+                .onChange(of: earlySubmitCount) { _, _ in
+                    revealTarget = .reply
+                    reveal(with: scroller)
+                }
                 .onChange(of: phase.isError) { _, isError in
                     guard isError else { return }
-                    scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    revealTarget = .reply
+                    reveal(with: scroller)
                     AccessibilityNotification.Announcement(errorHeadline).post()
                 }
-                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來——
-                // 釘上去後可視區變矮，大字級不捲欄位會被蓋住。
+                .onChange(of: code) { _, _ in
+                    revealTarget = .field
+                    guard isKeyboardUp else { return }
+                    reveal(with: scroller)
+                }
+                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來。
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if !isKeyboardUp { revealTarget = .field }
                     withAnimation(.easeOut(duration: 0.2)) {
                         isKeyboardUp = true
-                        scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                        reveal(with: scroller)
                     }
                 }
-                // 貼上失敗的提示讓釘底帶更高：只捲到欄位本身（不含下方說明），欄位才不會被蓋住。
+                // 釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會讓上一次捲的位置失準：量到新尺寸再捲一次。
+                // 貼上失敗時系統詢問會讓鍵盤先收再開，提示與鍵盤誰先到不一定，也由這裡接住。
+                .onChange(of: metrics) { _, metrics in
+                    guard isKeyboardUp else { return }
+                    if pinsPasteSection, pasteFeedback != nil, metrics.visibleHeight < metrics.inputHeight {
+                        feedbackReplacesPaste = true
+                    }
+                    withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
+                }
                 .onChange(of: pasteFeedback) { _, feedback in
-                    guard feedback != nil, pinsPasteSection else { return }
-                    withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(Self.codeFieldID, anchor: .bottom) }
+                    if feedback == nil { feedbackReplacesPaste = false } else { revealTarget = .field }
                 }
         }
     }
@@ -78,6 +98,7 @@ struct JoinCodeView: View {
                 EntryHeader(title: "輸入邀請碼", message: phase.isError ? nil : "6 位英數字，分前三碼、後三碼。")
                 codeSection
                     .id(Self.codeSectionID)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.sectionHeight = $0 }
                     .padding(.top, AppSpacing.section)
                 detailSection
                     .padding(.top, AppSpacing.section)
@@ -92,6 +113,8 @@ struct JoinCodeView: View {
             .padding(.bottom, AppSpacing.item)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // 掛在 `safeAreaInset` 裡面：量到的是扣掉返回列、釘底帶與鍵盤之後真正看得到的高度。
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.visibleHeight = $0 }
         // 主要動作固定在鍵盤上方（同 Email／OTP）；ScrollView 已自帶鍵盤 inset，不要再手動補鍵盤高度（LS-109）。
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: AppSpacing.label) {
@@ -120,8 +143,7 @@ struct JoinCodeView: View {
 
     private var codeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
-            InviteCodeField(code: $code, isError: phase.isError)
-                .id(Self.codeFieldID)
+            InviteCodeField(code: $code, isError: phase.isError) { metrics.inputHeight = $0 }
             if phase.isError {
                 errorRow
             } else {
@@ -202,44 +224,15 @@ struct JoinCodeView: View {
 
     private var pasteSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
-            SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
+            if !(pinsPasteSection && feedbackReplacesPaste) {
+                SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
+            }
             if let pasteFeedback {
                 Text(pasteFeedback)
                     .appFont(.note)
                     .foregroundStyle(Color.lsTextSecondary)
             }
         }
-    }
-
-    // MARK: - Copy
-
-    private var errorHeadline: String {
-        switch phase {
-        case .expired: "這組邀請碼已經過期了。"
-        case .exhausted: "這組邀請碼的次數用完了。"
-        case .genericError(let error): error.userFacingMessage
-        case .idle, .submitting: ""
-        }
-    }
-
-    private var policyNoteText: String {
-        switch phase {
-        case .expired: "邀請碼從產生那天算 7 天。"
-        case .exhausted: "一組邀請碼最多 5 位家人可以用，避免被轉傳出去。"
-        case .idle, .submitting, .genericError: ""
-        }
-    }
-
-    private var prewrittenMessage: String {
-        switch phase {
-        case .expired: "我的邀請碼過期了，可以再產生一組新的給我嗎？"
-        case .exhausted: "邀請碼的名額用完了，可以再產生一組新的給我嗎？"
-        case .idle, .submitting, .genericError: ""
-        }
-    }
-
-    private var prewrittenNoteText: String {
-        "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
     }
 
     // MARK: - Actions
@@ -297,12 +290,69 @@ struct JoinCodeView: View {
     private func showPasteFeedback(_ message: String?) {
         pasteFeedbackTask?.cancel()
         pasteFeedback = message
-        guard message != nil else { return }
+        guard let message else { return }
+        AccessibilityNotification.Announcement(message).post()
         pasteFeedbackTask = Task {
             try? await Task.sleep(for: .seconds(Self.pasteFeedbackSeconds))
             guard !Task.isCancelled else { return }
             pasteFeedback = nil
         }
+    }
+}
+
+extension JoinCodeView {
+    // MARK: - 捲動
+
+    /// 整段放得下就整段露出；放不下時露出邀請碼白框，連白框都放不下就讓框裡的字置中。
+    private func reveal(with scroller: ScrollViewProxy) {
+        if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
+            scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+        } else {
+            scroller.scrollTo(
+                InviteCodeField.inputID, anchor: metrics.inputHeight <= metrics.visibleHeight ? .bottom : .center
+            )
+        }
+    }
+
+    // MARK: - Copy
+
+    private var errorHeadline: String {
+        switch phase {
+        case .expired: "這組邀請碼已經過期了。"
+        case .exhausted: "這組邀請碼的次數用完了。"
+        case .genericError(let error): error.userFacingMessage
+        case .idle, .submitting: ""
+        }
+    }
+
+    private var policyNoteText: String {
+        switch phase {
+        case .expired: "邀請碼從產生那天算 7 天。"
+        case .exhausted: "一組邀請碼最多 5 位家人可以用，避免被轉傳出去。"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    private var prewrittenMessage: String {
+        switch phase {
+        case .expired: "我的邀請碼過期了，可以再產生一組新的給我嗎？"
+        case .exhausted: "邀請碼的名額用完了，可以再產生一組新的給我嗎？"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    private var prewrittenNoteText: String {
+        "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
+    }
+}
+
+private extension JoinCodeView {
+    enum RevealTarget { case field, reply }
+
+    struct LayoutMetrics: Equatable {
+        var visibleHeight: CGFloat = 0
+        var sectionHeight: CGFloat = 0
+        var inputHeight: CGFloat = 0
     }
 }
 
