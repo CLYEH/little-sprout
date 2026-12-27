@@ -1051,7 +1051,7 @@ if [ -n "$pen_wt_ticket" ]; then
     PEN_WRONG_LINE="⚠ Pen：目前開在 ${pen_wt_ticket} worktree，lane ?（查詢失敗，不擋）"
   elif [ "$pen_lane" != "lane:design" ]; then
     PEN_WRONG_LINE="⚠ Pen 開錯檔（實作票 ${pen_wt_ticket}）"
-    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh ${ROOT}"
+    add_flag "[Pen] ⚠ 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh ${ROOT}"
   fi
 fi
 # LS209-PEN-WRONG-END
