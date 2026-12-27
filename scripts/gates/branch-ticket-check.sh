@@ -7,7 +7,7 @@
 #   --base     merge-base 的對象（push-gate 依方向矩陣傳 origin/development／origin/main；CI 傳 origin/$BASE）。
 #              找不到即 exit 2（先 git fetch origin），不靜默跳過。
 #   --branch   分支名，預設當前分支（CI 的 checkout 是 detached merge ref，必須傳 $HEAD）。不符
-#              (feature|fix|hotfix)/LS-<n>-<slug> 即 exit 2——呼叫端只該對工作分支呼叫，保護分支沒有「本票」可比。
+#              (feature|fix|hotfix)/LS-<n>-<slug> 或 claude/<任意>（票號取自最早的 commit，lib/branch-ticket.sh）即 exit 2——呼叫端只該對工作分支呼叫，保護分支沒有「本票」可比。
 #   --pr-body  PR body 檔（CI 用）：commit body 宣告的夾帶必須同時出現在 PR body，否則 exit 1（逃生口使用須在 PR 可見）。
 #
 # 範圍：merge-base..HEAD、--no-merges，再排除已在任一保護分支（origin/main|development|test，存在者）上的 commit——
@@ -18,6 +18,8 @@
 #   BREAKING: 的行錨定：散文提及、粗體包起、列點前綴皆不算；理由寫在下一行），涵蓋全部異票號才放行，並印出宣告。
 # exit 0＝乾淨或已宣告；1＝違規；2＝參數／ref 錯誤（fail closed）。
 set -uo pipefail
+# shellcheck source=scripts/gates/lib/branch-ticket.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/branch-ticket.sh"
 
 base=; branch=; pr_body=
 while [ $# -gt 0 ]; do
@@ -32,13 +34,13 @@ done
 [ -n "$base" ] || { echo "✗ branch-ticket-check：缺 --base <ref>" >&2; exit 2; }
 [ -n "$branch" ] || branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo DETACHED)
 
-ticket=$(printf '%s' "$branch" | sed -nE 's#^(feature|fix|hotfix)/(LS-[1-9][0-9]*)-[a-z0-9][a-z0-9-]*$#\2#p')
-if [ -z "$ticket" ]; then
-  echo "✗ branch-ticket-check：「${branch}」不是 (feature|fix|hotfix)/LS-<n>-<slug> 工作分支，沒有本票票號可比。" >&2
-  exit 2
-fi
 if ! git rev-parse -q --verify "${base}^{commit}" >/dev/null; then
   echo "✗ branch-ticket-check：找不到 ${base}（先 git fetch origin）。" >&2
+  exit 2
+fi
+ticket=$(branch_ticket "$branch" "$base" || true)
+if [ -z "$ticket" ]; then
+  echo "✗ branch-ticket-check：「${branch}」不是 (feature|fix|hotfix)/LS-<n>-<slug> 工作分支，沒有本票票號可比；claude/* 分支要至少有一筆帶 LS-<n> 的 commit。" >&2
   exit 2
 fi
 base_sha=$(git merge-base "$base" HEAD) || { echo "✗ branch-ticket-check：${base} 與 HEAD 無共同祖先。" >&2; exit 2; }

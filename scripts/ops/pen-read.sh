@@ -90,7 +90,7 @@ Exit code：
   1  判定不安全而拒絕清場，或清場後仍與目標路徑不一致
   2  用法錯誤／設計票在飛而目標不是該票 worktree（LS-398 拒跑）／Pen 沒開／pen CLI 問題／磁碟 .pen 算不出雜湊／清場失敗（fail closed）
   3  路徑一致但 Pencil 端雜湊讀不到（分段與對半重切都 interrupted）——未清場；stdout 印期望值 tree_hash=<磁碟值>，
-     請 agent 用 mcp__pencil__execute 複算比對，或改用 visual-reviewer.md「可接受的替代新鮮度證明」
+     請 agent 用 mcp__pencil__execute 複算比對，或改用 docs/PENCIL.md「替代新鮮度證明」
 HELP
 }
 

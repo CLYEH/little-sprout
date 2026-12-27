@@ -10,7 +10,7 @@
 #   - `FAIL_PCT=90` 改成 `FAIL_PCT=95` → ③（(c) 92%）與 ⑤（90% 邊界）轉紅（exit 0、印 ⚠ 而非 ✗）。
 #   - `elif pct >= warn_pct:` 改成 `>` → ④（(c) 恰等於 70%）轉紅（印 ✓ 而非 ⚠）。
 #   - `net = b - d` 改成 `net = b`（不扣軟刪待清）→ ⑥ 軟刪夾具轉紅（又印 ⓘ）。
-# 比對一律走共用庫 has()（here-string；不接 `printf | grep -q`，見 pipefail-grep-q-check.sh）。
+# 比對一律走共用庫 has()（here-string；不接 `printf | grep -q`）。
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

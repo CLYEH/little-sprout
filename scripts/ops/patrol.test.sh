@@ -11,6 +11,7 @@
 # --target-r2 目標不寫死、ref 不存在 exit 2）＋ patrol.sh --weekly 只印那一行＋前空白／後不接 `.` 兩支 mutation 負控。
 # 合成 repo：file:// 裸 repo 當 origin（main／development／test），clone 當主 checkout，八個 worktree 各一種形狀；最後把 origin 指向會掛住的 ext:: 位址驗 fetch 看門狗。
 set -uo pipefail
+unset CLAUDE_CODE_REMOTE   # 在雲端 session 裡跑自測時要驗的是 Mac 路徑（LS-700）
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 patrol="${root}/scripts/ops/patrol.sh"
@@ -357,18 +358,23 @@ bad '⑤ --repo 缺值 → exit 2' --repo
 bad '⑤ --repo 不存在 → exit 2' --repo "$work/nope"
 bad '⑤ --repo 不是 git repo → exit 2' --repo "$work"
 
-# ---- ⑥ SessionStart hook：合法 JSON、含兩條指示、fail-soft ----
+# ---- ⑥ SessionStart hook：合法 JSON、fail-soft ----
 hj="$(printf '{}' | CLAUDE_PROJECT_DIR="$repo" PATROL_STALE="$STALE" bash "$hook" 2>/dev/null)"; rc=$?
 rc_is '⑥ hook exit 0' 0 "$rc" "$hj"
 jq_ok '⑥ hookSpecificOutput.hookEventName = SessionStart' "$hj" '.hookSpecificOutput.hookEventName == "SessionStart"'
-jq_ok '⑥ additionalContext 含巡檢摘要與 cron 指示（*/26、§4-b）' "$hj" '.hookSpecificOutput.additionalContext | test("巡檢") and test("CronCreate") and test("\\*/26 \\* \\* \\* \\*") and test("§4-b")'
+jq_ok '⑥ additionalContext 含巡檢摘要' "$hj" '.hookSpecificOutput.additionalContext | test("巡檢") and test("§4-b")'
+hasnt '⑥ 不再要求每個 session 建巡檢 cron（LS-700）' "$hj" 'CronCreate'
 jq_ok '⑥ 主 checkout 落後 → 含先 pull 的指示' "$hj" '.hookSpecificOutput.additionalContext | test("git pull --ff-only origin main")'
-# LS-239 範圍 3：先 CronList 確認、已有不重建（compact／resume 後 session 仍在，cron 不會消失）
-jq_ok '⑥ cron 指示改為先 CronList 確認、已有不重建（LS-239）' "$hj" '.hookSpecificOutput.additionalContext | test("CronList") and test("已有就不要重建")'
-hasnt '⑥ 舊句「尚未建立巡檢 cron，立即用 CronCreate 建」0 hit（LS-239）' "$hj" '尚未建立巡檢 cron，立即用 CronCreate 建'
 hj2="$(printf '{}' | CLAUDE_PROJECT_DIR="$work/nope" bash "$hook" 2>/dev/null)"; rc=$?
 rc_is '⑥ repo 不存在：fail-soft 仍 exit 0' 0 "$rc" "$hj2"
-jq_ok '⑥ repo 不存在：仍合法 JSON、context 說明失敗＋仍提醒建 cron' "$hj2" '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | test("失敗") and test("CronCreate"))'
+jq_ok '⑥ repo 不存在：仍合法 JSON、context 說明失敗' "$hj2" '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | test("失敗"))'
+
+hjc="$(printf '{}' | CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$repo" bash "$hook" 2>/dev/null)"; rc=$?
+rc_is '⑥ 雲端 session：exit 0' 0 "$rc" "$hjc"
+jq_ok '⑥ 雲端 session：合法 JSON、不跑巡檢（LS-700）' "$hjc" '.hookSpecificOutput.additionalContext | test("雲端 session") and (test("主 checkout 落後") | not)'
+
+hjc2="$(printf '{}' | CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$work/nope" bash "$hook" 2>/dev/null)"
+jq_ok '⑥ 雲端 session：hooks 啟用失敗 → context 有 ⚠（仍合法 JSON）' "$hjc2" '.hookSpecificOutput.additionalContext | test("gate hooks 沒有啟用")'
 
 # ---- ⑥b LS-209（push 韌性）：SessionStart hook 冪等設定 core.sshCommand（SSH keepalive），不改使用者全域
 #        ~/.gitconfig；已是目標值就不重複寫、context 不重複提醒；設定寫進的是 $repo 自己的（合成）git config，
@@ -590,7 +596,7 @@ has   '⑩ 逾時後仍照常巡檢（有表頭）' "$out10" '巡檢 '
 json10="$(PATROL_FETCH_TIMEOUT=2 bash "$patrol" --repo "$repo" --no-pr --json "$STALE" 2>/dev/null)"
 jq_ok '⑩ --json：fetched false、fetch_warning 有逾時句（PATROL_FETCH_TIMEOUT=2）' "$json10" '.fetched == false and (.fetch_warning | test("fetch 逾時"))'
 hj10="$(printf '{}' | CLAUDE_PROJECT_DIR="$repo" PATROL_FETCH_TIMEOUT=2 bash "$hook" 2>/dev/null)"
-jq_ok '⑩ hook：逾時句進 context、仍合法 JSON' "$hj10" '.hookSpecificOutput.additionalContext | test("fetch 逾時") and test("CronCreate")'
+jq_ok '⑩ hook：逾時句進 context、仍合法 JSON' "$hj10" '.hookSpecificOutput.additionalContext | test("fetch 逾時")'
 out11="$(PATROL_FETCH_TIMEOUT=abc bash "$patrol" --repo "$repo" --no-pr "$STALE" 2>&1)"; rc_is '⑩ PATROL_FETCH_TIMEOUT 非整數 → exit 2' 2 "$?" "$out11"
 
 # ---- ⑪ Supabase lock 持有者（LS-70）：free／held／stale 進 human 與 --json，--brief 只在持有中印 ----
@@ -1291,7 +1297,7 @@ rc_is '㉖(a) 非 design 票 worktree 仍 exit 0（異常在輸出）' 0 "$rc" "
 has   '㉖(a) human 有「Pen 開錯檔偵測」段並印 ⚠' "$out26a" '⚠ Pen 開錯檔（實作票 LS-777）'
 brief26a="$(PATROL_PEN_STATUS_SH="$fake_ps_wrong" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:backend' bash "$patrol" --repo "$repo" --no-pr --no-fetch --brief "$STALE" 2>&1)"
 has   '㉖(a) --brief 印 ⚠ 行' "$brief26a" '⚠ Pen 開錯檔（實作票 LS-777）'
-has   '㉖(a) --brief 掛 [Pen] flag（lane 帶進訊息）' "$brief26a" '[Pen] ⚠ 開錯檔（實作票 LS-777；lane=lane:backend，非 lane:design'
+has   '㉖(a) --brief 掛 [Pen] flag（lane 帶進訊息）' "$brief26a" '[Pen] ⚠ 開錯檔（實作票 LS-777；lane=lane:backend，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh'
 
 out26b="$(PATROL_PEN_STATUS_SH="$fake_ps_design" PATROL_TICKET_SH="$fake_plsh_lane" LANE_STUB='lane:design' bash "$patrol" --repo "$repo" --no-pr --no-fetch "$STALE" 2>&1)"
 hasnt '㉖(b) lane:design 票 worktree → 不印 ⚠（正常設計票工作流）' "$out26b" '⚠ Pen 開錯檔'
@@ -2204,7 +2210,7 @@ hasnt_jq '㉚c3 門檻 45 分 → 40.9／33.1 分的兩個 run 不再算 timeout
 out30c4="$(PATROL_REDS_TIMEOUT_MIN=0 PATROL_REDS_MAX_FETCH=10 reds_env "$work/reds-cache-c4" bash "$patrol" --repo "$repo" --no-fetch "$STALE" 2>&1)"
 has_jq '㉚c4 門檻 0 分 → 3 次（有 failure step 的 34746091627 仍被判準 1 擋掉，不是 4 次）' "$out30c4" '⚠ 同類紅 3 次（timeout（cancelled、無 failure／timed_out step、cancelled job ≥0 分'
 brief30="$(reds_env "$cache30" bash "$patrol" --repo "$repo" --no-fetch --brief "$STALE" 2>&1)"
-has   '㉚a2 旗標行指向 §5-b 升票（不是只印在人類段）' "$brief30" '[CI 同類紅] ⚠ 同類紅 2 次（-[LittleSproutUITests.SettingsViewIPadTests testAccountSectionDeleteRowPushesAndBackReturns]）→ 依 §5-b「同類事故 ≥2 次升 High」開票'
+has   '㉚a2 旗標行指向 §5-b 升票（不是只印在人類段）' "$brief30" '[CI 同類紅] ⚠ 同類紅 2 次（-[LittleSproutUITests.SettingsViewIPadTests testAccountSectionDeleteRowPushesAndBackReturns]）→ 依 COLLABORATION §5-b 開票優先處理'
 json30="$(reds_env "$cache30" bash "$patrol" --repo "$repo" --no-fetch --json "$STALE" 2>&1)"
 jq_ok '㉚a3 --json repeat_failures 三筆（方法名 2 次、class 3 次、timeout 2 次）' "$json30" '(.repeat_failures | length) == 3 and ([.repeat_failures[].runs] | sort) == [2,2,3]'
 # ㉚i（R2 M3 附帶）：類別層級簽章——9001／9002／9003 是同一個測試類別的兩個不同方法，方法層級聚不起來，

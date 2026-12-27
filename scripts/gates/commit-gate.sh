@@ -17,6 +17,9 @@ case "$branch" in
   DETACHED)
     # rebase／cherry-pick 進行中，跳過命名檢查
     ;;
+  claude/?*)
+    # 雲端 session 的分支名由平台決定；票號看 commit（LS-700）
+    ;;
   *)
     if ! printf '%s' "$branch" | grep -qE '^(feature|fix|hotfix)/LS-[1-9][0-9]*-[a-z0-9][a-z0-9-]*$'; then
       echo "✗ commit gate：branch 名稱「${branch}」不符 (feature|fix|hotfix)/LS-<n>-<slug> 規約。" >&2
@@ -55,14 +58,17 @@ if [ -n "$staged_pen" ]; then
   done <<< "$staged_pen"
 fi
 
-# staged Swift 檔 lint（fail loud：有 Swift 變更但沒裝 SwiftLint 就擋下，不靜默跳過）
+# staged Swift 檔 lint（macOS 沒裝 SwiftLint 就擋；其他系統沒有工具時印 ⚠ 略過，由 CI 的 lint job 擋，LS-700）
 staged_swift=$(git diff --cached --name-only --diff-filter=ACM | grep '\.swift$' || true)
 if [ -n "$staged_swift" ]; then
-  if ! command -v swiftlint >/dev/null 2>&1; then
+  if command -v swiftlint >/dev/null 2>&1; then
+    echo "$staged_swift" | xargs swiftlint lint --strict --quiet
+  elif [ "${LS_HOST_OS:-$(uname -s)}" = Darwin ]; then
     echo "✗ commit gate：有 Swift 變更但未安裝 SwiftLint（brew install swiftlint）。" >&2
     exit 1
+  else
+    echo "⚠ commit gate：本機沒有 SwiftLint，略過 Swift lint——以 CI 為準" >&2
   fi
-  echo "$staged_swift" | xargs swiftlint lint --strict --quiet
 fi
 
 echo "✓ commit gate 通過"

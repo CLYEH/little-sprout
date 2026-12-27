@@ -124,7 +124,7 @@ done < "$list"
 if [ -n "$hits" ]; then
   echo "✗ design-asset-size gate（${mode_desc}）：design/ 下列二進位檔超過 500 KB：" >&2
   printf '%s' "$hits" >&2
-  echo "  解法：新增／修改的素材請先壓縮——設計稿內照片 placeholder 改 ≤1024px JPEG；字標／icon 素材保留 PNG 但限制尺寸（見 .claude/agents/ui-designer.md）。**若這個檔案是既有大檔的純搬移／改名（內容未變）**，壓縮並不能解決問題——本 gate 刻意把「改名」也視為觸碰而擋下（設計選擇，見上方「範圍」段），純搬移目前沒有機械逃生口，請回報 orchestrator 個案處理，不要為了通過而重壓一批本來合法的既有素材。文字檔（.pen、design/evidence/*.json）不受限、不算在內。既有、這次沒碰到的大檔不受影響——只擋這次新增或修改的檔。" >&2
+  echo "  解法：新增／修改的素材請先壓縮——設計稿內照片 placeholder 改 ≤1024px JPEG；字標／icon 素材保留 PNG 但限制尺寸（見 docs/PENCIL.md）。**若這個檔案是既有大檔的純搬移／改名（內容未變）**，壓縮並不能解決問題——本 gate 刻意把「改名」也視為觸碰而擋下（設計選擇，見上方「範圍」段），純搬移目前沒有機械逃生口，請回報 orchestrator 個案處理，不要為了通過而重壓一批本來合法的既有素材。文字檔（.pen、design/evidence/*.json）不受限、不算在內。既有、這次沒碰到的大檔不受影響——只擋這次新增或修改的檔。" >&2
   exit 1
 fi
 echo "✓ design-asset-size gate（${mode_desc}）：design/ 無超過 500 KB 的二進位新增／修改"

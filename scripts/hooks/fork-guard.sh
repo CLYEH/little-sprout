@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse fail-open gate（LS-254）：擋 worker agent（非主 session，hook JSON 頂層有 `agent_id`）派
 # `subagent_type: fork` 的 Agent 呼叫——fork 繼承整份派工單並平行執行整項任務（LS-234 R7 同一 .pen／
-# branch 雙寫；LS-188／LS-192 越權改檔）。與 large-file-read-guard.sh（LS-239）同型——bash 只做「讀
+# branch 雙寫；LS-188／LS-192 越權改檔）。與 pretool.sh 同型——bash 只做「讀
 # stdin → 呼叫 python 引擎 → 轉譯」，判定規則全部在 scripts/hooks/fork_guard.py（檔頭有規則、身分判準、
 # fail-open 理由、已知盲區）。
 #
@@ -10,7 +10,7 @@
 #
 # deny：stdout `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
 #   "permissionDecisionReason":"LS-254：…"}}`＋stderr 同一行理由，exit 2。允許：exit 0、無 stdout。
-# fail-open（票文明示，與 pretool.sh／large-file-read-guard.sh 相反）：stdin 空、python3 缺席、引擎檔缺席、
+# fail-open（票文明示，與 pretool.sh 相反）：stdin 空、python3 缺席、引擎檔缺席、
 #   引擎以非 0/2 結束、JSON 壞 → exit 0 並 stderr 註明原因（理由見 fork_guard.py 檔頭：fail-closed 會讓
 #   任一次解析失敗變成整條產線派不出任何 agent）。
 set -u

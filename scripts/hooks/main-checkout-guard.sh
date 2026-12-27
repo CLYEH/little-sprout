@@ -44,6 +44,12 @@ SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [ "$SCRIPT_DIR" != "${BASH_SOURCE[0]}" ] || SCRIPT_DIR="."
 GUARD_PY="${SCRIPT_DIR}/main_checkout_guard.py"
 
+# LS-700：雲端 session（Claude Code 執行環境設 CLAUDE_CODE_REMOTE=true）的 clone 是自己獨有的，沒有「別的 agent 共用
+# 主 checkout」這個前提，放行。保護分支的 commit／push 仍由 commit-gate／push-ref-check 與 GitHub 擋。Mac 一律照擋。
+if [ "${CLAUDE_CODE_REMOTE:-}" = true ] && [ "$(uname -s)" != Darwin ]; then
+  final_allow
+fi
+
 input=
 IFS= read -r -d '' input || true
 [ -n "$input" ] || final_deny "W0：stdin 是空的，無法判斷 tool_input（fail-closed），見 ${COLL_REF}"

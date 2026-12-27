@@ -1,6 +1,6 @@
 import XCTest
 
-/// LS-268（池 `f07c26d1`，`uitest-dup-helper-check.sh` 真陽性）：`assertNoOverlap` 原本在
+/// LS-268：`assertNoOverlap` 原本在
 /// `ContentActionsAX3UITests.swift:116` 與 `InteractionRowUITests.swift:231` 各自持有一份
 /// byte-identical 複本，抽成單一共用函式（同 `XCUIElement+Waits.swift` 既有的 LS-263 抽檔
 /// 模式），兩檔呼叫點改成呼叫這支共用函式，語法不變。
@@ -13,8 +13,8 @@ import XCTest
 /// the declaration it overrides`）。全域函式沒有這個問題——`AlbumDetailAX3UITests` 那支
 /// `private func` 在自己檔案內的呼叫點單純覆蓋（shadow）掉同名全域函式，兩者互不相干。
 ///
-/// `AlbumDetailAX3UITests.swift` 的同名 `assertNoOverlap` 本體不同（不篩 `isHittable`）——
-/// `uitest-dup-helper-check.sh` 正確地沒把它算進重複，這裡也不動它。
+/// `AlbumDetailAX3UITests.swift` 的同名 `assertNoOverlap` 本體不同（不篩 `isHittable`），
+/// 不是重複，這裡不動它。
 ///
 /// 用 frame 交集判斷任兩個元素是否重疊——同 `DeleteConfirmationAX3UITests
 /// .assertButtonsReachableAndDoNotOverlap` 的既有手法，比單純比較 y 座標更不受版面假設影響。

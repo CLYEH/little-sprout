@@ -374,7 +374,7 @@ if [ "${line%%$'\t'*}" = Bash ] && has "$line" '|| exit 2'; then ok '⑦ matcher
 expect_has "$line" 'onFailure=block' '⑦ onFailure: block（hook 逾時預設是放行）'
 limit=$(sed -n 's/^TIME_LIMIT = \([0-9]*\).*/\1/p' "${root}/scripts/hooks/gh_marker_guard.py")
 if [ "$((limit * 2))" -le "$(sed -n 's/.*timeout=\([0-9]*\).*/\1/p' <<<"$line")" ]; then ok '⑦ 引擎時限小於接線逾時的一半'; else fail "⑦ 引擎時限 ${limit} 秒太接近接線逾時"; fi
-for s in pretool.sh main-checkout-guard.sh prod-push-guard.sh emu-all-guard.sh large-file-read-guard.sh fork-guard.sh; do
+for s in pretool.sh main-checkout-guard.sh prod-push-guard.sh emu-all-guard.sh fork-guard.sh; do
   expect_has "$wiring" "/$s" "⑦ 既有條目 ${s} 仍在"
 done
 

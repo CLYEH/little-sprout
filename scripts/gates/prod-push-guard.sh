@@ -34,7 +34,7 @@
 #   首詞是 bash／sh／zsh／dash／ksh 且沒有腳本路徑參數（`bash <<X`、`bash -s <<X`、`sh - <<X`）、或 source／`.`／eval
 #   → 保留內文照掃；`bash scripts/ops/x.sh <<X`（首個非旗標參數含 `/` 或 `.sh` 結尾）是腳本的 stdin、不是被執行的命令，
 #   略過；其餘（cat／tee／python3／node／`gh … --body-file -`／`supabase db query` 等）一律略過——DB 票的 verdict／PR body
-#   草稿、handoff 檔（`cat > f <<X … X && bash …handoff-evidence-check.sh f`）、LS-308 備援
+#   草稿（`cat > f <<X … X && bash …pr-body-check.sh f`）、LS-308 備援
 #   （`bash scripts/ops/linear-post.sh comment … /dev/stdin <<X`）幾乎都要寫到 `supabase db push` 字樣。同行其他
 #   `&&`／`;` 分段的命令字不算；在 `$(`／反引號內退回整行有無 shell 字。`<<` 本行（含後接 `&& supabase db push --linked`）
 #   與終止符之後的行照掃；找不到終止符就整段不剝（fail closed）；引號內的 `<<` 不算。

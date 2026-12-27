@@ -7,7 +7,7 @@ description: Little Sprout（萌芽日記）設計語言定案——LS-46 十一
 
 > 沿革：2026-10-09 定名 Sprout Day（原 Little Sprout；LS-148／LS-433）。本 skill 名稱與下文殘留的「Little Sprout」「LITTLE SPROUT」字樣為定名前寫法，保持原樣；歡迎頁相紙壓印字已由 LITTLE SPROUT 改為 SPROUT DAY（LS-432 設計稿、LS-438 實作），現行規格一律指 SPROUT DAY。
 
-定案來源：`design/littlesprout.pen`（LS-46 R11 APPROVE，HEAD `651a9ff`；節點數基線隨最新 landing 更新，見 COLLABORATION §7 design-landing 列，本檔不記數字）。本 skill 是它的文字鏡像——**稿與本檔衝突時以稿為準，並回頭修本檔**。
+定案來源：`design/littlesprout.pen`（LS-46 R11 APPROVE，HEAD `651a9ff`；節點數基線隨最新 landing 更新，以掃描收據為準，本檔不記數字）。本 skill 是它的文字鏡像——**稿與本檔衝突時以稿為準，並回頭修本檔**。
 
 ## 靈魂（一句話）
 
@@ -48,16 +48,16 @@ description: Little Sprout（萌芽日記）設計語言定案——LS-46 十一
 - 實測對比（WCAG 2.1，淺／深）：print-ink on print-paper **14.92／12.55**；print-ink-secondary **9.66／8.13**；text-primary on bg 12.21／15.31；text-secondary 7.91／9.41；on-accent 7.30／9.99。
 - Legal／Status 槽 **38pt** 固定高（01／01b／01c 共用；AX3 不套槽，實測 **166pt**，見 `references/motifs.md`）。
 - 邀請碼：**6 碼、32 字元表（排除 0／O／1／I）、30 bit、3+3 分組、核准必開**（使用者 2026-08-25 裁決 LS-89；後端 LS-90 已對齊——正式站 `create_invite` 自 2026-08-25 起為 6 碼／30 bit）。八格應變規格（`fs-otp` AX3 52→42、`fs-code` 60→52、單一 tap target）是已擱置備案，見 `references/motifs.md` 邀請碼。
-- 溢出掃描收據：`sibling_intersection`／`row_overflow`／`cross_parent_collision` 的命中逐類給 `classification`（出血等設計意圖寫明）；`corner_anchor.mismatch`、`text_occlusion.flagged`、`board_clip.flagged` 在本票觸碰的板必為 0，**不接受白名單**（收據格式見 ui-designer 定義）。節點數基線以最新 landing 的實測值為準（COLLABORATION §7 design-landing 列），本檔不記數字。
+- 溢出掃描收據：`sibling_intersection`／`row_overflow`／`cross_parent_collision` 的命中逐類給 `classification`（出血等設計意圖寫明）；`corner_anchor.mismatch`、`text_occlusion.flagged`、`board_clip.flagged` 在本票觸碰的板必為 0，**不接受白名單**（收據格式見 docs/PENCIL.md）。節點數基線以最新 landing 的實測值為準，本檔不記數字。
 
 ## 不包含（另有出處）
 
-- Pencil MCP 的工具限制與繞法（`Insert()` 只建空殼、`height` 丟 `$variable`、`flipX` 錯位…）→ agent 定義（LS-44）。
-- 設計流程規則（≥3 輪迭代、聚焦輪、換軌後重跑驗收集、收工程序）→ `docs/COLLABORATION.md` §4 與 agent 定義（LS-68）。
+- Pencil MCP 的工具限制與繞法（`Insert()` 只建空殼、`height` 丟 `$variable`、`flipX` 錯位…）→ `docs/PENCIL.md`。
+- 設計流程規則（落地、掃描收據）→ `docs/PENCIL.md`。
 
 ## 使用方式與更新
 
-- ui-designer：開工載入後，設計每個取捨都對照「十條」；handoff「skill 影響了哪些取捨」欄要寫得出本檔哪一條左右了決定。
+- ui-designer：開工載入後，設計每個取捨都對照「十條」。
 - visual-reviewer：通用 slop 十條之外，逐條對照 `references/slop-forbidden.md`；每條 finding 註明違反本檔哪一條或哪個數字。
 - ios-dev：實作前先清 `references/entry-conditions.md` 12 項；token 名稱與值以 `references/tokens.md` 為準，節點 id 一律以合併時 HEAD 重新解析。
 - 動了 Tokens 板或母題規則的設計票，**同一 PR 更新本 skill**——這裡標「待補（需 Pen）」的值，就是下一張設計票該回填的。

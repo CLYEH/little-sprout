@@ -982,7 +982,7 @@ EOF
         reds_flagged=$((reds_flagged + 1))
         REDS_LINES="${REDS_LINES}  ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 §5-b 升票"$'\n'
         J_REDS="${J_REDS:+${J_REDS},}{\"signature\":$(json_str "$r_sig"),\"runs\":${r_n}}"
-        add_flag "[CI 同類紅] ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 §5-b「同類事故 ≥2 次升 High」開票，別再靠人工記憶計數（LS-260）"
+        add_flag "[CI 同類紅] ⚠ 同類紅 ${r_n} 次（${r_sig}）→ 依 COLLABORATION §5-b 開票優先處理（LS-260）"
       done <<EOF
 $(printf '%s' "$reds_sigs" | sort | uniq -c | awk '$1 >= 2 { n = $1; $1 = ""; sub(/^ +/, ""); printf "%d\t%s\n", n, $0 }' | sort -rn)
 EOF
@@ -1013,7 +1013,7 @@ fi
 
 # ---- Pen 開錯檔偵測（實作票，LS-209）：Pen 目前開著的文件若落在某票的 worktree（`.claude/worktrees/LS-<n>/`）
 #      且該票 lane 不是 design → 印 ⚠「Pen 開錯檔（實作票 LS-<n>）」——LS-188／LS-192 fork 動 Pen 越權編輯／把
-#      Pen 切到實作票 worktree 的事後偵測（規則本身在 ios-dev.md 硬規則與 agent-tools-check.sh 的 tools: 白名單
+#      Pen 切到實作票 worktree 的事後偵測（規則本身在 agent-tools-check.sh 的 tools: 白名單
 #      擋，但那擋不住 orchestrator 派的 fork／general-purpose 子 agent 自帶完整工具集——這裡是巡檢層的第二道網）。
 #      獨立於上面的「Pencil 連線」段（那段只在 design 分支 worktree 在飛時才跑，抓不到「根本沒有設計票、但 Pen
 #      卻被實作票 agent 打開」這個情境——這正是本段存在的理由）。PATROL_PEN_STATUS_SH 可覆寫供自測餵假身（同上面
@@ -1051,7 +1051,7 @@ if [ -n "$pen_wt_ticket" ]; then
     PEN_WRONG_LINE="⚠ Pen：目前開在 ${pen_wt_ticket} worktree，lane ?（查詢失敗，不擋）"
   elif [ "$pen_lane" != "lane:design" ]; then
     PEN_WRONG_LINE="⚠ Pen 開錯檔（實作票 ${pen_wt_ticket}）"
-    add_flag "[Pen] 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——不得在實作票 worktree 開 Pen，見 ios-dev.md 硬規則）"
+    add_flag "[Pen] ⚠ 開錯檔（實作票 ${pen_wt_ticket}；lane=${pen_lane:-無}，非 lane:design——實作票不開 Pen）→ 切回主稿 bash scripts/ops/pen-open.sh ${ROOT}"
   fi
 fi
 # LS209-PEN-WRONG-END
@@ -1552,7 +1552,7 @@ case "$MODE" in
     [ -n "$lock_queue_flag" ] && echo "  ${lock_queue_flag}——持有者「${hold_label}」剩餘 ${lock_hold_remain_min} 分"
     echo "== Supabase 容器啟動時間（LS-260／LS-264；先依 StartedAt 分批（視窗起點取 supabase-lock hold.log 的最近一次取鎖，取不到才退回固定秒數），最新一批若不是 db reset 的群組、且 rest／kong／db／auth 之間差 >${SUPA_SKEW_MIN} 分＝有人單獨重啟過某台；形狀是 db reset 時改比群組內差，LS-246）"
     echo "  ${SUPA_LINE}"
-    echo "== 近 ${REDS_DAYS} 日 CI 同類紅（LS-260；失敗測試名／失敗型別跨 run 聚合，同簽章 ≥2 個 run 即 ⚠ → §5-b 升 High）"
+    echo "== 近 ${REDS_DAYS} 日 CI 同類紅（LS-260；失敗測試名／失敗型別跨 run 聚合，同簽章 ≥2 個 run 即 ⚠ → 依 §5-b 優先處理）"
     [ -n "$reds_note" ] && echo "  ${reds_note}"
     if [ -n "$REDS_LINES" ]; then printf '%s' "$REDS_LINES"; else echo "  （無同簽章重複 ≥2 次的紅）"; fi
     echo "== Pencil 連線（LS-180；有 design 分支 worktree 時探：行程／目前路徑；MCP 訊號自 LS-308 起只 informational、不影響 exit；✗ 先呼叫一次 get_app_state，失敗才請使用者 /mcp 再派設計票）"

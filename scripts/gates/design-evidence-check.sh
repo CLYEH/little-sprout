@@ -603,7 +603,7 @@ if perscan and isinstance(scans, dict):
         if isinstance(dcont, bool) or not isinstance(dcont, int) or dcont < 0:
             errs.append(
                 f"scans.corner_anchor.document_containers 必填且須為非負整數（收據={dcont!r}）——LS-202 起用它判第四支有沒有停擺，省略此鍵不得繞過；"
-                "抄 SUMMARY 的 document=<containers>/<points>/<mismatch> 第一個數（ui-designer.md 收據模板列有此鍵，R3 minor-1）"
+                "抄 SUMMARY 的 document=<containers>/<points>/<mismatch> 第一個數（docs/PENCIL.md 收據模板列有此鍵，R3 minor-1）"
             )
         elif scan_scope != "boards" and dcont == 0 and not no_corner_motif:
             errs.append(

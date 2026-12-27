@@ -1,5 +1,5 @@
 # Merge gate 的 CI 面（另一半是 merge-reviewer 的 code review）。
-# rules job 是「前饋必有反饋」原則的機械 gate（docs/COLLABORATION.md §0、§7）。
+# rules job 跑機械 gate（原則見 docs/COLLABORATION.md §0）。
 # hooks 隨分支內容走、且可被 --no-verify 繞過，所以 commit message／branch 命名／
 # secrets 在此都有伺服器端兜底——本機 hook 只是快速回饋，CI 才是強制。
 # LS-85：push（development／test／main）也跑四 job——晉升改 fast-forward push（scripts/ops/promote.sh），每個進到
@@ -80,14 +80,14 @@ jobs:
           ok=false
           case "$BASE" in
             development)
-              case "$HEAD" in feature/*|fix/*|hotfix/*|main|revert-*) ok=true ;; esac ;;
+              case "$HEAD" in feature/*|fix/*|hotfix/*|claude/*|main|revert-*) ok=true ;; esac ;;
             test)
               case "$HEAD" in development|main|revert-*) ok=true ;; esac ;;
             main)
               case "$HEAD" in test|hotfix/*|revert-*) ok=true ;; esac ;;
           esac
           if [ "$ok" != true ]; then
-            echo "::error::PR 方向違規：$HEAD → $BASE。合法方向：feature|fix|hotfix→development、development|main→test、test|hotfix/*→main、revert-* 允許回各保護分支"
+            echo "::error::PR 方向違規：$HEAD → $BASE。合法方向：feature|fix|hotfix|claude→development、development|main→test、test|hotfix/*→main、revert-* 允許回各保護分支"
             exit 1
           fi
 
@@ -98,8 +98,9 @@ jobs:
           # 工作分支才驗命名與逐筆 commit message（back-merge/promote/revert 的
           # commit 已在先前 PR 驗過，且含 harness bootstrap 等歷史 commit）
           case "$HEAD" in
-            feature/*|fix/*|hotfix/*)
-              if ! printf '%s' "$HEAD" | grep -qE '^(feature|fix|hotfix)/LS-[1-9][0-9]*-[a-z0-9][a-z0-9-]*$'; then
+            feature/*|fix/*|hotfix/*|claude/*)
+              # LS-700：claude/* 是雲端 session 的分支，名稱由平台決定；票號由 branch-ticket-check 從 commit 取
+              if [[ "$HEAD" != claude/* ]] && ! printf '%s' "$HEAD" | grep -qE '^(feature|fix|hotfix)/LS-[1-9][0-9]*-[a-z0-9][a-z0-9-]*$'; then
                 echo "::error::branch 名稱「$HEAD」不符 (feature|fix|hotfix)/LS-<n>-<slug> 規約"
                 exit 1
               fi
@@ -132,7 +133,7 @@ jobs:
       # PR 可見）。只在工作分支 head 執行：promote／back-merge 的 head 是保護分支，沒有「本票」可比（同 LS-10）。
       # 姊妹規則 merge-conflict-check（push-gate 第 7 步）CI 無法承載：GitHub 對不可合併的 PR 根本不觸發本 workflow。
       - name: 分支起點乾淨度（工作分支不得夾帶他票 commit；branch-ticket-check，LS-50）
-        if: startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')
+        if: startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/')
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
           bash scripts/gates/branch-ticket-check.sh --branch "$HEAD" --base "origin/$BASE" --pr-body "$RUNNER_TEMP/pr-body.txt"
@@ -141,15 +142,12 @@ jobs:
       # 呼叫同一支腳本，這裡是伺服器端兜底）。來源：LS-53／LS-56 兩個 agent 共用 scratchpad/pr-body.md 撞檔，
       # LS-53 的 gh pr edit 把 LS-56 的 body 貼上 PR #78——暫存檔命名規約在 repo 外無法機械驗，驗它要防的結果。
       # 同 LS-50 只在工作分支 head 執行：promote／back-merge 的 head 是保護分支，沒有「本票」可比。
-      # LS-140：同一支腳本再對全 body 逐行驗「申報可驗證」——含「已修」的行必帶 7–40 位 hex SHA；`--verify` 反查：
-      # SHA 須 `git cat-file -e` 且為 HEAD（PR merge ref）祖先（fetch-depth 0 已含 PR 全部 commit）。
-      # LS-513：待辦池申報與 Linear 反查已移除，這一步不再需要任何 secret。
       # LS-260（LS-96 池項 `c67b65ca` i3）：本步驟自己也補 `!cancelled()`——LS-256 只補了它**之後**的 14 步，
       # 這步仍被前三步（PR direction／branch naming／branch-ticket）連坐 skip。前三步是「PR 形狀本身」的
-      # gate，紅了代表 PR 不該存在，維持連坐；但它們紅的時候「body 檔頭段／申報是否可驗證」仍然驗得動，
+      # gate，紅了代表 PR 不該存在，維持連坐；但它們紅的時候「body 檔頭段」仍然驗得動，
       # 而且正是下一輪修 PR 時最需要先知道的事（LS-234 R7／R8 兩次都在這條連坐鏈上白跑一輪）。
-      - name: PR body 檔頭段含本票票號＋申報可驗證（pr-body-check，LS-63／LS-140）
-        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')) }}
+      - name: PR body 檔頭段含本票票號（pr-body-check，LS-63）
+        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/')) }}
         env:
           # LS-316 merge-review R1 M1：--verify 的 design-ref 分支反查段要讀 PR head 的 .pen 快照；本 job 簽出的是
           # refs/pull/N/merge（合併 commit），同 LS-127 的 .pen 三支 gate 一樣要傳 PR head sha 避開 base 側並行變更混入。
@@ -160,7 +158,7 @@ jobs:
 
       # LS-256（LS-96 池項 010d927d(1)）：從這一步起到 job 結尾的每個 gate step 都帶 `!cancelled()`——GitHub Actions 的
       # step 預設只在前面全綠時跑，上面的 pr-body-check 一紅（body 文案問題），後面 14 支彼此獨立的 gate（evidence-path／
-      # design-asset-size／brand-skill／agent-tools／privacy-manifest／ax-launch／qa-driver-gate／error-codes／tracked-ignored／
+      # design-asset-size／agent-tools／privacy-manifest／ax-launch／qa-driver-gate／error-codes／tracked-ignored／
       # Migration rules／Design gate／.pen 三支）全部 skipped，head 的 .pen 收據在 CI 從未驗過（LS-234 R7／R8 兩次）。
       # 沿 LS-207 R2（fd783f6c I2）的 `!cancelled()` 而非 `always()`：job 被取消（撞 timeout-minutes）時不硬跑；
       # 各 step 原本的事件／分支條件保留在 `&& (…)` 內，失敗仍各自紅（step 級 conclusion 不變，job 仍 failed）。
@@ -190,13 +188,13 @@ jobs:
       # （migration-breaking-check／breaking-section-check）、「migration 版本號撞號」（migration-version-check，LS-70）、
       # 「分支不夾帶他票 commit／push 前無合併衝突」
       # （branch-ticket-check／merge-conflict-check）、「PR body 檔頭段含本票票號」（pr-body-check）與
-      # 「審查取證不進版控」（evidence-path-check）與「品牌 skill 接線」（brand-skill-check，LS-30）與「push 目標 ref 分類：
+      # 「審查取證不進版控」（evidence-path-check）與「push 目標 ref 分類：
       # 刪除／tag 早退、test／main 只准 promote.sh FF」（push-ref-check，LS-85）與「agent 定義 tools: 白名單含必要工具」
       # （agent-tools-check，LS-87）與「PreToolUse H1-H3 fail-closed 分派」（pretool，LS-88）與「已併入 base 的 migration
       # 檔不可變」（migration-immutable-check，LS-80）與「≥44pt 點擊目標 gate 腳本本身」（tap-target-check，LS-95）與
       # 「Features 畫面覆蓋對帳」（tap-target-registry-check，LS-95 M1）與「UI 測試觸發判定：LittleSprout/**/*.swift
       # 或 LittleSproutUITests/** 即跑、純 supabase/／docs/／scripts/ 略過」（ui-test-trigger，LS-137）的偵測不退化
-      # （前饋必有反饋，對 gate 本身也適用）。集中在同一個 step，維持「一個地方跑所有 gate 自測」。
+      # 。集中在同一個 step，維持「一個地方跑所有 gate 自測」。
       #
       # LS-95 merge-review R1 B2：tap-target-check.test.sh 原本只有腳本本體、沒有接進這裡——
       # COLLABORATION §7 宣稱「自測掛 CI rules job」但實際沒掛，兩條刻意寫的 mutation-style
@@ -206,7 +204,7 @@ jobs:
       # R2（merge-review R1 fd783f6c I2）：用 `!cancelled()` 而非 `always()`——`always()` 連 job 被取消（例如撞
       # timeout-minutes）也會硬跑，等於逾時取消後還讓這步再跑一輪自測，浪費時間又不會有結果；`!cancelled()`
       # 涵蓋「前面步驟失敗但 job 沒被取消」這個真正要解的情境，job 被取消時就不跑。
-      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／brand-skill-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／large-file-read-guard／fork-guard／gh-marker-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／ci-path-scope／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／handoff-evidence-check／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-dup-helper-check／pipefail-grep-q-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
+      - name: Gate 腳本自測（destructive-approval-check／approval-comment-check／api-contract-check／error-codes-check／migration-breaking-check／migration-version-check／migration-immutable-check／breaking-section-check／branch-ticket-check／merge-conflict-check／conflict-marker-check／pr-body-check／report-cite-check／evidence-path-check／push-ref-check／agent-tools-check／selftest-helpers／list-ipad-tests／pick-ipad-runtime／detect-simulator／push-gate／stale-xcodebuild-check／pretool／main-checkout-guard／fork-guard／gh-marker-guard／tap-target-check／tap-target-registry-check／android-tap-target-registry-check／ui-test-trigger／ui-test-shards／ci-cache-check／ci-path-scope／design-landing-check／design-evidence-check／design-notes-check／design-identity-header-check／design-ref-check／ci-head-sha-check／design-asset-size-check／prod-push-guard／overflow-scan／pen-snapshot-dump／pen-bounds-probe／privacy-manifest-check／db-reset-retry／ax-launch-check／qa-driver-gate-check／selftest-wiring-check／uitest-wait-check／food-sticker-crop／food-sticker-size-check）
         if: ${{ !cancelled() }}
         run: |
           # LS-54 N5：每支各收各的 rc、最後一起 exit——run: 預設 bash -e 會在第一支紅時
@@ -227,7 +225,6 @@ jobs:
           bash scripts/gates/pr-body-check.test.sh || rc=1
           bash scripts/gates/report-cite-check.test.sh || rc=1
           bash scripts/gates/evidence-path-check.test.sh || rc=1
-          bash scripts/gates/brand-skill-check.test.sh || rc=1
           bash scripts/gates/push-ref-check.test.sh || rc=1
           bash scripts/gates/agent-tools-check.test.sh || rc=1
           # LS-301：自測共用助手庫自己的自測（has()／expect_exit()／expect_has()／expect_not_has() 正負樣本＋
@@ -290,9 +287,6 @@ jobs:
           bash scripts/hooks/pretool.test.sh || rc=1
           # LS-154：主 checkout 禁寫 hook（W1–W5 正負樣本＋開關＋fail-closed＋mutation；臨時 repo fixture）
           bash scripts/hooks/main-checkout-guard.test.sh || rc=1
-          # LS-239 範圍 2（LS-513 縮為只剩 tasks/*.output）：擋 orchestrator（主 session）以 Read／Bash 無界讀取
-          # tasks/*.output（正負樣本＋fail-closed 三種＋mutation：拿掉有界判斷／身分判斷；另釘大檔無 limit 放行）
-          bash scripts/hooks/large-file-read-guard.test.sh || rc=1
           # LS-254：擋 worker agent（非主 session）派 subagent_type: fork（四格＋壞 JSON／stdin 空／python3 缺席／
           # 身分不明 fail-open＋settings.json 接線＋mutation：拿掉身分判斷／拿掉 subagent_type 比對）
           bash scripts/hooks/fork-guard.test.sh || rc=1
@@ -307,8 +301,6 @@ jobs:
           # LS-477：擋 adb kill-server／無 -s 的 adb emu kill／刪非本票的 AVD（正負樣本＋fail-open＋settings.json 接線極性＋mutation）
           bash scripts/gates/emu-all-guard.test.sh || rc=1
           bash scripts/gates/privacy-manifest-check.test.sh || rc=1
-          # LS-211：handoff「已驗證」逐項證據 gate 自測（正負樣本＋兩個真實 QA comment 樣本＋mutation）
-          bash scripts/gates/handoff-evidence-check.test.sh || rc=1
           # LS-211 範圍 7：AX 字級啟動參數 gate 自測（launchEnvironment 設 UIPreferredContentSizeCategoryName 不生效）
           bash scripts/gates/ax-launch-check.test.sh || rc=1
           # LS-232：QADriver 全屏 gate 對帳自測（正負樣本＋mutation：拿掉 QA-GATE-HANDLED 標記轉紅＋
@@ -318,12 +310,6 @@ jobs:
           # LS-267（LS-96 池項 `c0d883e1`）：自測清單對帳 gate 自己的自測（夾具正負樣本＋allowlist＋
           # 「註解提及不算掛」＋對真 ci.yml 的 mutation：拿掉 qa-e2e.test.sh 那一行即紅）
           bash scripts/gates/selftest-wiring-check.test.sh || rc=1
-          # LS-267（LS-96 池項 `c8215a9e`）：UITest 跨檔重複 private func 偵測自己的自測（夾具正負樣本＋
-          # 兩個 mutation：拿掉去空白正規化／門檻退成 ≥1）
-          bash scripts/gates/uitest-dup-helper-check.test.sh || rc=1
-          # LS-270（LS-96 池項 `d4c1add5`／`e850cb7f`(3)）：`pipefail` ＋ `| grep -q` 偵測自己的自測（夾具正負
-          # 各一——票文指定的 mutation 就是「拿掉 set -o pipefail → 無 ⚠」；另含純註解行不算／非 *.test.sh 不掃）
-          bash scripts/gates/pipefail-grep-q-check.test.sh || rc=1
           # LS-458（池 P1 `e0f65a8f`／`f608d582`／`def25a8f`）：UITest 等待紀律 gate 自己的自測（夾具正負樣本＋修前原文
           # 回歸樣本＋allowlist 棘輪＋五組 mutation：拿掉規則 i／lookback func 下限／註解剔除／棘輪／行內標記各一）
           bash scripts/gates/uitest-wait-check.test.sh || rc=1
@@ -358,31 +344,6 @@ jobs:
       - name: UITest 等待紀律（uitest-wait-check，LS-458）
         if: ${{ !cancelled() }}
         run: bash scripts/gates/uitest-wait-check.sh
-
-      # LS-267（LS-96 池項 `c8215a9e`；LS-263 收尾 lesson review）：5 個 UITest 檔曾累積 8 份 byte-identical
-      # 的 `waitForHittable`／`waitForNonExistence` 複本，直到肉眼才抓到。這支把「跨檔重複 private func 本體」
-      # 變成 CI log 裡看得見的一行——**informational、一律 exit 0 不擋**：要不要抽共用 helper 是人的判斷，
-      # 不製造「為了讓 gate 綠而硬抽共用工具」的壓力。
-      - name: UITest 重複 helper 偵測（uitest-dup-helper-check，LS-267，informational 不擋）
-        if: ${{ !cancelled() }}
-        run: bash scripts/gates/uitest-dup-helper-check.sh
-
-      # LS-270（LS-96 池項 `d4c1add5`／`e850cb7f`(3)）：`set -o pipefail` ＋ `<上游> | grep -q` 在 GNU grep 上
-      # 是「命中即退出 → 上游 SIGPIPE → 管線 141」，上游輸出超過 Linux pipe buffer（≈64 KB）就會紅，而 macOS 的
-      # BSD grep 讀完才退出、本機永遠綠（LS-267 head `c360589` 的 rules job 20 次紅 14 次）。這支把「用了這個構造」
-      # 變成 CI log 裡看得見的一行——**informational、一律 exit 0 不擋**：輸入多大靜態測不出來，全 repo 現存四百多處
-      # 都在門檻內，擋下來只會逼人把安全的寫法改成更囉嗦的版本（同 uitest-dup-helper-check 的取捨）。
-      - name: pipefail ＋ grep -q 管線偵測（pipefail-grep-q-check，LS-270，informational 不擋）
-        if: ${{ !cancelled() }}
-        run: bash scripts/gates/pipefail-grep-q-check.sh
-
-      # LS-30：品牌 skill 接線——前饋是 ui-designer／visual-reviewer 定義「開工先載入 little-sprout-brand」，載入動作
-      # 發生在 subagent 內部、repo 側驗不到；這裡驗它的前提：.claude/skills/little-sprout-brand/SKILL.md 存在且
-      # frontmatter name／description 齊、SKILL.md 引用的 references/*.md 都在、兩份 agent 定義仍含必載指示。
-      # 純檔案比對、不依賴 PR body，所有 PR 都跑（同 secrets 掃描／tracked-ignored）。
-      - name: 品牌 skill 接線（brand-skill-check，LS-30）
-        if: ${{ !cancelled() }}
-        run: bash scripts/gates/brand-skill-check.sh
 
       # LS-87 R3 F2：agent 定義 tools: 白名單——qa／merge-reviewer「裁決必貼 status」與讀票寫 comment（gh）都靠 Bash、
       # qa 視覺驗收對設計稿路徑靠 pencil get_app_state、ui-designer／visual-reviewer 靠 pencil execute；白名單是窮舉的，漏列即
@@ -494,8 +455,6 @@ jobs:
           bash scripts/ops/ticket-query.test.sh || rc=1
           # LS-513：晨報事實收集腳本（取代模型收集員）：假 gh＋合成 repo 驗視窗過濾／【待裁】逐字摘／CI 彙總／gh 失敗不中止
           bash scripts/ops/morning-report-facts.test.sh || rc=1
-          # LS-351 範圍 2：gate 30 天攔截盤點（stub gh＋合成 repo；含 mutation）
-          bash scripts/ops/gate-usage-report.test.sh || rc=1
           bash scripts/ops/cleanup-merged.test.sh || rc=1
           bash scripts/ops/release-version.test.sh || rc=1
           # LS-235：正式站 purge-storage 排程健康度巡檢腳本自測（全 fixture 化，不連線任何真正的 Supabase 專案）
@@ -563,7 +522,7 @@ jobs:
       # PR #10 promote 實測撞過 Design gate）。secrets 掃描沒有這個問題
       # （掃描本身不依賴 PR body 標記），維持對全部 PR 執行。
       - name: Migration rules
-        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')) }}
+        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/')) }}
         run: |
           base_sha=$(git merge-base "origin/$BASE" HEAD)
           mig=$(git diff --name-only "$base_sha"...HEAD -- supabase/migrations/ || true)
@@ -621,7 +580,7 @@ jobs:
           fi
 
       - name: Design gate（新增 SwiftUI View 需附設計稿標記）
-        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')) }}
+        if: ${{ !cancelled() && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/')) }}
         env:
           # LS-316 merge-review R1 M1：design-ref-check 讀 PR head 的 .pen 快照（LS-127 merge-ref 誤讀同型）。
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -675,16 +634,17 @@ jobs:
       # .pen 偵測與 gate 都用 merge-base(origin/$BASE, head.sha)..head.sha；fetch-depth: 0 已含 PR head（合併 commit 的第二親，
       # ^1 是 base tip——所以從 HEAD --first-parent 走下去是 base 側，不是解法）。
       - name: .pen 掃描收據 gate（LS-68）
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/'))) }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/'))) }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           base_sha=$(git merge-base "origin/$BASE" "$HEAD_SHA")
           pens=$(git -c core.quotePath=false diff --name-only --diff-filter=ACM "$base_sha"..."$HEAD_SHA" -- '*.pen' || true)
           if [ -n "$pens" ]; then
-            ticket=$(printf '%s' "$HEAD" | sed -nE 's#^(feature|fix|hotfix)/(LS-[1-9][0-9]*)-[a-z0-9][a-z0-9-]*$#\2#p')
+            source scripts/gates/lib/branch-ticket.sh
+            ticket=$(branch_ticket "$HEAD" "origin/$BASE" "$HEAD_SHA" || true)
             if [ -z "$ticket" ]; then
-              echo "::error::「$HEAD」不是 (feature|fix|hotfix)/LS-<n>-<slug> 分支，無法判定掃描收據票號"
+              echo "::error::「$HEAD」判不出票號（分支名或 commit 都沒有 LS-<n>），無法判定掃描收據票號"
               exit 1
             fi
             while IFS= read -r p; do
@@ -696,7 +656,7 @@ jobs:
       # head 已無）的 id 若仍被 Notes 現在式引用即紅，同子句帶沿革標記者放行（design-notes-check.sh 檔頭）。觸發條件同上一
       # step（.pen 有變更的 feature|fix|hotfix PR；同樣以 PR head sha 為終點，LS-127）；不需票號。
       - name: .pen Notes 節點 id gate（LS-168）
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/'))) }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/'))) }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -712,7 +672,7 @@ jobs:
       # design-notes-check.sh 既有的署名 NBSP 檢查只掃那兩個元件，掃不到板自己的年齡節點（LS-96 池項
       # `285d3310`，來源 LS-252 VR R2/R3：9 個年齡字串因此漏網、靠人工 hex dump 才抓到）。觸發條件同上一 step。
       - name: .pen Identity Header 年齡 NBSP gate（LS-309）
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/'))) }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.head_ref, 'claude/'))) }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
