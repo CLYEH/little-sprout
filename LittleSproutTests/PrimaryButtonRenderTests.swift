@@ -78,7 +78,29 @@ final class PrimaryButtonRenderTests: XCTestCase {
         )
     }
 
+    // MARK: - 放不下一行要換行（LS-697）
+
+    /// 窄欄、AX5、外面只給 52pt 的高度提案（iPad 三岔路同欄其他文字都 `fixedSize` 時的情況）：共用鈕要長成
+    /// 兩行，不可截成一行。兩行＝字高約 57×2＋上下內距 16×2≈146pt。
+    func test_primaryButton_narrowAndSqueezed_wrapsToTwoLines() throws {
+        let height = try squeezedHeight(PrimaryButton(title: "輸入邀請碼", action: {}), width: 262)
+        XCTAssertGreaterThanOrEqual(height, 140, "主鈕放不下一行時要換行長高；實測 \(height)pt＝字被截成一行")
+    }
+
+    func test_secondaryButton_narrowAndSqueezed_wrapsToTwoLines() throws {
+        let height = try squeezedHeight(SecondaryButton(title: "我要自己建立家庭", action: {}), width: 294)
+        XCTAssertGreaterThanOrEqual(height, 140, "次鈕放不下一行時要換行長高；實測 \(height)pt＝字被截成一行")
+    }
+
     // MARK: - 渲染
+
+    private func squeezedHeight(_ view: some View, width: CGFloat) throws -> CGFloat {
+        let renderer = ImageRenderer(content: view.environment(\.dynamicTypeSize, .accessibility5))
+        renderer.proposedSize = ProposedViewSize(width: width, height: PrimaryButton.minHeight)
+        renderer.scale = Self.renderScale
+        let image = try XCTUnwrap(renderer.cgImage, "ImageRenderer 沒有產出影像")
+        return CGFloat(image.height) / Self.renderScale
+    }
 
     private func renderedHeight(_ size: DynamicTypeSize) throws -> CGFloat {
         try renderedHeight(of: PrimaryButton(icon: "paperplane", title: "寄送驗證碼", action: {}), size)

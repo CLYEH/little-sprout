@@ -100,6 +100,7 @@ struct TransferOwnershipSheet: View {
     let member: FamilyMember
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: AppSpacing.block) {
@@ -128,14 +129,15 @@ struct TransferOwnershipSheet: View {
                     loadingTitle: "正在轉移…",
                     action: confirm
                 )
-                .frame(minHeight: 48)
+                // LS-697：不要在外層再套 `minHeight`——高度被壓時它回報的比按鈕實際矮，主鈕會蓋住上下。
                 cancelButton
             }
         }
         .padding(.horizontal, AppSpacing.screenPad)
         .padding(.top, AppSpacing.block)
         .padding(.bottom, AppSpacing.section)
-        .presentationDetents([.medium])
+        // LS-697：主鈕在大字級換兩行，半屏放不下（SE 的「取消」會掉到畫面外）。
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
         .onAppear { familyStore.resetMemberActionState() }
     }
 

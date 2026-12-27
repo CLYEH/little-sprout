@@ -60,6 +60,7 @@ extension TapTargetGateHarness {
 struct ForkViewSignOutHost: View {
     var showsLookupFailed = false
     @State private var authStore = ForkViewSignOutHost.makeAuthStore()
+    @State private var familyStore = ForkViewSignOutHost.makeFamilyStore()
     @State private var pendingInviteCode: String?
 
     var body: some View {
@@ -73,12 +74,21 @@ struct ForkViewSignOutHost: View {
             )
         } else {
             ForkView(
-                authStore: authStore, familyStore: .preview(), childrenStore: .preview(),
+                authStore: authStore, familyStore: familyStore, childrenStore: .preview(),
                 timelineStore: .preview(), albumsStore: .preview(), eulaStore: .preview(shouldPresent: false),
                 accountAPIClient: PreviewAccountAPIClient(), resumer: .preview(),
                 pendingInviteCode: $pendingInviteCode
             )
         }
+    }
+
+    /// `-LSEntryForkSuspended YES`：帳號停權時的三岔路（底部多「登出／刪除帳號」，LS-697）。
+    private static func makeFamilyStore() -> FamilyStore {
+        let store = FamilyStore.preview()
+        if UserDefaults.standard.bool(forKey: "LSEntryForkSuspended") {
+            store.seedSuspendedForPreview()
+        }
+        return store
     }
 
     private static func makeAuthStore() -> AuthStore {

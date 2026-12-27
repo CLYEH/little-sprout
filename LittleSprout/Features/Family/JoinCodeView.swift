@@ -15,10 +15,14 @@ struct JoinCodeView: View {
     @State private var earlySubmitCount = 0
 
     private static let codeSectionID = "joinCode.codeSection"
+    private static let codeFieldID = "joinCode.codeField"
     @State private var pasteFeedback: String?
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
     @State private var pasteFeedbackTask: Task<Void, Never>?
+    @State private var isKeyboardUp = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     init(familyStore: FamilyStore, path: Binding<[FamilyOnboardingRoute]>, initialCode: String = "") {
         self.familyStore = familyStore
@@ -37,6 +41,12 @@ struct JoinCodeView: View {
 
     private var remainingCount: Int { max(0, 6 - code.count) }
 
+    /// 鍵盤開著時內容區只剩半屏，貼上鈕會整顆落在釘底鈕後面（LS-697）——改跟主鈕一起釘在鍵盤上方。
+    /// 更大的字級與 iPhone 橫向放不下兩顆鈕加邀請碼欄，維持原位跟著內容捲。
+    private var pinsPasteSection: Bool {
+        isKeyboardUp && verticalSizeClass != .compact && dynamicTypeSize <= .accessibility3
+    }
+
     var body: some View {
         ScrollViewReader { scroller in
             form
@@ -45,6 +55,19 @@ struct JoinCodeView: View {
                     guard isError else { return }
                     scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
                     AccessibilityNotification.Announcement(errorHeadline).post()
+                }
+                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來——
+                // 釘上去後可視區變矮，大字級不捲欄位會被蓋住。
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isKeyboardUp = true
+                        scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+                    }
+                }
+                // 貼上失敗的提示讓釘底帶更高：只捲到欄位本身（不含下方說明），欄位才不會被蓋住。
+                .onChange(of: pasteFeedback) { _, feedback in
+                    guard feedback != nil, pinsPasteSection else { return }
+                    withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(Self.codeFieldID, anchor: .bottom) }
                 }
         }
     }
@@ -58,8 +81,10 @@ struct JoinCodeView: View {
                     .padding(.top, AppSpacing.section)
                 detailSection
                     .padding(.top, AppSpacing.section)
-                pasteSection
-                    .padding(.top, AppSpacing.section)
+                if !pinsPasteSection {
+                    pasteSection
+                        .padding(.top, AppSpacing.section)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, AppSpacing.entryPad)
@@ -69,8 +94,16 @@ struct JoinCodeView: View {
         }
         // 主要動作固定在鍵盤上方（同 Email／OTP）；ScrollView 已自帶鍵盤 inset，不要再手動補鍵盤高度（LS-109）。
         .safeAreaInset(edge: .bottom) {
-            primaryAction
-                .entryBottomBar()
+            VStack(spacing: AppSpacing.label) {
+                if pinsPasteSection {
+                    pasteSection
+                }
+                primaryAction
+            }
+            .entryBottomBar()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardUp = false
         }
         .entryBackHeader()
         .appBackground()
@@ -88,6 +121,7 @@ struct JoinCodeView: View {
     private var codeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
             InviteCodeField(code: $code, isError: phase.isError)
+                .id(Self.codeFieldID)
             if phase.isError {
                 errorRow
             } else {
@@ -241,6 +275,15 @@ struct JoinCodeView: View {
         }
     }
 
+    private static var pasteFeedbackSeconds: Double {
+        #if DEBUG
+        // `-LSEntryPasteFeedbackSeconds <秒>`：UITest 量「提示還在時的版面」，3 秒不夠慢機器量完。
+        let override = UserDefaults.standard.double(forKey: "LSEntryPasteFeedbackSeconds")
+        if override > 0 { return override }
+        #endif
+        return 3
+    }
+
     private func pasteFromClipboard() {
         guard let text = UIPasteboard.general.string, let parsed = InviteCodeParser.extractCode(from: text) else {
             showPasteFeedback("剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。")
@@ -256,7 +299,7 @@ struct JoinCodeView: View {
         pasteFeedback = message
         guard message != nil else { return }
         pasteFeedbackTask = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(Self.pasteFeedbackSeconds))
             guard !Task.isCancelled else { return }
             pasteFeedback = nil
         }
