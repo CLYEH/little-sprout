@@ -9,6 +9,11 @@ struct InviteCodeField: View {
     @Binding var code: String
     var isError: Bool
     var cellCount: Int = 6
+    /// 白框的高度。呼叫端要判斷可視區放不放得下白框時用（LS-697）。
+    var onInputHeightChange: (CGFloat) -> Void = { _ in }
+
+    /// 白框本身（不含上面的「邀請碼」標題），給 `ScrollViewReader` 捲動用。
+    static let inputID = "inviteCodeField.input"
 
     @State private var isFocused = false
 
@@ -19,6 +24,8 @@ struct InviteCodeField: View {
                 .foregroundStyle(Color.lsTextPrimary)
                 .accessibilityHidden(true)
             input
+                .id(Self.inputID)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onInputHeightChange($0) }
         }
     }
 
