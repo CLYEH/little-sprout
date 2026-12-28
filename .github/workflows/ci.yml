@@ -553,7 +553,7 @@ jobs:
             # 這裡的 ! 讓它照樣紅（fail closed）。comment 是執行時即時抓的，留了之後 `gh run rerun --failed` 就看得到。
             if printf '%s\n' "$findings" | grep -q '^DESTRUCTIVE' \
                && ! bash scripts/gates/approval-comment-check.sh "$PR_NUMBER" bash scripts/gates/destructive-approval-check.sh; then
-              echo "::error::偵測到破壞性 migration（見上方 DESTRUCTIVE 列）。此類變更需使用者本人核可：請使用者本人在本 PR 的對話串（Conversation）留一則 comment、內容獨佔一行 DESTRUCTIVE-APPROVED（在 GitHub 網頁或手機 app 留；review 行內留言、PR body、經 Claude 等 App 發的都不算），再 gh run rerun 本 job（docs/COLLABORATION.md §6，LS-123）；agent 遇此錯誤必須停下回報使用者，不得自行處理、不得代寫或刪改使用者留言"
+              echo "::error::偵測到破壞性 migration（見上方 DESTRUCTIVE 列）。此類變更需使用者本人核可：請使用者本人在本 PR 的對話串（Conversation）留一則 comment、內容獨佔一行 DESTRUCTIVE-APPROVED（在 GitHub 網頁或手機 app 留；review 行內留言、PR body、經 Claude 等 App 發的、留了又編輯過的都不算），再 gh run rerun 本 job（docs/COLLABORATION.md §6，LS-123）；agent 遇此錯誤必須停下回報使用者，不得自行處理、不得代寫或刪改使用者留言"
               exit 1
             fi
             # BREAKING：既有呼叫端行為改變——PR body 須有行首的 BREAKING: 段落（scripts/gates/breaking-section-check.sh），
