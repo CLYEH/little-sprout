@@ -38,6 +38,10 @@ printf '%s\n' "$*" >> "${GH_STUB_LOG:?}"
 expr=; ep=
 while [ $# -gt 0 ]; do case "$1" in --jq) expr=$2; shift ;; repos/*) ep=$1 ;; esac; shift; done
 case "$ep" in
+  */rerun-failed-jobs)
+    [ "${GH_STUB_FAIL_RERUN:-0}" = 1 ] && { echo "gh: HTTP 403 (stub)" >&2; exit 1; }
+    cp "${GH_STUB_GATE_AFTER:?}" "${GH_STUB_GATE_JSON:?}"; exit 0 ;;
+  *check_name=release-gate*) src=${GH_STUB_GATE_JSON:?} ;;
   */status)
     [ "${GH_STUB_FAIL_STATUS:-0}" = 1 ] && { echo "gh: HTTP 500 (stub)" >&2; exit 1; }
     src=${GH_STUB_STATUS_JSON:?} ;;
@@ -50,6 +54,14 @@ if [ -n "$expr" ]; then jq -r "$expr" "$src"; else cat "$src"; fi
 EOF
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" GH_STUB_LOG="$work/gh.log" GH_STUB_JSON="$work/runs.json" GH_STUB_STATUS_JSON="$work/status.json" GH_STUB_COMMENTS_DIR="$work/comments"
+export GH_STUB_GATE_JSON="$work/gate.json" GH_STUB_GATE_AFTER="$work/gate-after.json"
+printf '#!/bin/bash\n' > "$work/bin/sleep"; chmod +x "$work/bin/sleep"
+# gate <檔> <id:status:conclusion[:app_id]>…：release-gate 的 check-runs 罐頭；不給筆數＝沒有這個檢查
+gate() {
+  local f=$1; shift
+  printf '%s\n' "$@" | jq -R 'select(. != "") | split(":") | {id: (.[0] | tonumber), name: "release-gate", status: .[1], conclusion: (if .[2] == "null" then null else .[2] end), app: {id: ((.[3] // "15368") | tonumber)}, details_url: "https://github.com/o/r/actions/runs/77/job/\(.[0])"}' | jq -s '{check_runs: .}' > "$f"
+}
+gate "$GH_STUB_GATE_JSON" 1:completed:success; gate "$GH_STUB_GATE_AFTER" 2:completed:success
 mkdir -p "$GH_STUB_COMMENTS_DIR"; echo "[]" > "$GH_STUB_COMMENTS_DIR/empty.json"
 # runs <name:status:conclusion[:app_id]>…：產生 check-runs 罐頭 JSON，id 依序遞增（越後面越新）；conclusion 寫 null 即 JSON null；
 # app_id 省略＝15368（GitHub Actions）
@@ -416,7 +428,45 @@ g -C "$seed" push -q origin "${dev3}:refs/heads/main"
 reset_logs; expect 1 '⑳ test→main 沒有 qa → exit 1' "Verdict: qa <success|failure> ${dev4}" test main
 no_push '⑳ qa 缺不推'
 jq --arg s "$dev4" '. + [{id: 9, author_association: "OWNER", created_at: "2030-01-01T00:00:00Z", html_url: "x", body: "Verdict: qa success \($s)"}]' "$GH_STUB_COMMENTS_DIR/p2.json" > "$work/c" && mv "$work/c" "$GH_STUB_COMMENTS_DIR/p2.json"
-reset_logs; expect 0 '⑳ qa 留言 success → test→main exit 0' '已晉升 main' test main
+reset_logs; gate "$GH_STUB_GATE_JSON" 1:completed:failure; gate "$GH_STUB_GATE_AFTER" 1:completed:failure 2:completed:failure
+expect 1 '㉑ release-gate 重跑後仍紅 → exit 1' 'release-gate 是 failure' test main
+no_push '㉑ release-gate 紅不推'
+gate "$GH_STUB_GATE_JSON"
+reset_logs; expect 1 '㉑ 沒有 release-gate → exit 1' '沒有 release-gate 檢查' test main
+no_push '㉑ 沒有 release-gate 不推'
+gate "$GH_STUB_GATE_JSON" 1:completed:success:999
+reset_logs; expect 1 '㉑ 別的 app 貼的 release-gate 不算' '沒有 release-gate 檢查' test main
+gate "$GH_STUB_GATE_JSON" 1:completed:failure; gate "$GH_STUB_GATE_AFTER" 1:completed:failure
+reset_logs; expect 1 '㉑ 重跑後等不到新的一筆 → 逾時 exit 1，不拿舊的當結果' '超過 10 分鐘' test main
+no_push '㉑ 逾時不推'
+gate "$GH_STUB_GATE_AFTER" 1:completed:failure 2:in_progress:null
+reset_logs; expect 1 '㉑ 重跑一直沒跑完 → 逾時 exit 1' '超過 10 分鐘' test main
+gate "$GH_STUB_GATE_JSON" 1:completed:failure
+reset_logs
+out="$(cd "$repo" && GH_STUB_FAIL_RERUN=1 bash "$promote" test main 2>&1)"; is '㉑ 重跑被拒 → exit 1' "$?" 1
+no_push '㉑ 重跑被拒不推'
+gate "$GH_STUB_GATE_AFTER" 1:completed:failure 2:completed:success
+reset_logs; expect 0 '⑳㉑ qa 留言 success、release-gate 重跑變綠 → test→main exit 0' '已晉升 main' test main
+has '㉑ 重跑的是該檢查所屬的 run' "$(cat "$GH_STUB_LOG")" 'actions/runs/77/rerun-failed-jobs'
+
+# ---- ㉒ release-verdicts.sh 單獨用（hotfix PR head）：兩個結論都要，且只看 head ----
+rv() { ( cd "$repo" && bash "${root}/scripts/ops/release-verdicts.sh" "$@" 2>&1 ); }
+g -C "$repo" fetch -q; no_comments
+comments 1 "OWNER|$T1|Verdict: merge-review success ${dev5}"
+out=$(rv --qa "$dev5"); is '㉒ 只有審查 → exit 1' "$?" 1; has '㉒ 說缺 qa' "$out" 'qa: 缺'
+comments 1 "OWNER|$T1|Verdict: qa success ${dev5}"
+out=$(rv --qa "$dev5"); is '㉒ 只有 QA → exit 1' "$?" 1; has '㉒ 說缺審查' "$out" 'merge-review: 缺'
+comments 1 "OWNER|$T1|Verdict: merge-review success ${dev5}" "OWNER|$T1|Verdict: qa success ${dev5}"
+out=$(rv --qa "$dev5"); is '㉒ 兩個都有 → exit 0' "$?" 0
+out=$(rv --range "$base" --qa "$dev5"); is '㉒ 同一個 SHA 用 --range → 範圍內其他 PR 沒審仍擋' "$?" 1
+g -C "$seed" push -q -f origin "${dev3}:refs/heads/main" "${dev5}:refs/heads/test"; g -C "$repo" fetch -q
+out=$(rv --main "$dev5"); is '㉒ --main：SHA 已在 test 上 → 逐一核對，PR 4 沒審就擋' "$?" 1; has '㉒ --main 點名 PR 4' "$out" "${head4}"
+g -C "$seed" checkout -q -b hotfix/LS-6-x "$dev3"; echo h > "$seed/h.txt"; g -C "$seed" add -A; g -C "$seed" commit -qm 'fix: LS-6 a'; echo i > "$seed/h.txt"; g -C "$seed" commit -qam 'fix: LS-6 b'
+hot=$(g -C "$seed" rev-parse HEAD); g -C "$seed" push -q origin hotfix/LS-6-x; g -C "$repo" fetch -q
+comments 1 "OWNER|$T1|Verdict: merge-review success ${hot}"
+out=$(rv --main "$hot"); is '㉒ --main：hotfix 只有審查 → exit 1' "$?" 1; has '㉒ --main 要 qa' "$out" 'qa: 缺'
+comments 1 "OWNER|$T1|Verdict: merge-review success ${hot}" "OWNER|$T1|Verdict: qa success ${hot}"
+out=$(rv --main "$hot"); is '㉒ --main：hotfix head 兩個都過 → exit 0（不要求每個 commit 都審）' "$?" 0
 
 if [ "$fail" -ne 0 ]; then
   echo "✗ promote 自測失敗" >&2

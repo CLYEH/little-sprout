@@ -33,7 +33,7 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 | `main` | 正式發佈來源 | `promote.sh test main`；或 `hotfix/*`、`revert-*` 的 PR |
 | `test` | QA 驗收 | 只有 `promote.sh development test` |
 | `development` | 整合 | 工作分支的 PR；hotfix 之後的 back-merge PR |
-| `feature/*`、`fix/*`、`claude/*` | 工作 | 從 `development` 切 |
+| `feature/*`、`fix/*` | 工作 | 從 `development` 切 |
 | `hotfix/*` | 正式站急修，或擋住在飛工作的 harness 修正 | 從 `main` 切，PR 回 `main`，body 要有 `Hotfix-reason:` 行 |
 
 **晉升**：`bash scripts/ops/promote.sh <from> <to>` 檢查 fast-forward、必要 check、審查與 QA 結論後推 SHA；要連 CI 一起跟用 `promote-follow.sh`。不手動推 `test`／`main`。三條分支保持祖先鏈，分支保護在 GitHub 端強制（admin 也擋）、禁 force-push。CI 在保護分支上 flaky 紅就 `gh run rerun <run-id> --failed`。
@@ -44,10 +44,12 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 ```
 
-- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip，由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
+- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip（hotfix 寫 PR head），由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
 - 只認 repo owner 的留言（repo 是公開的）。查一個 SHA 的結論：`bash scripts/ops/verdict-read.sh <merge-review|qa> <sha>`。
 - `promote.sh` 自動核對晉升範圍內每個 PR merge：PR head 審查通過，而且 merge 沒有夾帶內容；`test`→`main` 另外要 `qa`。
-- GitHub 不會擋沒審過的 PR 併入，所以併入前自己確認審查通過、head 沒有再前進。
+- 上 `main` 由 GitHub 再擋一次：必要檢查 `release-gate` 用同一套判定，審查和 QA 都通過才綠。推上 `test` 時會先紅一次（還沒 QA，正常），`promote.sh test main` 會重跑它。
+- hotfix／revert PR 進 `main` 也要 `release-gate`：PR head 要有 `merge-review` 和 `qa` 兩個 success，補上留言後重跑那個檢查（`gh api -X POST repos/{owner}/{repo}/actions/runs/<run-id>/rerun-failed-jobs`）。
+- GitHub 不會擋沒審過的 PR 併入 `development`，所以併入前自己確認審查通過、head 沒有再前進。
 - commit status（`post-status.sh`）是選用的：雲端沒有權限貼。在 Mac 上可以照貼，`qa-fail-rate.sh` 和晨報會讀。
 
 `bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]`（Mac）會等 CI、確認 PR head 審查通過後併入。
@@ -62,7 +64,7 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 
 ## 3. 命名與訊息
 
-- 分支 `feature|fix|hotfix/LS-<n>-<slug>`，或雲端的 `claude/<任意>`（票號取自分支上的 commit）。
+- 分支 `feature|fix|hotfix/LS-<n>-<slug>`，雲端 session 也一樣，動手前先開好。檢查仍接受 `claude/*`，只為了讓既有的 PR 走完。
 - Commit 第一行 `<type>(<scope>): LS-<n> <摘要>`，type 為 `feat|fix|chore|docs|refactor|test|perf|design`，scope 可省。內文寫為什麼。
 - 一條分支只帶一張票的 commit；刻意夾帶時，commit body 和 PR body 各寫一行 `Bundles: LS-<m>`。
 - PR body 第一段寫票號；新增畫面寫 `Design:` 與 .pen frame 名。`bash scripts/gates/pr-body-check.sh <body 檔> --branch <分支> --verify` 可先驗。CI rerun 用的是舊 body，改完 body 要再 push 或 close／reopen。
@@ -76,7 +78,7 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 | commit | 保護分支直接 commit、secrets、衝突標記、大型二進位、取證檔入庫、.pen 落地過舊、commit 第一行格式、SwiftLint |
 | push | 直推 `test`／`main`、票號不一致、與 target 衝突、migration 規則；有工具的機器再跑 lint、unit test、點擊目標、Android 檢查 |
 | PR（CI） | 上面大多再驗一次（有衝突的 PR 不會觸發 CI，先解衝突），加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據 |
-| 晉升到 `test`／`main` | 每個 PR 的 `merge-review` 結論；到 `main` 另要 `qa` 結論 |
+| 晉升到 `test`／`main` | 每個 PR 的 `merge-review` 結論；到 `main` 另要 `qa` 結論，並由 GitHub 的 `release-gate` 檢查強制 |
 
 工具不存在的環境（例如 Linux 沒有 Xcode），push gate 會略過該段並印 ⚠；CI 仍會擋。
 

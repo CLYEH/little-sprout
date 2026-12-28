@@ -63,6 +63,7 @@ EOF
 cat > "$work/verdict-read.sh" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$*" >> "${VERDICT_LOG:?}"
+[ "$1" = qa ] && exit "${VERDICT_QA_EXIT:-0}"
 exit "${VERDICT_EXIT:-0}"
 EOF
 chmod +x "$work/verdict-read.sh"
@@ -288,6 +289,8 @@ has '(d) 有呼叫 pr-body-check --branch main' "$(cat "$PR_BODY_CHECK_LOG")" '-
 has '(d) 有記 pr-body-check exit 2 不擋的說明' "$out" 'pr-body-check --branch main exit 2'
 has '(d) 有呼叫 gh pr merge 601 --merge（back-merge PR）' "$(cat "$GH_LOG")" 'pr merge 601 --merge'
 has '(d) 主 PR 505 也被 merge' "$(cat "$GH_LOG")" 'pr merge 505 --merge'
+has '(d) 進 main 另查 PR head 的 qa（LS-705）' "$(cat "$VERDICT_LOG")" 'qa eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+if grep -q '^qa ffff' "$VERDICT_LOG"; then echo '✗ (d) 進 development 的 back-merge 不該查 qa' >&2; fail=1; else echo '✓ (d) back-merge 不查 qa'; fi
 has '(d) back-merge 也查 main tip 的結論' "$(cat "$VERDICT_LOG")" 'merge-review ffffffffffffffffffffffffffffffffffffffff'
 has '(d) 摘要印 back-merge 完成' "$out" '✓ back-merge #601 → development'
 
@@ -301,6 +304,11 @@ if [ "$rc" -eq 0 ]; then echo "✓ (d2) 沿用既有 back-merge PR → exit 0"; 
 if grep -q '^pr create' "$GH_LOG"; then echo "✗ (d2) 不應重開 back-merge PR（應沿用 #602）" >&2; fail=1; else echo "✓ (d2) 不重開 back-merge PR"; fi
 has '(d2) 沿用 #602 併入' "$(cat "$GH_LOG")" 'pr merge 602 --merge'
 has '(d2) 摘要印沿用既有 PR' "$out" '沿用既有 back-merge PR #602'
+
+# ---- (d2) 進 main 但 qa 不通過 → exit 6、不併（LS-705）----
+reset_all
+out="$(VERDICT_QA_EXIT=1 GH_PR_VIEW_SEQUENCE="$v_clean" GH_PR_CHECKS_SEQUENCE="$c_pass" bash "$script" 291 2>&1)"; rc=$?
+if [ "$rc" -eq 6 ] && ! grep -q '^pr merge' "$GH_LOG"; then echo '✓ (d2) 進 main、qa 不通過 → exit 6、不併'; else echo "✗ (d2) 應 exit 6 且不併（實得 ${rc}）" >&2; printf '%s\n' "$out" >&2; fail=1; fi
 
 # ---- (e) merge-review R1 B1：非必要 check fail＋必要 check 全綠（`gh pr checks --required` 篩過只
 #    看得到必要清單、mergeStateStatus 停在 UNSTABLE）→ 仍視為就緒併入；mutation：拿掉 --required

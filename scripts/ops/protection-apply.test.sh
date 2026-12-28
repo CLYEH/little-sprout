@@ -67,6 +67,15 @@ mkjson "$work/tm-ui3.json" false "${UI3[@]}"
 out=$(dry main "$work/tm-ui3.json")
 if ! has "$out" '"context": "merge-review"' && has "$out" '"context": "ci-ui-4"' && ! has "$out" '現況已等於目標'; then ok '② 只有三片的現況 → request 含 ci-ui-4、不含 merge-review、判定需要套用（LS-691）'; else bad '② 三片現況應判需要套用並補 ci-ui-4'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
 
+# ---- release-gate 只在 main（LS-705）----
+out=$(dry main "$work/tm-new.json")
+if has "$out" '"context": "release-gate"' && ! has "$out" '現況已等於目標'; then ok '② main 缺 release-gate → request 補上、判定需要套用'; else bad '② main 應補 release-gate'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
+mkjson "$work/main-new.json" false "${ALL11[@]}" release-gate@15368
+if has "$(dry main "$work/main-new.json")" '現況已等於目標'; then ok '② main 十一個＋release-gate → 已等於目標'; else bad '② main 完整清單應判已等於目標'; fi
+mkjson "$work/main-any.json" false "${ALL11[@]}" release-gate@any
+if has "$(dry main "$work/main-any.json")" '現況已等於目標'; then bad '② release-gate 沒限 GitHub Actions 不該算數'; else ok '② release-gate 沒限 GitHub Actions → 判定需要套用'; fi
+if has "$(dry test "$work/tm-new.json")" 'release-gate'; then bad '② test 不該要求 release-gate'; else ok '② test 不要求 release-gate'; fi
+
 # ---- development（PATCH required_status_checks）----
 mkjson "$work/dev-old.json" true ci@15368 lint@any rules@any db@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 merge-review@any
 out=$(dry development "$work/dev-old.json")
@@ -101,6 +110,9 @@ for j in android-lint android-unit; do
   elif grep -qE '^    if:' <<<"$blk"; then bad "⑦ ${j} 不得有 job 層 if（required check 被 skipped 會讓 promote.sh 拒收；早退要放 step 層）"
   else ok "⑦ ${j} 無 job 層 if（永遠建立 check-run）"; fi
 done
+gate_yml="$root/.github/workflows/release-gate.yml"
+if grep -qE '^          bash scripts/ops/release-verdicts\.sh --main "\$SHA" && exit 0$' "$gate_yml"; then ok '⑦ release-gate.yml 用 --main 核對（審查＋QA，範圍由 commit 決定）'; else bad '⑦ release-gate.yml 沒有用 release-verdicts.sh --main 核對'; fi
+if grep -qE '^  release-gate:$' "$gate_yml" && ! grep -qE '^    if:' "$gate_yml"; then ok '⑦ release-gate.yml 有同名 job、沒有 job 層 if（跳過會被 GitHub 當成通過）'; else bad '⑦ release-gate.yml 缺 release-gate job，或有 job 層 if'; fi
 # ---- ⑨ ci-ui 分片數四處一致（LS-691）----
 # 少列一片＝那片紅照樣併入／晉升；多列一片＝等一個不存在的 check，永遠卡住。另驗每片都有名額槽：漏寫 include 的片會落到
 # 自己的「macos-slot-」組、不受 3 個名額限制（ci-path-scope.test.sh 只看 job 有沒有掛組，看不到這個）。
@@ -163,7 +175,8 @@ for b in development test main; do
   want_pr=null; [ "$b" = development ] && want_pr=0
   got_pr=$(jq -r '.required_pull_request_reviews.required_approving_review_count' "$work/state.json")
   got_n=$(jq -r '[.required_status_checks.checks[].context] | length' "$work/state.json")
-  if [ "$got_pr" = "$want_pr" ] && [ "$got_n" = 11 ]; then ok "⑧ ${b} require PR 核准數＝${want_pr}、十一個 context"; else bad "⑧ ${b} 內容不符（核准數 ${got_pr}、context ${got_n}）"; fi
+  want_n=11; [ "$b" = main ] && want_n=12
+  if [ "$got_pr" = "$want_pr" ] && [ "$got_n" = "$want_n" ]; then ok "⑧ ${b} require PR 核准數＝${want_pr}、${want_n} 個 context"; else bad "⑧ ${b} 內容不符（核准數 ${got_pr}、context ${got_n}）"; fi
 done
 # bootstrap 之後再跑一次 development：走平常的 PATCH 路徑、判定已等於目標（兩條路徑的目標狀態一致）
 boot "$script" development >/dev/null

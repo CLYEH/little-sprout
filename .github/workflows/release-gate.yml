@@ -1,0 +1,39 @@
+# LS-705：main 的必要檢查 `release-gate`——審查和 QA 結論都是 success 才綠，由 GitHub 擋，不靠呼叫端記得用 promote.sh。
+# 結論是票上的留言，晚於 push 才出現，所以：
+#   - 推上 test 時先跑一次。這時還沒 QA，紅是正常的；QA 過後由 `promote.sh test main` 自動重跑，綠了才推 main。
+#   - hotfix／revert PR 進 main：看 PR head 自己的兩個結論；留言補上後在 run 頁面按 Re-run（或 REST rerun-failed-jobs）。
+#   - workflow_dispatch：原本的 run 超過 30 天不能重跑時，對 test 手動再跑一次（本檔進 main 後才能用）。
+# 不可加 job 層 if：被跳過的 job，GitHub 當成通過。
+# 檢查綠了之後結論才改成 failure，本檢查不會自己變紅；promote.sh 和 merge-follow.sh 動手前會重讀結論。
+name: release-gate
+
+on:
+  push:
+    branches: [test]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: read
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: 核對審查與 QA 結論
+        run: |
+          bash scripts/ops/release-verdicts.sh --main "$SHA" && exit 0
+          echo "::error::這個版本還不能上 main：審查或 QA 結論缺少或未通過（見上方）。剛推上 test、還沒 QA 時是正常的。"
+          exit 1
