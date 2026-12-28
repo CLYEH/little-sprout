@@ -4,7 +4,7 @@
 #   - hotfix／revert PR 進 main：看 PR head 自己的兩個結論；留言補上後在 run 頁面按 Re-run（或 REST rerun-failed-jobs）。
 #   - workflow_dispatch：原本的 run 超過 30 天不能重跑時，對 test 手動再跑一次（本檔進 main 後才能用）。
 # 不可加 job 層 if：被跳過的 job，GitHub 當成通過。
-# 檢查綠了之後結論才改成 failure，本檢查不會自己變紅；promote.sh 推之前會重讀結論，擋得住。
+# 檢查綠了之後結論才改成 failure，本檢查不會自己變紅；promote.sh 和 merge-follow.sh 動手前會重讀結論。
 name: release-gate
 
 on:
@@ -27,7 +27,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      HEAD_REF: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,9 +34,6 @@ jobs:
           fetch-depth: 0
       - name: 核對審查與 QA 結論
         run: |
-          # 晉升（含從 test 開的 PR）逐一核對範圍內每個 PR；hotfix／revert PR 只看 head
-          range=(--range origin/main)
-          case "$HEAD_REF" in ''|test) ;; *) range=() ;; esac
-          bash scripts/ops/release-verdicts.sh "${range[@]}" --qa "$SHA" && exit 0
+          bash scripts/ops/release-verdicts.sh --main "$SHA" && exit 0
           echo "::error::這個版本還不能上 main：審查或 QA 結論缺少或未通過（見上方）。剛推上 test、還沒 QA 時是正常的。"
           exit 1

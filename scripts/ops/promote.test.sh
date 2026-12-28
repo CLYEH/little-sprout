@@ -459,6 +459,14 @@ out=$(rv --qa "$dev5"); is '㉒ 只有 QA → exit 1' "$?" 1; has '㉒ 說缺審
 comments 1 "OWNER|$T1|Verdict: merge-review success ${dev5}" "OWNER|$T1|Verdict: qa success ${dev5}"
 out=$(rv --qa "$dev5"); is '㉒ 兩個都有 → exit 0' "$?" 0
 out=$(rv --range "$base" --qa "$dev5"); is '㉒ 同一個 SHA 用 --range → 範圍內其他 PR 沒審仍擋' "$?" 1
+g -C "$seed" push -q -f origin "${dev3}:refs/heads/main" "${dev5}:refs/heads/test"; g -C "$repo" fetch -q
+out=$(rv --main "$dev5"); is '㉒ --main：SHA 已在 test 上 → 逐一核對，PR 4 沒審就擋' "$?" 1; has '㉒ --main 點名 PR 4' "$out" "${head4}"
+g -C "$seed" checkout -q -b hotfix/LS-6-x "$dev3"; echo h > "$seed/h.txt"; g -C "$seed" add -A; g -C "$seed" commit -qm 'fix: LS-6 a'; echo i > "$seed/h.txt"; g -C "$seed" commit -qam 'fix: LS-6 b'
+hot=$(g -C "$seed" rev-parse HEAD); g -C "$seed" push -q origin hotfix/LS-6-x; g -C "$repo" fetch -q
+comments 1 "OWNER|$T1|Verdict: merge-review success ${hot}"
+out=$(rv --main "$hot"); is '㉒ --main：hotfix 只有審查 → exit 1' "$?" 1; has '㉒ --main 要 qa' "$out" 'qa: 缺'
+comments 1 "OWNER|$T1|Verdict: merge-review success ${hot}" "OWNER|$T1|Verdict: qa success ${hot}"
+out=$(rv --main "$hot"); is '㉒ --main：hotfix head 兩個都過 → exit 0（不要求每個 commit 都審）' "$?" 0
 
 if [ "$fail" -ne 0 ]; then
   echo "✗ promote 自測失敗" >&2

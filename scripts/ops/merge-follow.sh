@@ -171,6 +171,11 @@ wait_and_merge() {
     echo "✗ merge-follow：#${prnum} head ${headsha} 沒有通過的審查結論（缺、被退，或讀取失敗），不併。先派 merge-reviewer 審這個 SHA。" >&2
     return 6
   fi
+  # LS-705：進 main 另要 QA；release-gate 綠了之後才改判的，這裡擋
+  if [ "$(printf '%s' "$pj" | jq -r '.baseRefName // empty')" = main ] && ! verdict_sh qa "$headsha"; then
+    echo "✗ merge-follow：#${prnum} 要進 main，head ${headsha} 沒有通過的 QA 結論（缺、被退，或讀取失敗），不併。" >&2
+    return 6
+  fi
   if gh pr merge "${prnum}" --merge --match-head-commit "$headsha"; then
     return 0
   fi

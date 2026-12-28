@@ -111,6 +111,7 @@ for j in android-lint android-unit; do
   else ok "⑦ ${j} 無 job 層 if（永遠建立 check-run）"; fi
 done
 gate_yml="$root/.github/workflows/release-gate.yml"
+if grep -qE '^          bash scripts/ops/release-verdicts\.sh --main "\$SHA" && exit 0$' "$gate_yml"; then ok '⑦ release-gate.yml 用 --main 核對（審查＋QA，範圍由 commit 決定）'; else bad '⑦ release-gate.yml 沒有用 release-verdicts.sh --main 核對'; fi
 if grep -qE '^  release-gate:$' "$gate_yml" && ! grep -qE '^    if:' "$gate_yml"; then ok '⑦ release-gate.yml 有同名 job、沒有 job 層 if（跳過會被 GitHub 當成通過）'; else bad '⑦ release-gate.yml 缺 release-gate job，或有 job 層 if'; fi
 # ---- ⑨ ci-ui 分片數四處一致（LS-691）----
 # 少列一片＝那片紅照樣併入／晉升；多列一片＝等一個不存在的 check，永遠卡住。另驗每片都有名額槽：漏寫 include 的片會落到

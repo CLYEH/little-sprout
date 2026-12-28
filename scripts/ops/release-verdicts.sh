@@ -3,6 +3,9 @@
 # 呼叫端：promote.sh（晉升前）、.github/workflows/release-gate.yml（GitHub 端擋 main，同一套判定）。
 #
 # 用法：release-verdicts.sh [--range <base>] [--qa] <40 位 SHA>
+#       release-verdicts.sh --main <40 位 SHA>
+#   --main          能不能進 main：一定要 qa；SHA 已在 origin/test 或 origin/development 上就是晉升，等同 --range origin/main，
+#                   否則是 hotfix／revert PR，只看 head。看 commit 不看分支名：把 test tip 取名 hotfix/* 也要逐一核對。
 #   --range <base>  核對 <base>..<sha> 第一親鏈上的每個 commit（tip 過了不代表其他的過了）。
 #                   內容與重算結果相同的 PR merge 看 PR head；夾帶內容的 merge 和不是 merge 的 commit 看它自己；
 #                   merge commit 自己若有非 success 的結論一律擋。不給＝只看 <sha> 自己（hotfix PR 的 head）。
@@ -12,12 +15,13 @@
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-usage() { echo "用法：release-verdicts.sh [--range <base>] [--qa] <40 位 SHA>" >&2; exit 2; }
-base=; qa=0; sha=
+usage() { echo "用法：release-verdicts.sh [--range <base>] [--qa] <40 位 SHA>，或 --main <40 位 SHA>" >&2; exit 2; }
+base=; qa=0; sha=; main=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --range) [ -n "${2:-}" ] || usage; base=$2; shift 2 ;;
     --qa) qa=1; shift ;;
+    --main) main=1; qa=1; shift ;;
     -*) usage ;;
     *) [ -z "$sha" ] || usage; sha=$1; shift ;;
   esac
@@ -25,6 +29,13 @@ done
 [ -n "$sha" ] || usage
 # shallow 邊界的 commit 看不到 parent，會漏掉更早的 PR
 [ "$(git rev-parse --is-shallow-repository)" = false ] || { echo "✗ release-verdicts：shallow clone，無法核對完整範圍。" >&2; exit 2; }
+
+if [ "$main" -eq 1 ]; then
+  for b in origin/test origin/development; do
+    git merge-base --is-ancestor "$sha" "$b"; rc=$?
+    case "$rc" in 0) base=origin/main ;; 1) ;; *) echo "✗ release-verdicts：無法判斷 ${sha} 是否在 ${b} 上。" >&2; exit 2 ;; esac
+  done
+fi
 
 # verdict <context> <sha> → 設 v_rc／v_state／v_desc／v_url；gh 失敗直接結束，不猜
 verdict() {

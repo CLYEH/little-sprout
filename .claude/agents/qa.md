@@ -35,4 +35,4 @@ effort: high
 ## 裁決
 
 - **PASS**：全部做到，有證據。**FAIL**：任一條失敗，附重現步驟。**BLOCKED**：缺環境、資料或實機，寫明缺什麼。跳過的項目不能算通過；環境問題和 app 缺陷分開判斷。
-- 結論貼到票上（`gh issue comment <n> --body-file <檔>`；雲端用 `gh api repos/CLYEH/little-sprout/issues/<n>/comments -F body=@<檔>`），裡面獨立一行：`Verdict: qa <success|failure> <test tip 的 40 位 SHA>`。BLOCKED 用 failure。`promote.sh test main` 只認這一行，格式不能改；test 前進就要重驗。貼完用 `bash scripts/ops/verdict-read.sh qa <sha>` 確認讀得到。有權限時再用 `post-status.sh` 貼同樣的結論，供 QA 統計。
+- 結論貼到票上（`gh issue comment <n> --body-file <檔>`；雲端用 `gh api repos/CLYEH/little-sprout/issues/<n>/comments -F body=@<檔>`），裡面獨立一行：`Verdict: qa <success|failure> <test tip 的 40 位 SHA>`。BLOCKED 用 failure。`promote.sh test main` 只認這一行，格式不能改；test 前進就要重驗。派工指明是 hotfix／revert PR 時，改驗 PR head，SHA 也寫 PR head。貼完用 `bash scripts/ops/verdict-read.sh qa <sha>` 確認讀得到。有權限時再用 `post-status.sh` 貼同樣的結論，供 QA 統計。
