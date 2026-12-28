@@ -1,0 +1,5 @@
+{
+  "platform": "macos",
+  "macos": { "xcode": "26.6" },
+  "install": "xcodebuild -version && xcrun simctl list runtimes"
+}
