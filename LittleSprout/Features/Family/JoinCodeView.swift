@@ -81,7 +81,10 @@ struct JoinCodeView: View {
                 // 鍵盤升起、釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會改變看得到的範圍：等新尺寸排定才捲。
                 // 當下就捲會用到舊的範圍；同一個目標在前一次捲動動畫裡再捲又會被忽略，欄位就留在釘底帶後面。
                 // 所以排定後只捲一次，動畫結束再對一次。
-                .task(id: SettledLayout(metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback)) {
+                // 貼上鈕沒釘著時提示在內容裡，出現時不捲：使用者正看著那裡。
+                .task(id: SettledLayout(
+                    metrics: metrics, isKeyboardUp: isKeyboardUp, pinnedFeedback: pinsPasteSection ? pasteFeedback : nil
+                )) {
                     guard isKeyboardUp, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
                     if pinsPasteSection, metrics.visibleHeight < metrics.inputHeight { isBarTight = true }
                     withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
@@ -368,7 +371,7 @@ private extension JoinCodeView {
     struct SettledLayout: Equatable {
         let metrics: LayoutMetrics
         let isKeyboardUp: Bool
-        let feedback: String?
+        let pinnedFeedback: String?
     }
 }
 

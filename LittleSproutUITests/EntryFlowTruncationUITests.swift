@@ -195,17 +195,16 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
         for size in [Self.ax3, Self.ax5] {
             let app = typeCode(size: size, orientation: .portrait)
-            assertInput(in: app, showsWholeBox: true, "直向 \(size)")
+            assertInput(in: app, "直向 \(size)")
             app.terminate()
         }
     }
 
-    /// 橫向大字級的可視區比白框還矮，框的上下緣一定會被切，打的字要在。
     func testTypedCodeStaysVisible_landscape() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
         for size in [Self.ax2, Self.ax3] {
             let app = typeCode(size: size, orientation: .landscapeLeft)
-            assertInput(in: app, showsWholeBox: false, "橫向 \(size)")
+            assertInput(in: app, "橫向 \(size)")
             app.terminate()
         }
     }
@@ -215,7 +214,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad（regular 寬度）版面")
         for size in [Self.ax3, Self.ax5] {
             let app = typeCode(size: size, orientation: .landscapeLeft)
-            assertInput(in: app, showsWholeBox: true, "iPad 橫向 \(size)")
+            assertInput(in: app, "iPad 橫向 \(size)")
             app.terminate()
         }
     }
@@ -224,22 +223,23 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     /// 系統詢問本身要由 app 以外的程式寫剪貼簿才會跳，這裡直接走同一個順序。
     func testPasteFailureHint_keyboardArrivesLater_keepsInputVisible() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3])
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3], orientation: .portrait)
     }
 
     func testPasteFailureHint_landscapeRegular_keepsInputVisible() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad（regular 寬度）版面")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax3])
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax3], orientation: .landscapeLeft)
     }
 
     // MARK: helpers
 
-    private func assertInputVisibleWithPasteFailureHint(sizes: [String]) {
+    private func assertInputVisibleWithPasteFailureHint(sizes: [String], orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
         for size in sizes {
             let app = launch(size: size, arguments: [
                 "-LSEntryPasteboard", "沒有碼", "-LSEntryPasteFeedbackSeconds", "120"
             ])
+            waitForOrientation(orientation, in: app)
             let paste = app.buttons["改用貼上邀請連結"]
             scrollIntoView(paste, in: app)
             paste.tap()
@@ -250,7 +250,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             XCTAssertTrue(
                 app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：鍵盤沒開"
             )
-            assertInput(in: app, showsWholeBox: true, "貼上失敗提示 \(size)")
+            assertInput(in: app, "貼上失敗提示 \(size)")
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
             // 跟鍵盤比，不跟主鈕比：iPad 空間不夠時提示與主鈕並排。
             XCTAssertLessThanOrEqual(
@@ -290,9 +290,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         }
     }
 
-    private func typeCode(size: String, orientation: UIDeviceOrientation) -> XCUIApplication {
-        XCUIDevice.shared.orientation = orientation
-        let app = launch(size: size)
+    private func waitForOrientation(_ orientation: UIDeviceOrientation, in app: XCUIApplication) {
         let window = app.windows.firstMatch
         let rotated = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
@@ -301,6 +299,12 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             object: nil
         )
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: UITestTimeouts.standard), .completed, "方向沒轉過去")
+    }
+
+    private func typeCode(size: String, orientation: UIDeviceOrientation) -> XCUIApplication {
+        XCUIDevice.shared.orientation = orientation
+        let app = launch(size: size)
+        waitForOrientation(orientation, in: app)
         let input = input(in: app)
         scrollIntoView(input, in: app)
         input.tap()
@@ -315,16 +319,15 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         return app
     }
 
-    /// 看得到的範圍＝返回列下緣到釘底帶上緣。`showsWholeBox` 為 false 時只要求框中央那一行字的中段（上下各 10pt）。
+    /// 看得到的範圍＝返回列下緣到釘底帶上緣，整個白框都要在裡面。
     private func assertInput(
-        in app: XCUIApplication, showsWholeBox: Bool, _ name: String,
+        in app: XCUIApplication, _ name: String,
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let input = input(in: app)
         let gap = {
             let frame = input.frame
-            let needed = showsWholeBox ? frame : frame.insetBy(dx: 0, dy: frame.height / 2 - 10)
-            return min(needed.minY - app.buttons["返回"].frame.maxY, self.bottomBarTop(in: app) - needed.maxY)
+            return min(frame.minY - app.buttons["返回"].frame.maxY, self.bottomBarTop(in: app) - frame.maxY)
         }
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in gap() >= -1 }, object: nil)
         _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
