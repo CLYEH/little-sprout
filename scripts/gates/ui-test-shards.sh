@@ -48,7 +48,7 @@ FoodBookUITests 221
 FoodFirstCardUITests 212
 DiaryCardBabyCaptionUITests 177
 EntryFlowTruncationUITests 135
-JoinCodeKeyboardVisibilityUITests 130
+JoinCodeKeyboardVisibilityUITests 330
 FoodRecordDetailFlowUITests 166
 PhotoCardBabyCaptionUITests 142
 InteractionRowUITests 133

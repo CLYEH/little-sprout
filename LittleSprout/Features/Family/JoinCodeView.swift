@@ -4,6 +4,9 @@ import UIKit
 /// LS-18 / 06 輸入邀請碼（含 06b 已過期／06c 次數用盡）。版式依柔粉提案板「C / 19 輸入邀請碼」
 /// （`utKde`，LS-685）：Header → 邀請碼欄 → 說明（依狀態切換）→ 貼上邀請連結 → 釘底主要動作。
 /// 06b／06c 稿面沒有板，沿用同一版面：欄位下換成判決句、說明換成原因，主要動作換成「跟家人要新的」。
+///
+/// 大字級與橫向（LS-699，使用者核可的草稿）：貼上鈕任何時候都跟主鈕釘在一起；iPhone 橫向左邊填碼、右邊兩顆鈕；
+/// 無障礙字級把兩段格式說明併成一行放在欄位下方，欄位不用捲就看得到。
 struct JoinCodeView: View {
     let familyStore: FamilyStore
     @Binding var path: [FamilyOnboardingRoute]
@@ -15,6 +18,7 @@ struct JoinCodeView: View {
     @State private var earlySubmitCount = 0
 
     private static let codeSectionID = "joinCode.codeSection"
+    private static let codeFieldID = "joinCode.codeField"
     @State private var pasteFeedback: String?
     /// 釘底帶照正常排法會讓邀請碼欄放不下（小螢幕或 iPad 橫向的大字級）：iPad 兩顆鈕改並排，
     /// 貼上失敗的提示顯示期間暫代貼上鈕的位置。
@@ -26,6 +30,8 @@ struct JoinCodeView: View {
     @State private var metrics = LayoutMetrics()
     /// 鍵盤開著、放不下整段時優先露出哪一個：正在打的字，還是剛按送出得到的回話。
     @State private var revealTarget = RevealTarget.field
+    /// 橫向右欄的寬度跟著按鈕字走：六個字一行排得下（內文 17pt 的縮放值 × 6，加左右內距）。
+    @ScaledMetric(relativeTo: .body) private var bodySize = AppFontToken.body.size
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -47,11 +53,13 @@ struct JoinCodeView: View {
 
     private var remainingCount: Int { max(0, 6 - code.count) }
 
-    /// 鍵盤開著時內容區只剩半屏，貼上鈕會整顆落在釘底鈕後面（LS-697）——改跟主鈕一起釘在鍵盤上方。
-    /// 更大的字級與 iPhone 橫向放不下兩顆鈕加邀請碼欄，維持原位跟著內容捲。
-    private var pinsPasteSection: Bool {
-        isKeyboardUp && verticalSizeClass != .compact && dynamicTypeSize <= .accessibility3
-    }
+    /// iPhone 橫向：高度放不下「欄位＋兩顆鈕」上下排，按鈕移到右欄。
+    private var isSideBySide: Bool { verticalSizeClass == .compact }
+
+    private var sideColumnWidth: CGFloat { max(280, bodySize * 6 + 48) }
+
+    /// 最大兩級字級與橫向：貼上失敗的提示用一行的短句、暫代貼上鈕，欄位才不會被擠掉。
+    private var usesShortHint: Bool { isSideBySide || dynamicTypeSize >= .accessibility4 }
 
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
@@ -65,28 +73,28 @@ struct JoinCodeView: View {
                 .onChange(of: phase.isError) { _, isError in
                     guard isError else { return }
                     revealTarget = .reply
+                    if phase.needsNewCode { dismissKeyboard() }
                     reveal(with: scroller)
-                    AccessibilityNotification.Announcement(errorHeadline).post()
+                    AccessibilityNotification.Announcement(phase.headline).post()
                 }
                 .onChange(of: code) { _, _ in
                     revealTarget = .field
                     guard isKeyboardUp else { return }
                     reveal(with: scroller)
                 }
-                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位）；欄位由下面的 `.task` 捲回來。
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     if !isKeyboardUp { revealTarget = .field }
-                    withAnimation(.easeOut(duration: 0.2)) { isKeyboardUp = true }
+                    isKeyboardUp = true
                 }
                 // 鍵盤升起、釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會改變看得到的範圍：等新尺寸排定才捲。
                 // 當下就捲會用到舊的範圍；同一個目標在前一次捲動動畫裡再捲又會被忽略，欄位就留在釘底帶後面。
                 // 所以排定後只捲一次，動畫結束再對一次。
-                // 貼上鈕沒釘著時提示在內容裡，出現時不捲：使用者正看著那裡。
                 .task(id: SettledLayout(
-                    metrics: metrics, isKeyboardUp: isKeyboardUp, pinnedFeedback: pinsPasteSection ? pasteFeedback : nil
+                    metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback, phase: phase
                 )) {
-                    guard isKeyboardUp, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
-                    if pinsPasteSection, metrics.visibleHeight < metrics.inputHeight { isBarTight = true }
+                    guard isKeyboardUp || phase.needsNewCode, // 過期／用完時鍵盤已收起，仍要捲到原因
+                          (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+                    if isKeyboardUp, !isSideBySide, metrics.visibleHeight < metrics.inputHeight { isBarTight = true }
                     withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
                     guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
                     reveal(with: scroller)
@@ -100,17 +108,13 @@ struct JoinCodeView: View {
     private var form: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
-                EntryHeader(title: "輸入邀請碼", message: phase.isError ? nil : "6 位英數字，分前三碼、後三碼。")
+                EntryHeader(title: "輸入邀請碼", message: headerMessage)
                 codeSection
                     .id(Self.codeSectionID)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.sectionHeight = $0 }
                     .padding(.top, AppSpacing.section)
                 detailSection
                     .padding(.top, AppSpacing.section)
-                if !pinsPasteSection {
-                    pasteSection
-                        .padding(.top, AppSpacing.section)
-                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, AppSpacing.entryPad)
@@ -120,21 +124,26 @@ struct JoinCodeView: View {
         }
         // 掛在 `safeAreaInset` 裡面：量到的是扣掉返回列、釘底帶與鍵盤之後真正看得到的高度。
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.visibleHeight = $0 }
+        .padding(.trailing, isSideBySide ? sideColumnWidth + AppSpacing.entryPad : 0)
         // 主要動作固定在鍵盤上方（同 Email／OTP）；ScrollView 已自帶鍵盤 inset，不要再手動補鍵盤高度（LS-109）。
-        .safeAreaInset(edge: .bottom) {
-            barLayout {
-                if pinsPasteSection {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !isSideBySide {
+                barLayout {
                     pasteSection
+                    primaryAction
                 }
-                primaryAction
+                .entryBottomBar()
             }
-            .entryBottomBar()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardUp = false
             isBarTight = false
         }
         .entryBackHeader()
+        // 疊在返回列外面：最大字級的兩顆鈕比返回列以下的高度還高，要用到返回列右邊的空位。
+        .overlay(alignment: .bottomTrailing) {
+            if isSideBySide { sideActions }
+        }
         .appBackground()
         .onAppear { familyStore.resetRequestJoinState() }
         .onChange(of: code) { _, _ in
@@ -150,10 +159,12 @@ struct JoinCodeView: View {
     private var codeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
             InviteCodeField(code: $code, isError: phase.isError) { metrics.inputHeight = $0 }
+                .id(Self.codeFieldID)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.fieldHeight = $0 }
             if phase.isError {
                 errorRow
             } else {
-                Text("英文字母不分大小寫")
+                Text(dynamicTypeSize.isAccessibilitySize ? "6 位英數字，不分大小寫" : "英文字母不分大小寫")
                     .appFont(.note)
                     .foregroundStyle(Color.lsTextSecondary)
                 if remainingCount > 0, didPressSubmitEarly || !code.isEmpty {
@@ -170,8 +181,8 @@ struct JoinCodeView: View {
             explainSection
         case .expired, .exhausted:
             VStack(alignment: .leading, spacing: AppSpacing.label) {
-                Text(policyNoteText)
-                Text(prewrittenNoteText)
+                Text(phase.policyNote)
+                Text(phase.prewrittenNote)
             }
             .appFont(.note)
             .foregroundStyle(Color.lsTextSecondary)
@@ -183,7 +194,7 @@ struct JoinCodeView: View {
             Image(systemName: "exclamationmark.circle.fill")
                 .appIconFrame(.small)
                 .foregroundStyle(Color.lsDanger)
-            Text(errorHeadline)
+            Text(phase.headline)
                 .appFont(.note, weight: .semibold)
                 .foregroundStyle(Color.lsDanger)
         }
@@ -216,14 +227,16 @@ struct JoinCodeView: View {
             PrimaryButton(
                 title: "送出加入申請",
                 isLoading: isSubmitting,
-                loadingTitle: "正在送出申請…",
+                loadingTitle: isSideBySide || dynamicTypeSize.isAccessibilitySize ? "正在送出…" : "正在送出申請…",
                 action: submit
             )
         case .expired, .exhausted:
-            // 06b／06c 的主要動作是「傳訊息跟家人要新的」，不是重送同一支已經確定過期／用盡的碼
+            // 06b／06c 的主要動作是「跟家人要新的」（開訊息分享），不是重送同一支已經確定過期／用盡的碼
             // ——樣式用 `PrimaryButtonLabel`（LS-462，與 `PrimaryButton` 同一組常數）。
-            ShareLink(item: prewrittenMessage) {
-                PrimaryButtonLabel(icon: "paperplane.fill", title: "傳訊息跟家人要新的")
+            ShareLink(item: phase.prewrittenMessage) {
+                PrimaryButtonLabel(
+                    icon: dynamicTypeSize.isAccessibilitySize ? nil : "paperplane.fill", title: "跟家人要新的"
+                )
             }
         }
     }
@@ -272,7 +285,7 @@ struct JoinCodeView: View {
 
     private func pasteFromClipboard() {
         guard let text = UIPasteboard.general.string, let parsed = InviteCodeParser.extractCode(from: text) else {
-            showPasteFeedback("剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。")
+            showPasteFeedback(Self.pasteFailure)
             return
         }
         familyStore.resetRequestJoinState()
@@ -302,60 +315,61 @@ extension JoinCodeView {
             : AnyLayout(VStackLayout(spacing: AppSpacing.label))
     }
 
+    /// 橫向右欄：無障礙字級把鈕的上下內距收到 10，iPhone SE 鍵盤開著時兩顆才放得下。
+    private var sideActions: some View {
+        VStack(spacing: AppSpacing.label) {
+            pasteSection
+            primaryAction
+        }
+        .environment(\.buttonVerticalPadding, AppSpacing.controlPaddingCTA)
+        .frame(width: sideColumnWidth)
+        .padding(.trailing, AppSpacing.entryPad)
+        .padding(.bottom, AppSpacing.group)
+    }
+
     private var pasteSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
-            if !isBarTight || pasteFeedback == nil {
-                SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
+            if pasteFeedback == nil || !(isBarTight || usesShortHint) {
+                SecondaryButton(title: "貼上邀請連結", action: pasteFromClipboard)
             }
             if let pasteFeedback {
-                Text(pasteFeedback)
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
+                Text(usesShortHint ? "沒有找到邀請碼" : pasteFeedback)
+                    .appFont(.note, weight: usesShortHint ? .semibold : .regular)
+                    .foregroundStyle(usesShortHint ? Color.lsTextPrimary : Color.lsTextSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 整段放得下就整段露出；放不下時露出邀請碼白框，連白框都放不下就讓框裡的字置中。
+    /// 整段放得下就整段露出；放不下時依序退到「標題＋白框」、只有白框（貼著返回列下緣），連白框都放不下就讓
+    /// 框裡的字置中。
     private func reveal(with scroller: ScrollViewProxy) {
-        if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
+        if phase.needsNewCode, metrics.sectionHeight <= metrics.visibleHeight {
+            scroller.scrollTo(Self.codeSectionID, anchor: topAnchor(height: metrics.sectionHeight))
+        } else if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
+        } else if metrics.fieldHeight <= metrics.visibleHeight {
+            scroller.scrollTo(Self.codeFieldID, anchor: topAnchor(height: metrics.fieldHeight))
         } else {
-            scroller.scrollTo(
-                InviteCodeField.inputID, anchor: metrics.inputHeight <= metrics.visibleHeight ? .bottom : .center
-            )
+            scroller.scrollTo(InviteCodeField.inputID, anchor: topAnchor(height: metrics.inputHeight))
         }
+    }
+
+    /// 上緣離可視區頂端 8pt；剩餘空間不到 16pt 就置中。
+    private func topAnchor(height: CGFloat) -> UnitPoint {
+        let slack = metrics.visibleHeight - height
+        return slack > AppSpacing.label * 2 ? UnitPoint(x: 0.5, y: AppSpacing.label / slack) : .center
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: - Copy
 
-    private var errorHeadline: String {
-        switch phase {
-        case .expired: "這組邀請碼已經過期了。"
-        case .exhausted: "這組邀請碼的次數用完了。"
-        case .genericError(let error): error.userFacingMessage
-        case .idle, .submitting: ""
-        }
-    }
-
-    private var policyNoteText: String {
-        switch phase {
-        case .expired: "邀請碼從產生那天算 7 天。"
-        case .exhausted: "一組邀請碼最多 5 位家人可以用，避免被轉傳出去。"
-        case .idle, .submitting, .genericError: ""
-        }
-    }
-
-    private var prewrittenMessage: String {
-        switch phase {
-        case .expired: "我的邀請碼過期了，可以再產生一組新的給我嗎？"
-        case .exhausted: "邀請碼的名額用完了，可以再產生一組新的給我嗎？"
-        case .idle, .submitting, .genericError: ""
-        }
-    }
-
-    private var prewrittenNoteText: String {
-        "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
+    private static let pasteFailure = "剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"
+    private var headerMessage: String? {
+        phase.isError || dynamicTypeSize.isAccessibilitySize ? nil : "6 位英數字，分前三碼、後三碼。"
     }
 }
 
@@ -365,13 +379,15 @@ private extension JoinCodeView {
     struct LayoutMetrics: Equatable {
         var visibleHeight: CGFloat = 0
         var sectionHeight: CGFloat = 0
+        var fieldHeight: CGFloat = 0
         var inputHeight: CGFloat = 0
     }
 
     struct SettledLayout: Equatable {
         let metrics: LayoutMetrics
         let isKeyboardUp: Bool
-        let pinnedFeedback: String?
+        let feedback: String?
+        let phase: JoinCodeFormPhase
     }
 }
 

@@ -165,7 +165,7 @@ private extension EntryFlowTruncationUITests {
         ),
         EntryPage(screen: .familyLookupFailed, controls: [.text("重試"), .text("登出")]),
         EntryPage(screen: .createFamily, controls: [.back, .filled("建立家庭")]),
-        EntryPage(screen: .joinCode, controls: [.back, .filled("改用貼上邀請連結"), .filled("送出加入申請")]),
+        EntryPage(screen: .joinCode, controls: [.back, .filled("貼上邀請連結"), .filled("送出加入申請")]),
         EntryPage(screen: .joinWaiting, controls: [
             .filled("知道了，等通知", hasIcon: true),
             EntryControl(label: "撤回這次申請", fixedInset: 6, iconWidth: 18, verticalInset: 19)
@@ -181,7 +181,11 @@ private extension EntryFlowTruncationUITests {
 final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     private static let ax2 = "UICTContentSizeCategoryAccessibilityL"
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
+    private static let ax4 = "UICTContentSizeCategoryAccessibilityXXL"
     private static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
+    private static let longHint = "剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"
+    private static let shortHint = "沒有找到邀請碼"
+    private static let large = "UICTContentSizeCategoryL"
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -193,18 +197,20 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
 
     func testTypedCodeStaysVisible_portrait() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        for size in [Self.ax3, Self.ax5] {
+        for size in [Self.ax3, Self.ax4, Self.ax5] {
             let app = typeCode(size: size, orientation: .portrait)
             assertInput(in: app, "直向 \(size)")
+            assertJoinCodeActionsVisible(in: app, "直向鍵盤開著 \(size)")
             app.terminate()
         }
     }
 
     func testTypedCodeStaysVisible_landscape() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        for size in [Self.ax2, Self.ax3] {
+        for size in [Self.large, Self.ax2, Self.ax4, Self.ax5] {
             let app = typeCode(size: size, orientation: .landscapeLeft)
             assertInput(in: app, "橫向 \(size)")
+            assertJoinCodeActionsVisible(in: app, "橫向鍵盤開著 \(size)")
             app.terminate()
         }
     }
@@ -215,6 +221,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         for size in [Self.ax3, Self.ax5] {
             let app = typeCode(size: size, orientation: .landscapeLeft)
             assertInput(in: app, "iPad 橫向 \(size)")
+            assertJoinCodeActionsVisible(in: app, "iPad 橫向 \(size)")
             app.terminate()
         }
     }
@@ -223,7 +230,50 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     /// 系統詢問本身要由 app 以外的程式寫剪貼簿才會跳，這裡直接走同一個順序。
     func testPasteFailureHint_keyboardArrivesLater_keepsInputVisible() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3], orientation: .portrait)
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3, Self.ax5], orientation: .portrait)
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax5], orientation: .landscapeLeft)
+    }
+
+    /// LS-699：鍵盤收著、完全沒捲動時，欄位與兩顆鈕就都看得到。
+    func testFieldAndActionsVisibleWithoutScrolling() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            for size in [Self.ax4, Self.ax5] {
+                let app = launch(size: size)
+                waitForOrientation(orientation, in: app)
+                let name = "\(orientation.isLandscape ? "橫向" : "直向")鍵盤收著 \(size)"
+                assertInput(in: app, name)
+                assertJoinCodeActionsVisible(in: app, name)
+                app.terminate()
+            }
+        }
+    }
+
+    /// LS-699：碼過期時鍵盤要收起來，原因露在欄位與按鈕之間。
+    func testExpiredCode_dismissesKeyboardAndShowsReason() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
+        let app = launch(size: Self.ax5, arguments: ["-LSEntryJoinCodeError", "LS011"])
+        let field = input(in: app)
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "前提不成立，鍵盤沒開")
+        app.typeText("ABC234")
+        app.buttons["送出加入申請"].tap()
+        let reason = app.staticTexts["這組邀請碼已經過期了。"]
+        XCTAssertTrue(reason.waitForExistence(timeout: UITestTimeouts.standard), "沒有說明原因")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: UITestTimeouts.standard), "鍵盤沒收")
+        let paste = app.buttons["貼上邀請連結"]
+        let back = app.buttons["返回"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                reason.frame.maxY <= paste.frame.minY + 1 && field.frame.minY >= back.frame.maxY - 1
+            }, object: nil
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard), .completed,
+            "原因或欄位沒露出來：原因 \(reason.frame)、欄位 \(field.frame)、貼上 \(paste.frame)"
+        )
+        XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的")
     }
 
     func testPasteFailureHint_landscapeRegular_keepsInputVisible() throws {
@@ -240,10 +290,13 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
                 "-LSEntryPasteboard", "沒有碼", "-LSEntryPasteFeedbackSeconds", "120"
             ])
             waitForOrientation(orientation, in: app)
-            let paste = app.buttons["改用貼上邀請連結"]
+            let paste = app.buttons["貼上邀請連結"]
             scrollIntoView(paste, in: app)
             paste.tap()
-            let hint = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
+            // 最大兩級字級與 iPhone 橫向用短句。
+            let usesShortHint = [Self.ax4, Self.ax5].contains(size)
+                || (orientation.isLandscape && UIDevice.current.userInterfaceIdiom == .phone)
+            let hint = app.staticTexts[usesShortHint ? Self.shortHint : Self.longHint]
             XCTAssertTrue(hint.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：貼上失敗沒有提示")
             scrollIntoView(input(in: app), in: app)
             input(in: app).tap()
@@ -253,9 +306,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             assertInput(in: app, "貼上失敗提示 \(size)")
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
             // 跟鍵盤比，不跟主鈕比：iPad 空間不夠時提示與主鈕並排。
-            XCTAssertLessThanOrEqual(
-                hint.frame.maxY, app.keyboards.firstMatch.frame.minY, "\(size)：提示沒有露出來"
-            )
+            XCTAssertLessThanOrEqual(hint.frame.maxY, app.keyboards.firstMatch.frame.minY, "\(size)：提示沒有露出來")
             app.terminate()
         }
     }
@@ -276,12 +327,12 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<15 {
             let top = app.buttons["返回"].frame.maxY
-            let bottom = app.buttons["送出加入申請"].frame.minY
+            let bottom = bottomBarTop(in: app)
             let middle = element.frame.midY
             guard middle < top + 10 || middle > bottom - 10 else { return }
             let step = min(80, (bottom - top) * 0.4) * (middle < top + 10 ? 1 : -1)
             let start = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: app.windows.firstMatch.frame.width / 2, dy: (top + bottom) / 2))
+                .withOffset(CGVector(dx: app.windows.firstMatch.frame.width / 3, dy: (top + bottom) / 2))
             // 放手前停一下：還在慣性捲動時，下一個點擊只會讓它停下來，不會點到欄位。
             start.press(
                 forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: step)),
@@ -293,9 +344,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     private func waitForOrientation(_ orientation: UIDeviceOrientation, in app: XCUIApplication) {
         let window = app.windows.firstMatch
         let rotated = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                (window.frame.width > window.frame.height) == orientation.isLandscape
-            },
+            predicate: NSPredicate { _, _ in (window.frame.width > window.frame.height) == orientation.isLandscape },
             object: nil
         )
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: UITestTimeouts.standard), .completed, "方向沒轉過去")
@@ -335,12 +384,15 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(gap(), -1, "\(name)：看不到邀請碼欄。\(measured)", file: file, line: line)
     }
 
-    /// 釘底帶最上面那個元件的上緣：貼上鈕與提示整顆在主鈕上方就是釘上來了；跟著內容捲時在主鈕後面或下面，不算。
+    /// iPhone 橫向按鈕在右欄，欄位的下界是鍵盤（收著就是畫面底）。其餘：釘底帶最上面那個元件的上緣，貼上鈕與提示整顆在主鈕上方就是釘上來了；跟著內容捲時在主鈕後面或下面，不算。
     private func bottomBarTop(in app: XCUIApplication) -> CGFloat {
+        let window = app.windows.firstMatch.frame
+        if UIDevice.current.userInterfaceIdiom == .phone, window.width > window.height {
+            let keyboard = app.keyboards.firstMatch
+            return keyboard.exists ? keyboard.frame.minY : window.maxY
+        }
         let submit = app.buttons["送出加入申請"].frame
-        let pinned = [
-            app.buttons["改用貼上邀請連結"], app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
-        ]
+        let pinned = [app.buttons["貼上邀請連結"], app.staticTexts[Self.longHint], app.staticTexts[Self.shortHint]]
         .filter(\.exists).map(\.frame)
         .filter { $0.maxY <= submit.minY }
         return ([submit] + pinned).map(\.minY).min() ?? submit.minY

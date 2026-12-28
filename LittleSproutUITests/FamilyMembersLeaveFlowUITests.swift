@@ -47,7 +47,7 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
         add(attachment)
     }
 
-    /// LS-697：主鈕在大字級換成兩行時，確認卡的說明、主鈕、「取消」不能疊在一起。
+    /// LS-697／LS-699：說明不截字、捲得到底，主鈕與「取消」釘在底部、不疊在一起。
     func testTransferOwnershipSheet_largestTextSizes_controlsDoNotOverlap() {
         for size in ["AccessibilityXXL", "AccessibilityXXXL"] {
             let app = TapTargetMeasurement.launch(.familyMembers, contentSizeCategory: "UICTContentSizeCategory\(size)")
@@ -59,11 +59,11 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
 
             let cancel = app.buttons["取消"]
             XCTAssertTrue(cancel.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
-            let confirm = app.buttons["轉移家庭管理者"]
-            let detail = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '轉移後'")).firstMatch
-            XCTAssertLessThanOrEqual(
-                detail.frame.maxY, confirm.frame.minY + 0.5,
-                "\(size)：主鈕蓋住說明：說明 \(detail.frame)、主鈕 \(confirm.frame)"
+            let confirm = app.buttons["確認轉移"]
+            let consequence = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '轉移後，你會變成'")).firstMatch
+            XCTAssertLessThan(
+                consequence.frame.minY + 50, confirm.frame.minY,
+                "\(size)：不捲動看不到自己會變成一般成員：\(consequence.frame)、主鈕 \(confirm.frame)"
             )
             XCTAssertLessThanOrEqual(
                 confirm.frame.maxY, cancel.frame.minY + 0.5,
@@ -73,8 +73,14 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
                 cancel.frame.maxY, app.windows.firstMatch.frame.maxY,
                 "\(size)：「取消」掉到畫面外：\(cancel.frame)"
             )
-            // 半屏放不下時說明會被壓成一行「轉移後，陳阿…」，看不到後果就得按確認（一行約 55pt）。
-            XCTAssertGreaterThan(detail.frame.height, 100, "\(size)：說明只剩一行：\(detail.frame)")
+            // 一行約 55pt；整段 33 個字在最大兩級字級至少四行，截字就不到。
+            XCTAssertGreaterThan(consequence.frame.height, 200, "\(size)：說明被截：\(consequence.frame)")
+            let last = app.staticTexts["陳阿公可以管理家庭成員與內容、處理檢舉。"]
+            for _ in 0..<5 where last.frame.maxY > confirm.frame.minY { consequence.swipeUp(velocity: .slow) }
+            XCTAssertLessThanOrEqual(
+                last.frame.maxY, confirm.frame.minY + 0.5,
+                "\(size)：說明捲不到底：\(last.frame)、主鈕 \(confirm.frame)"
+            )
             app.terminate()
         }
     }

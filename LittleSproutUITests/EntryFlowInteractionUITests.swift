@@ -22,7 +22,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
         // LS-697：剛聚焦（還沒打字、沒按送出）時，邀請碼欄不能被釘上來的貼上鈕蓋住。
         // 先等貼上鈕釘上來：它還在原位時「欄位在它上面」本來就成立。
         waitForPinnedPaste(in: app)
-        assertCodeField(code, staysAbove: app.buttons["改用貼上邀請連結"])
+        assertCodeField(code, staysAbove: app.buttons["貼上邀請連結"])
         app.typeText("ABC")
         let submit = app.buttons["送出加入申請"]
         submit.tap()
@@ -62,7 +62,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
         XCTAssertTrue(code.waitForHittable(timeout: UITestTimeouts.standard))
         code.tap()
         waitForPinnedPaste(in: app)
-        let paste = app.buttons["改用貼上邀請連結"]
+        let paste = app.buttons["貼上邀請連結"]
         paste.tap()
         let feedback = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
         XCTAssertTrue(feedback.waitForExistence(timeout: UITestTimeouts.standard), "貼上失敗沒有提示")
@@ -188,7 +188,7 @@ final class EntryFlowInteractionUITests: XCTestCase {
             app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard),
             "前提不成立：鍵盤沒開", file: file, line: line
         )
-        let paste = app.buttons["改用貼上邀請連結"]
+        let paste = app.buttons["貼上邀請連結"]
         let submit = app.buttons["送出加入申請"]
         let pinned = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in paste.frame.maxY <= submit.frame.minY }, object: nil
@@ -213,13 +213,13 @@ final class EntryFlowInteractionUITests: XCTestCase {
         )
     }
 
-    /// LS-697：鍵盤開著時「改用貼上邀請連結」要整顆露在返回列與主鈕之間、點下去真的填碼，邀請碼欄也要看得到。
+    /// LS-697：鍵盤開著時「貼上邀請連結」要整顆露在返回列與主鈕之間、點下去真的填碼，邀請碼欄也要看得到。
     /// 不只看 `isHittable`：整顆藏在釘底鈕後面時它照樣回 true。
     private func assertPasteButtonWorksWithKeyboard(
         in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
         waitForPinnedPaste(in: app, file: file, line: line)
-        let paste = app.buttons["改用貼上邀請連結"]
+        let paste = app.buttons["貼上邀請連結"]
         let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
         let back = app.buttons["返回"]
         XCTAssertGreaterThanOrEqual(paste.frame.minY, back.frame.maxY, "貼上鈕捲到返回列後面", file: file, line: line)
@@ -282,8 +282,8 @@ private extension EntryFlowInteractionUITests {
             ] }),
             (.createFamily, { [$0.staticTexts["家庭名稱"], $0.textFields.firstMatch] }),
             (.joinCode, { [
-                $0.otherElements["邀請碼輸入，共 6 位英數字"], $0.staticTexts["英文字母不分大小寫"],
-                $0.buttons["改用貼上邀請連結"]
+                $0.otherElements["邀請碼輸入，共 6 位英數字"], $0.staticTexts["6 位英數字，不分大小寫"],
+                $0.buttons["貼上邀請連結"]
             ] })
         ]
     }

@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// 主鈕／次要鈕的上下內距；nil＝照字級取值。只給高度不夠的版面收小用（邀請碼頁橫向，LS-699）。
+    @Entry var buttonVerticalPadding: CGFloat?
+}
+
 /// `cmp/Button Primary`（`KQFqi`；AX 變體 `YWBav`）：柔粉底深玫瑰字，全 app「一畫面一」的唯一主要動作。
 struct PrimaryButton: View {
     /// LS-313：改為可選——02 新增／編輯量測 sheet 的「儲存」鈕（Notes `mmyXk` i-7）拿掉裝飾性
@@ -14,6 +19,7 @@ struct PrimaryButton: View {
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.buttonVerticalPadding) private var paddingOverride
 
     /// `KQFqi` h=52。用 `minHeight` **下限**、不是固定高：AX 字級下內容與 padding 自己長高。
     static let minHeight: CGFloat = 52
@@ -36,7 +42,7 @@ struct PrimaryButton: View {
                 Text(isLoading ? loadingTitle : title).appFont(.body, weight: Self.labelWeight)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Self.verticalPadding(dynamicTypeSize))
+            .padding(.vertical, paddingOverride ?? Self.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
             .frame(minHeight: Self.minHeight)
             // LS-697：同欄其他文字都 `fixedSize` 時（iPad 三岔路 AX5），只剩這行可壓，會被截成「輸入邀…」
@@ -79,6 +85,7 @@ struct PrimaryButtonLabel: View {
     let title: String
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.buttonVerticalPadding) private var paddingOverride
 
     var body: some View {
         HStack(spacing: AppSpacing.label) {
@@ -88,7 +95,7 @@ struct PrimaryButtonLabel: View {
             Text(title).appFont(.body, weight: PrimaryButton.labelWeight)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
+        .padding(.vertical, paddingOverride ?? PrimaryButton.verticalPadding(dynamicTypeSize))
         .padding(.horizontal, 20)
         .frame(minHeight: PrimaryButton.minHeight)
         .primaryButtonSurface()
@@ -119,6 +126,7 @@ struct SecondaryButton: View {
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.buttonVerticalPadding) private var paddingOverride
 
     /// `o9DR9i` h=48。
     static let minHeight: CGFloat = 48
@@ -135,7 +143,7 @@ struct SecondaryButton: View {
                     .accessibilityLabel(WelcomeButtonTitle.cleaned(title))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, PrimaryButton.verticalPadding(dynamicTypeSize))
+            .padding(.vertical, paddingOverride ?? PrimaryButton.verticalPadding(dynamicTypeSize))
             .padding(.horizontal, 20)
             .frame(minHeight: Self.minHeight)
             // LS-697：同 `PrimaryButton`——停權狀態的三岔路欄更高時，被壓的會換成這顆（「我要自己…」）。

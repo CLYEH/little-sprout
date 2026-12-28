@@ -50,3 +50,39 @@ enum JoinCodeFormPhase: Equatable {
         }
     }
 }
+
+// MARK: - 文案
+
+extension JoinCodeFormPhase {
+    /// 過期／用完：這支碼打不通了，要換新的，不必留著鍵盤遮住原因。
+    var needsNewCode: Bool { self == .expired || self == .exhausted }
+
+    var headline: String {
+        switch self {
+        case .expired: "這組邀請碼已經過期了。"
+        case .exhausted: "這組邀請碼的次數用完了。"
+        case .genericError(let error): error.userFacingMessage
+        case .idle, .submitting: ""
+        }
+    }
+
+    var policyNote: String {
+        switch self {
+        case .expired: "邀請碼從產生那天算 7 天。"
+        case .exhausted: "一組邀請碼最多 5 位家人可以用，避免被轉傳出去。"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    var prewrittenMessage: String {
+        switch self {
+        case .expired: "我的邀請碼過期了，可以再產生一組新的給我嗎？"
+        case .exhausted: "邀請碼的名額用完了，可以再產生一組新的給我嗎？"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    var prewrittenNote: String {
+        "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
+    }
+}
