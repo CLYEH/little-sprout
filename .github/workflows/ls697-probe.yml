@@ -44,7 +44,9 @@ jobs:
             xcodebuild test-without-building -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd -parallel-testing-enabled NO "$@" > t.log 2>&1; rc=$?
             grep -E "JOINCODE-VISIBLE|PROBE|SHOT|error: -|Test Case .*(passed|failed|skipped)" t.log | sort -u; echo "=== $name rc=$rc"; return $rc; }
           build; t "修正後 $DEVICE" "${only[@]}" ${extra[@]+"${extra[@]}"}; after=$?
-          [ "$DEVICE" = mini ] || exit $after
+          xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "LS697"' | grep LS697 | cut -c1-300
+          [ "$DEVICE" != se ] || exit $after
+          [ "$DEVICE" != p17 ] || only=("${extra[@]}")
           git checkout -q origin/development -- LittleSprout
           build; t "修正前 $DEVICE（預期紅）" "${only[@]}"
           exit $after

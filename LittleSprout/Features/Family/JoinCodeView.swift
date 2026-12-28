@@ -72,18 +72,21 @@ struct JoinCodeView: View {
                 // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來。
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     if !isKeyboardUp { revealTarget = .field }
+                    NSLog("LS697 didShow %@", "\(metrics)") // PROBE
                     withAnimation(.easeOut(duration: 0.2)) {
                         isKeyboardUp = true
                         reveal(with: scroller)
                     }
                 }
-                // 釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會讓上一次捲的位置失準：量到新尺寸再捲一次。
+                // 釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會讓上一次捲的位置失準：等新尺寸排定再捲一次。
+                // 不在 `onChange` 當下捲：那時捲動範圍還是舊的，算出來「不用捲」，欄位就留在釘底帶後面。
                 // 貼上失敗時系統詢問會讓鍵盤先收再開，提示與鍵盤誰先到不一定，也由這裡接住。
-                .onChange(of: metrics) { _, metrics in
-                    guard isKeyboardUp else { return }
+                .task(id: SettledLayout(metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback)) {
+                    guard isKeyboardUp, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
                     if pinsPasteSection, pasteFeedback != nil, metrics.visibleHeight < metrics.inputHeight {
                         feedbackReplacesPaste = true
                     }
+                    NSLog("LS697 settled %@ target %@", "\(metrics)", "\(revealTarget)") // PROBE
                     withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
                 }
                 .onChange(of: pasteFeedback) { _, feedback in
@@ -354,6 +357,12 @@ private extension JoinCodeView {
         var visibleHeight: CGFloat = 0
         var sectionHeight: CGFloat = 0
         var inputHeight: CGFloat = 0
+    }
+
+    struct SettledLayout: Equatable {
+        let metrics: LayoutMetrics
+        let isKeyboardUp: Bool
+        let feedback: String?
     }
 }
 

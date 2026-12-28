@@ -335,15 +335,14 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(gap(), -1, "\(name)：看不到邀請碼欄。\(measured)", file: file, line: line)
     }
 
-    /// 釘底帶最上面那個元件的上緣：貼上鈕與提示釘上來時算它們，跟著內容捲時（在主鈕後面或下面）不算。
+    /// 釘底帶最上面那個元件的上緣：貼上鈕與提示整顆在主鈕上方就是釘上來了；跟著內容捲時在主鈕後面或下面，不算。
     private func bottomBarTop(in app: XCUIApplication) -> CGFloat {
         let submit = app.buttons["送出加入申請"].frame
-        let input = input(in: app).frame
         let pinned = [
             app.buttons["改用貼上邀請連結"], app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
         ]
         .filter(\.exists).map(\.frame)
-        .filter { $0.maxY <= submit.minY && $0.minY > input.minY }
+        .filter { $0.maxY <= submit.minY }
         return ([submit] + pinned).map(\.minY).min() ?? submit.minY
     }
 }
