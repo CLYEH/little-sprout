@@ -6,7 +6,9 @@
 # 所以進 required 不會卡住純 iOS PR）全綠
 # 才推得上去（server-side：沒有綠 check 的 SHA 被 GH006 拒收）。
 # LS-702：`merge-review` 不再是必要檢查，套用時會移除——雲端 session 沒有寫 commit status 的權限，列為必要就只有 Mac 能併。
-# 審查結論寫在留言，由 promote.sh 核對（verdict-read.sh）。development 只 PATCH required_status_checks（require PR 與其餘設定不動）。
+# 審查結論寫在留言，由 promote.sh 核對（verdict-read.sh）。
+# LS-705：main 另外要 `release-gate`（審查與 QA 結論的檢查，.github/workflows/release-gate.yml）；test、development 沒有。
+# development 只 PATCH required_status_checks（require PR 與其餘設定不動）。
 # 冪等：重跑結果相同。
 # bootstrap（LS-682）：分支完全沒有保護（GET 回 404「Branch not protected」——repo 重建／改可見性後會發生）時沒有現況可改，
 # 直接以本檔規格整份 PUT（十一個 context 同 test／main；development 另帶 require PR、核准數 0），再走同一套回讀驗證。
@@ -68,14 +70,15 @@ summary() {  # 一行摘要：require_pr／checks／enforce_admins／force_push�
 # 之後執行**——先套用的話，PR 自己會被尚未存在的 check 擋住。
 # request＝before 的其他 check（去掉既有的 ci-ui-* 與 DEV_ADD 內同名者，改以 DEV_ADD 為準）＋DEV_ADD，去掉 merge-review；verify 同源比對。
 DEV_ADD='[{"context":"ci-ui-1","app_id":15368},{"context":"ci-ui-2","app_id":15368},{"context":"ci-ui-3","app_id":15368},{"context":"ci-ui-4","app_id":15368},{"context":"android-lint","app_id":15368},{"context":"android-unit","app_id":15368}]'
+GATE='[]'; if [ "$branch" = main ]; then GATE='["release-gate"]'; fi
 CHECKS_OK='(.required_status_checks.strict | not)
-    and ([.required_status_checks.checks[].context] | sort == ["android-lint","android-unit","ci","ci-ipad","ci-ui-1","ci-ui-2","ci-ui-3","ci-ui-4","db","lint","rules"])
+    and ([.required_status_checks.checks[].context] | sort == (["android-lint","android-unit","ci","ci-ipad","ci-ui-1","ci-ui-2","ci-ui-3","ci-ui-4","db","lint","rules"] + $gate | sort))
     and ([.required_status_checks.checks[].app_id] | all(. == 15368))'
 verify() {  # 回讀是否等於目標狀態
   local pr_ok='.required_pull_request_reviews == null'
   if [ "$branch" = development ]; then pr_ok='.required_pull_request_reviews.required_approving_review_count == 0'; fi
   case "$MODE" in
-    put) jq -e "(${pr_ok})
+    put) jq -e --argjson gate "$GATE" "(${pr_ok})
       and .enforce_admins.enabled
       and (.allow_force_pushes.enabled | not)
       and (.allow_deletions.enabled | not)
@@ -119,6 +122,7 @@ CHECKS_JSON='{
       {"context": "android-unit", "app_id": 15368}
     ]
   }'
+CHECKS_JSON=$(jq --argjson gate "$GATE" '.checks += [$gate[] | {context: ., app_id: 15368}]' <<<"$CHECKS_JSON") || exit 2
 case "$MODE" in
   put)
     reviews=null

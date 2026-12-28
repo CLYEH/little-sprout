@@ -44,10 +44,12 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 ```
 
-- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip，由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
+- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip（hotfix 寫 PR head），由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
 - 只認 repo owner 的留言（repo 是公開的）。查一個 SHA 的結論：`bash scripts/ops/verdict-read.sh <merge-review|qa> <sha>`。
 - `promote.sh` 自動核對晉升範圍內每個 PR merge：PR head 審查通過，而且 merge 沒有夾帶內容；`test`→`main` 另外要 `qa`。
-- GitHub 不會擋沒審過的 PR 併入，所以併入前自己確認審查通過、head 沒有再前進。
+- 上 `main` 由 GitHub 再擋一次：必要檢查 `release-gate` 用同一套判定，審查和 QA 都通過才綠。推上 `test` 時會先紅一次（還沒 QA，正常），`promote.sh test main` 會重跑它。
+- hotfix／revert PR 進 `main` 也要 `release-gate`：PR head 要有 `merge-review` 和 `qa` 兩個 success，補上留言後重跑那個檢查（`gh api -X POST repos/{owner}/{repo}/actions/runs/<run-id>/rerun-failed-jobs`）。
+- GitHub 不會擋沒審過的 PR 併入 `development`，所以併入前自己確認審查通過、head 沒有再前進。
 - commit status（`post-status.sh`）是選用的：雲端沒有權限貼。在 Mac 上可以照貼，`qa-fail-rate.sh` 和晨報會讀。
 
 `bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]`（Mac）會等 CI、確認 PR head 審查通過後併入。
@@ -76,7 +78,7 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 | commit | 保護分支直接 commit、secrets、衝突標記、大型二進位、取證檔入庫、.pen 落地過舊、commit 第一行格式、SwiftLint |
 | push | 直推 `test`／`main`、票號不一致、與 target 衝突、migration 規則；有工具的機器再跑 lint、unit test、點擊目標、Android 檢查 |
 | PR（CI） | 上面大多再驗一次（有衝突的 PR 不會觸發 CI，先解衝突），加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據 |
-| 晉升到 `test`／`main` | 每個 PR 的 `merge-review` 結論；到 `main` 另要 `qa` 結論 |
+| 晉升到 `test`／`main` | 每個 PR 的 `merge-review` 結論；到 `main` 另要 `qa` 結論，並由 GitHub 的 `release-gate` 檢查強制 |
 
 工具不存在的環境（例如 Linux 沒有 Xcode），push gate 會略過該段並印 ⚠；CI 仍會擋。
 
