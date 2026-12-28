@@ -50,7 +50,7 @@ dry() {   # dry <branch> <protection.json> → 輸出
 }
 has() { grep -qF -- "$2" <<<"$1"; }
 
-ALL11=(ci@15368 ci-ipad@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 ci-ui-4@15368 db@15368 lint@15368 rules@15368 android-lint@15368 android-unit@15368 merge-review@any)
+ALL11=(ci@15368 ci-ipad@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 ci-ui-4@15368 db@15368 lint@15368 rules@15368 android-lint@15368 android-unit@15368)
 OLD8=(ci@15368 ci-ipad@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 db@15368 lint@15368 rules@15368 merge-review@any)
 UI3=(ci@15368 ci-ipad@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 db@15368 lint@15368 rules@15368 android-lint@15368 android-unit@15368 merge-review@any)   # LS-691 套用前的現況
 
@@ -61,22 +61,22 @@ if has "$out" '"context": "android-lint"' && has "$out" '"context": "android-uni
 if has "$out" '現況已等於目標'; then bad '① 只有舊八個 check 時不該判「現況已等於目標」'; else ok '① 舊八個 check 的現況 → 判定需要套用（verify 認得新清單）'; fi
 mkjson "$work/tm-new.json" false "${ALL11[@]}"
 out=$(dry test "$work/tm-new.json")
-if has "$out" '現況已等於目標'; then ok '② 十一個 check＋merge-review 的現況 → 冪等（已等於目標）'; else bad '② 完整清單應判已等於目標'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
+if has "$out" '現況已等於目標'; then ok '② 十一個 check 的現況 → 冪等（已等於目標）'; else bad '② 完整清單應判已等於目標'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
 
 mkjson "$work/tm-ui3.json" false "${UI3[@]}"
 out=$(dry main "$work/tm-ui3.json")
-if has "$out" '"context": "ci-ui-4"' && ! has "$out" '現況已等於目標'; then ok '② 只有三片的現況 → request 含 ci-ui-4、判定需要套用（LS-691）'; else bad '② 三片現況應判需要套用並補 ci-ui-4'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
+if ! has "$out" '"context": "merge-review"' && has "$out" '"context": "ci-ui-4"' && ! has "$out" '現況已等於目標'; then ok '② 只有三片的現況 → request 含 ci-ui-4、不含 merge-review、判定需要套用（LS-691）'; else bad '② 三片現況應判需要套用並補 ci-ui-4'; printf '%s\n' "$out" | sed 's/^/    /' >&2; fi
 
 # ---- development（PATCH required_status_checks）----
 mkjson "$work/dev-old.json" true ci@15368 lint@any rules@any db@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 merge-review@any
 out=$(dry development "$work/dev-old.json")
 req="$work/out-development/protection-development-request.json"
 got=$(jq -r '[.checks[].context] | sort | join(",")' "$req" 2>/dev/null)
-want="android-lint,android-unit,ci,ci-ui-1,ci-ui-2,ci-ui-3,ci-ui-4,db,lint,merge-review,rules"
-if [ "$got" = "$want" ]; then ok '③ development request：既有 check 保留、三片補成四片＋加 android-lint／android-unit／merge-review'; else bad "③ development request contexts 不符：得「${got}」"; fi
+want="android-lint,android-unit,ci,ci-ui-1,ci-ui-2,ci-ui-3,ci-ui-4,db,lint,rules"
+if [ "$got" = "$want" ]; then ok '③ development request：既有 check 保留、三片補成四片＋加 android-lint／android-unit、移除 merge-review（LS-702）'; else bad "③ development request contexts 不符：得「${got}」"; fi
 if [ "$(jq -r '.checks[] | select(.context=="lint") | .app_id' "$req")" = "-1" ]; then ok '③ development 其餘 check 的 app_id 照現況（lint 的 null→-1，不順手收緊）'; else bad '③ lint 的 app_id 應維持 any(-1)'; fi
 if [ "$(jq -r '.checks[] | select(.context=="android-lint") | .app_id' "$req")" = "15368" ]; then ok '③ android-lint@15368'; else bad '③ android-lint 應為 15368'; fi
-mkjson "$work/dev-new.json" true ci@15368 lint@any rules@any db@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 ci-ui-4@15368 android-lint@15368 android-unit@15368 merge-review@any
+mkjson "$work/dev-new.json" true ci@15368 lint@any rules@any db@15368 ci-ui-1@15368 ci-ui-2@15368 ci-ui-3@15368 ci-ui-4@15368 android-lint@15368 android-unit@15368
 out=$(dry development "$work/dev-new.json")
 req="$work/out-development/protection-development-request.json"
 cnt=$(jq -r '[.checks[] | select(.context=="android-lint")] | length' "$req")
@@ -84,7 +84,7 @@ if [ "$cnt" = 1 ] && has "$out" '現況已等於目標'; then ok '④ developmen
 
 # ---- 與 promote.sh 同步 ----
 promote_set=$(sed -n 's/^REQUIRED_CHECKS="\(.*\)"/\1/p' "$root/scripts/ops/promote.sh" | tr ' ' '\n' | sort)
-apply_set=$(sed -n '/^CHECKS_JSON=/,/^  }'"'"'/p' "$script" | grep -oE '"context": "[^"]+"' | sed 's/.*: "//;s/"//' | grep -vx merge-review | sort)
+apply_set=$(sed -n '/^CHECKS_JSON=/,/^  }'"'"'/p' "$script" | grep -oE '"context": "[^"]+"' | sed 's/.*: "//;s/"//' | sort)
 if [ -n "$promote_set" ] && [ "$promote_set" = "$apply_set" ]; then ok '⑤ promote.sh REQUIRED_CHECKS 與 protection-apply.sh CHECKS_JSON 同步'; else bad '⑤ 兩處 required 清單不同步'; diff <(echo "$promote_set") <(echo "$apply_set") >&2; fi
 # ---- required 清單 ↔ ci.yml（LS-478 範圍 6）：每個 required check 在 ci.yml 都有對應 job；android-lint／android-unit 沒有 job 層 if ----
 ci_yml="$root/.github/workflows/ci.yml"
@@ -163,7 +163,7 @@ for b in development test main; do
   want_pr=null; [ "$b" = development ] && want_pr=0
   got_pr=$(jq -r '.required_pull_request_reviews.required_approving_review_count' "$work/state.json")
   got_n=$(jq -r '[.required_status_checks.checks[].context] | length' "$work/state.json")
-  if [ "$got_pr" = "$want_pr" ] && [ "$got_n" = 12 ]; then ok "⑧ ${b} require PR 核准數＝${want_pr}、十二個 context"; else bad "⑧ ${b} 內容不符（核准數 ${got_pr}、context ${got_n}）"; fi
+  if [ "$got_pr" = "$want_pr" ] && [ "$got_n" = 11 ]; then ok "⑧ ${b} require PR 核准數＝${want_pr}、十一個 context"; else bad "⑧ ${b} 內容不符（核准數 ${got_pr}、context ${got_n}）"; fi
 done
 # bootstrap 之後再跑一次 development：走平常的 PATCH 路徑、判定已等於目標（兩條路徑的目標狀態一致）
 boot "$script" development >/dev/null

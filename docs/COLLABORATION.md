@@ -22,7 +22,7 @@
 
 這些是預設值，派工時可用 Agent 工具的 `model` 參數覆寫。別名由正在跑的 session 解析，舊 session 可能停在舊版：`bash scripts/ops/agent-model-check.sh <agent>` 可查。成本看 `scripts/ops/model-usage-report.py`。
 
-Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent-dispatch`。審查和驗收由不是作者的 agent 做，作者不貼自己的 `merge-review` 或 `qa` status（下面 §2 的晉升與 back-merge 例外）。
+Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent-dispatch`。審查和驗收由不是作者的 agent 做，作者不寫自己的 `merge-review` 或 `qa` 結論。
 
 ## 2. 分支模型
 
@@ -36,20 +36,23 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 | `feature/*`、`fix/*`、`claude/*` | 工作 | 從 `development` 切 |
 | `hotfix/*` | 正式站急修，或擋住在飛工作的 harness 修正 | 從 `main` 切，PR 回 `main`，body 要有 `Hotfix-reason:` 行 |
 
-**晉升**：`bash scripts/ops/promote.sh <from> <to>` 檢查 fast-forward、必要 check 與 status 後推 SHA；要連 CI 一起跟用 `promote-follow.sh`。不手動推 `test`／`main`。三條分支保持祖先鏈，分支保護在 GitHub 端強制（admin 也擋）、禁 force-push。CI 在保護分支上 flaky 紅就 `gh run rerun <run-id> --failed`。
+**晉升**：`bash scripts/ops/promote.sh <from> <to>` 檢查 fast-forward、必要 check、審查與 QA 結論後推 SHA；要連 CI 一起跟用 `promote-follow.sh`。不手動推 `test`／`main`。三條分支保持祖先鏈，分支保護在 GitHub 端強制（admin 也擋）、禁 force-push。CI 在保護分支上 flaky 紅就 `gh run rerun <run-id> --failed`。
 
-**裁決 status 貼在哪個 SHA**。status 綁 SHA，head 前進就要重貼。工具：`bash scripts/ops/post-status.sh <sha> <merge-review|qa> <success|failure> "<說明>" [--url] [--expect <head>]`
+**審查與 QA 結論**寫在票上的留言，裡面獨立一行：
 
-| 動作 | SHA | 誰貼 |
-|---|---|---|
-| feature／fix／hotfix／claude PR | 實際審過的 PR head | merge-reviewer（`merge-review`） |
-| development → test | `origin/development` tip | orchestrator 貼 `merge-review`：`promote: no content diff`。先確認 `git log --first-parent --merges origin/test..origin/development` 每個 merge 的第二親都有 `merge-review` success，而且 merge 沒有手解衝突夾帶內容（`git merge-tree --write-tree <m>^1 <m>^2` 成功，且與 merge commit 的 diff 為空）；不成立就退回審查 |
-| test → main | `origin/test` tip | qa（`qa`）；orchestrator 不代貼 |
-| back-merge `main` → `development` | `main` tip | orchestrator 貼 `merge-review`：`back-merge: no content diff`，核對方式同上 |
+```
+Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
+```
 
-`bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]` 會等 CI、併入、核對並貼 status。
+- `merge-review` 寫實際審過的 PR head，由 merge-reviewer 寫；`qa` 寫驗收時的 `origin/test` tip，由 qa 寫。作者和 orchestrator 不代寫。SHA 前進就要重審或重驗；同一個 SHA 有多次結論時看最新的。舉例時不要放真的 SHA，會被當成結論。
+- 只認 repo owner 的留言（repo 是公開的）。查一個 SHA 的結論：`bash scripts/ops/verdict-read.sh <merge-review|qa> <sha>`。
+- `promote.sh` 自動核對晉升範圍內每個 PR merge：PR head 審查通過，而且 merge 沒有夾帶內容；`test`→`main` 另外要 `qa`。
+- GitHub 不會擋沒審過的 PR 併入，所以併入前自己確認審查通過、head 沒有再前進。
+- commit status（`post-status.sh`）是選用的：雲端沒有權限貼。在 Mac 上可以照貼，`qa-fail-rate.sh` 和晨報會讀。
 
-**Hotfix 之後**補一支 back-merge PR `main`→`development`，用「Create a merge commit」併入；squash 或 rebase 會讓祖先鏈斷掉、晉升從此失敗。GitHub 誤判衝突時，在本地合併到 `hotfix/LS-<n>-backmerge-development` 再開 PR。
+`bash scripts/ops/merge-follow.sh <pr> [--backmerge] [--then-promote <from> <to>]`（Mac）會等 CI、確認 PR head 審查通過後併入。
+
+**Hotfix 之後**補一支 back-merge PR `main`→`development`，用「Create a merge commit」併入；squash 或 rebase 會讓祖先鏈斷掉、晉升從此失敗。這支 PR 也要審，結論的 SHA 寫 `main` tip。GitHub 誤判衝突時，在本地合併到 `hotfix/LS-<n>-backmerge-development` 再開 PR。
 
 **Harness 檔**（`CLAUDE.md`、`.claude/`、`scripts/`、`.githooks/`、`.github/`）走一般流程。Mac 主 checkout 常駐 `main`，那邊的 agent 定義、settings 和 hook 要晉升到 `main` 並 `git pull --ff-only` 後才生效。改了 CI 定義後，還開著的 PR 要 update-branch 才吃得到。
 
@@ -72,8 +75,8 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 | 新畫面實作前 | 要有設計稿。設計稿先經 visual-reviewer，再由使用者核可 |
 | commit | 保護分支直接 commit、secrets、衝突標記、大型二進位、取證檔入庫、.pen 落地過舊、commit 第一行格式、SwiftLint |
 | push | 直推 `test`／`main`、票號不一致、與 target 衝突、migration 規則；有工具的機器再跑 lint、unit test、點擊目標、Android 檢查 |
-| PR（CI） | 上面大多再驗一次（有衝突的 PR 不會觸發 CI，先解衝突），加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據；`merge-review` status |
-| 晉升到 `main` | `qa` status |
+| PR（CI） | 上面大多再驗一次（有衝突的 PR 不會觸發 CI，先解衝突），加 build、UI 測試、RLS 測試、API 契約對帳、.pen 收據 |
+| 晉升到 `test`／`main` | 每個 PR 的 `merge-review` 結論；到 `main` 另要 `qa` 結論 |
 
 工具不存在的環境（例如 Linux 沒有 Xcode），push gate 會略過該段並印 ⚠；CI 仍會擋。
 
@@ -87,7 +90,7 @@ Orchestrator 可以自己做，也可以派工；派工寫法參考 skill `agent
 
 **巡檢細則**
 - CI `rules` 紅：`gh run view --job <job-id> --log | grep '✗'` 看是哪一項。測試 job 紅：`gh run download <run-id> -n <artifact>` 取 xcresult。
-- `promote.sh` 說缺 `merge-review`：照 §2 核對後貼；缺 `qa`：派 qa。
+- `promote.sh` 說缺 `merge-review`：派 merge-reviewer 審它印出的 SHA；缺 `qa`：派 qa。
 - Supabase lock 持有中：等，不刪；只有 ⚠ stale 才處理。誰動過容器看 `"$(bash scripts/ops/supabase-lock.sh --path).hold.log"`。
 - 模擬器標「鎖中」不要關；`demo-*` 是常駐機。
 - `⚠ Pen 開錯檔`：照行末命令切回，見 `docs/PENCIL.md`。

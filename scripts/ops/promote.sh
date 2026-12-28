@@ -20,18 +20,21 @@
 #           一致——別的 app 貼同名 check 不算，PR #141 R1 F5）的 `$REQUIRED_CHECKS`（見上方 client-side 清單），各取最新一筆（id 最大；同一 SHA 推到 test
 #           後會再跑一輪，與 GitHub 分支保護「看最新一筆」一致），status completed 且 conclusion success 才放行；缺／skipped／
 #           failure／in_progress 皆拒絕並印出是哪一個
-#       (d′) 同一 SHA 的 commit status（LS-87；`gh api …/commits/<sha>/status` combined status，每個 context 只回最新一筆）：
-#           `merge-review` 須 success（兩個方向都要——development tip 通常是 PR merge commit，merge-reviewer 貼的是 PR head，
-#           這個 SHA 由 orchestrator 依 §2 核對後貼「promote: no content diff」）；test→main 另需 `qa` 須 success（qa agent 在
-#           test 驗收 PASS 後貼）。缺／failure／pending／error 皆拒絕並印出誰該貼；(d)(d′) 一次列完全部再拒，不逐項重跑
+#       (d′) 審查與 QA 結論（LS-87／LS-702；來源與格式見 verdict-read.sh）：
+#           merge-review 兩個方向都要：逐一核對晉升範圍內第一親鏈上的每個 commit（tip 過了不代表其他的過了）。
+#           內容與重算結果相同的 PR merge 看 PR head；夾帶內容的 merge 和不是 merge 的 commit 看它自己。
+#           commit 自己若有非 success 的結論一律擋。
+#           test→main 另需 tip 的 `qa` success。(d)(d′) 一次列完全部再拒，不逐項重跑
 #       (e) PROMOTE_VIA_SCRIPT=1 git push origin <驗過的 sha>:refs/heads/<to>——推 (c)(d) 驗過的那個 SHA、不推 origin/<from> ref：
 #           巡檢 cron 每 26 分鐘 fetch 會移動 remote-tracking ref，ref 與驗過的 SHA 之間有空窗（PR #141 R1 F1）；push-gate 憑此
 #           變數＋FF 放行並早退
 #       (f) 印 from／to／sha／check 摘要；test→main 提醒打 tag
-# exit 0＝已晉升（或 origin/<to> 已等於 origin/<from>，無需動作）；1＝拒絕（非 FF／check 未全綠／status 缺或非 success／遠端拒收）；
+# exit 0＝已晉升（或 origin/<to> 已等於 origin/<from>，無需動作）；1＝拒絕（非 FF／check 未全綠／結論缺或非 success／遠端拒收）；
 #      2＝參數或環境錯誤（方向不合法、不在 git repo、fetch／gh 失敗——fail closed，不猜）
 # 自測：scripts/ops/promote.test.sh（合成 repo＋stub gh，掛 CI rules job）。規約：docs/COLLABORATION.md §2、§7。
 set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # LS-209 merge-review R1 M3：required checks 清單須與 protection-apply.sh 的分支保護設定同步——加 ci-ipad
 # 之前這裡漏了它，套用保護後某次 ci-ipad 紅時本腳本仍印「四項全綠」照樣拒絕 push（server-side 仍安全），
@@ -41,14 +44,13 @@ set -uo pipefail
 # 加片後的過渡期：要晉升的 SHA 若早於加片的 commit，永遠不會有新片的 check，本腳本會拒絕——那種 SHA 用 main 上的舊版腳本晉升（COLLABORATION §2）。
 REQUIRED_CHECKS="ci ci-ipad ci-ui-1 ci-ui-2 ci-ui-3 ci-ui-4 db lint rules android-lint android-unit"
 CHECKS_APP_ID=15368   # GitHub Actions；分支保護的 required checks 也限這個 app（scripts/ops/protection-apply.sh）
-# commit status（LS-87）：merge-review 兩個方向都要（分支保護亦列為 required check）；qa 只在 test→main（release 前提＝QA PASS）
 
 usage() { echo "用法：promote.sh <from> <to>（development test ／ test main）" >&2; exit 2; }
 [ $# -eq 2 ] || usage
 from=$1; to=$2
 case "${from}→${to}" in
-  "development→test") REQUIRED_STATUSES="merge-review" ;;
-  "test→main") REQUIRED_STATUSES="merge-review qa" ;;
+  "development→test") verdicts="merge-review" ;;
+  "test→main") verdicts="merge-review／qa" ;;
   *) echo "✗ promote：方向 ${from}→${to} 不合法，只允許 development→test、test→main（hotfix 走 PR 進 main、feature 走 PR 進 development）。" >&2; exit 2 ;;
 esac
 
@@ -57,6 +59,10 @@ command -v gh >/dev/null 2>&1 || { echo "✗ promote：需要 gh（brew install 
 
 # (a)
 git fetch -q origin || { echo "✗ promote：git fetch origin 失敗。" >&2; exit 2; }
+# shallow 邊界的 commit 看不到 parent，下面逐一核對會漏掉更早的 PR——先補齊歷史（雲端的 clone 是 shallow）
+if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+  git fetch -q --unshallow origin || { echo "✗ promote：這是 shallow clone，git fetch --unshallow 失敗，無法核對完整範圍。" >&2; exit 2; }
+fi
 for b in "$from" "$to"; do
   git rev-parse -q --verify "refs/remotes/origin/${b}" >/dev/null || { echo "✗ promote：本機沒有 origin/${b}。" >&2; exit 2; }
 done
@@ -106,27 +112,47 @@ for name in $REQUIRED_CHECKS; do
 done
 
 # (d′)
-sts=$(gh api "repos/{owner}/{repo}/commits/${from_sha}/status" \
-  --jq '.statuses[] | [.context, .state, (.description // "-"), (.target_url // "-")] | @tsv') || {
-  echo "✗ promote：gh api commits/<sha>/status 失敗（未登入？離線？）——不猜，拒絕晉升。" >&2; exit 2; }
-for name in $REQUIRED_STATUSES; do
-  line=$(printf '%s\n' "$sts" | awk -F'\t' -v n="$name" '$1 == n' | tail -1)
-  if [ -z "$line" ]; then
-    case "$name" in
-      merge-review) echo "  status merge-review: 缺（這個 SHA 沒有 merge-review status——origin/${from} tip 是 PR merge commit、merge-reviewer 貼的是 PR head；orchestrator 依 docs/COLLABORATION.md §2 核對後貼：bash scripts/ops/post-status.sh ${from_sha} merge-review success 'promote: no content diff（PR #<n> head <sha7>）'）" ;;
-      qa) echo "  status qa: 缺（這個 SHA 沒有 qa status——qa agent 在 test 驗收 PASS 後才貼：bash scripts/ops/post-status.sh ${from_sha} qa success 'PASS R<n> · comment:<comment id>'；test 又前進就要重驗重貼，§1。orchestrator 不得代貼）" ;;
-    esac
-    bad=1; continue
+# verdict <context> <sha> → 設 v_rc／v_state／v_desc／v_url；gh 失敗直接結束，不猜
+verdict() {
+  local line
+  line=$(bash "${here}/verdict-read.sh" "$1" "$2"); v_rc=$?
+  [ "$v_rc" -ne 2 ] || { echo "✗ promote：讀不到 ${2} 的 ${1} 結論——不猜，拒絕晉升。" >&2; exit 2; }
+  IFS=$'\t' read -r v_state v_desc v_url <<< "$line"
+}
+for m in $(git rev-list --first-parent "${to_sha}..${from_sha}"); do
+  subj=$(git log -1 --format='%h %s' "$m")
+  read -r p1 p2 rest <<< "$(git log -1 --format=%P "$m")"
+  target=$m; note=
+  if [ -n "$rest" ]; then
+    note='；多親 merge，要審這個 commit 本身'
+  elif [ -n "$p2" ]; then
+    merged=$(git merge-tree --write-tree "$p1" "$p2" 2>/dev/null); mt=$?
+    if [ "$mt" -gt 1 ]; then
+      echo "✗ promote：無法重算 merge ${subj}（git merge-tree exit ${mt}）。git 要 2.38 以上。" >&2
+      exit 2
+    fi
+    if [ "$mt" -eq 0 ] && [ "$merged" = "$(git rev-parse "${m}^{tree}")" ]; then target=$p2
+    else note='；merge 內容和重算結果不同（手解衝突或夾帶），要審這個 commit 本身'; fi
   fi
-  st=$(printf '%s' "$line" | cut -f2); d=$(printf '%s' "$line" | cut -f3); u=$(printf '%s' "$line" | cut -f4)
-  if [ "$st" = success ]; then
-    echo "  status ${name}: ✓ success（${d}）"
-  else
-    echo "  status ${name}: ✗ ${st}（${d}）  ${u}"; bad=1
-  fi
+  verdict merge-review "$m"
+  # merge commit 自己被退就擋；其餘（含它自己 success）都還要看 PR head
+  if [ "$v_rc" -ne 1 ] && [ "$target" != "$m" ]; then verdict merge-review "$target"; fi
+  case "$v_rc" in
+    0) echo "  merge-review: ✓ ${subj}（審的是 ${target:0:7}，${v_desc}）" ;;
+    1) echo "  merge-review: ✗ ${subj}——${v_state}（${v_desc}）  ${v_url}"; bad=1 ;;
+    *) echo "  merge-review: 缺 ${subj}${note}（merge-reviewer 審過後，在票上留言寫一行：Verdict: merge-review <success|failure> ${target}）"; bad=1 ;;
+  esac
 done
+if [ "$to" = main ]; then
+  verdict qa "$from_sha"
+  case "$v_rc" in
+    0) echo "  qa: ✓ success（${v_desc}）" ;;
+    1) echo "  qa: ✗ ${v_state}（${v_desc}）  ${v_url}"; bad=1 ;;
+    *) echo "  qa: 缺（qa agent 在 test 驗收後，在票上留言寫一行：Verdict: qa <success|failure> ${from_sha}；test 前進就要重驗，orchestrator 不得代寫）"; bad=1 ;;
+  esac
+fi
 if [ "$bad" -ne 0 ]; then
-  echo "✗ promote：origin/${from} ${from_sha} 的 check／status 未全綠（上列），拒絕晉升。check 未完成的等 CI 跑完再試；failure 先修；skipped＝CI 在 push 事件下跳過了該 job；status 缺＝該貼的人還沒貼、failure＝裁決是 REQUEST_CHANGES／FAIL／BLOCKED（先修再重審／重驗，不得改貼 success 繞過）。" >&2
+  echo "✗ promote：origin/${from} ${from_sha} 的 check／審查／QA 未全綠（上列），拒絕晉升。check 未完成的等 CI 跑完再試；失敗的先修再重審／重驗，不得改寫結論繞過；skipped＝CI 在 push 事件下跳過了該 job。" >&2
   exit 1
 fi
 
@@ -138,6 +164,6 @@ if ! PROMOTE_VIA_SCRIPT=1 git push origin "${from_sha}:refs/heads/${to}"; then
 fi
 
 # (f)
-echo "✓ 已晉升 ${to} → ${from_sha}（${ahead} commit；check ${REQUIRED_CHECKS// /／} 全綠；status ${REQUIRED_STATUSES// /／} success）"
+echo "✓ 已晉升 ${to} → ${from_sha}（${ahead} commit；check ${REQUIRED_CHECKS// /／} 全綠；${verdicts} success）"
 if [ "$to" = main ]; then echo "  → release：打 tag vX.Y.Z（docs/COLLABORATION.md §6）"; fi
 exit 0
