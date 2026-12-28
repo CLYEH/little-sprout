@@ -16,8 +16,9 @@ struct JoinCodeView: View {
 
     private static let codeSectionID = "joinCode.codeSection"
     @State private var pasteFeedback: String?
-    /// 提示和貼上鈕一起釘著、邀請碼欄就放不下時（小螢幕大字級），提示顯示期間暫代貼上鈕的位置。
-    @State private var feedbackReplacesPaste = false
+    /// 釘底帶照正常排法會讓邀請碼欄放不下（小螢幕或 iPad 橫向的大字級）：iPad 兩顆鈕改並排，
+    /// 貼上失敗的提示顯示期間暫代貼上鈕的位置。
+    @State private var isBarTight = false
     // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
     // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
     @State private var pasteFeedbackTask: Task<Void, Never>?
@@ -27,6 +28,7 @@ struct JoinCodeView: View {
     @State private var revealTarget = RevealTarget.field
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(familyStore: FamilyStore, path: Binding<[FamilyOnboardingRoute]>, initialCode: String = "") {
         self.familyStore = familyStore
@@ -51,6 +53,8 @@ struct JoinCodeView: View {
         isKeyboardUp && verticalSizeClass != .compact && dynamicTypeSize <= .accessibility3
     }
 
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
         ScrollViewReader { scroller in
             form
@@ -69,28 +73,23 @@ struct JoinCodeView: View {
                     guard isKeyboardUp else { return }
                     reveal(with: scroller)
                 }
-                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位），同一段動畫把邀請碼欄捲回來。
+                // 鍵盤到位後才把貼上鈕釘上去（提早釘會蓋住剛點的欄位）；欄位由下面的 `.task` 捲回來。
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     if !isKeyboardUp { revealTarget = .field }
-                    NSLog("LS697 didShow %@", "\(metrics)") // PROBE
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        isKeyboardUp = true
-                        reveal(with: scroller)
-                    }
+                    withAnimation(.easeOut(duration: 0.2)) { isKeyboardUp = true }
                 }
-                // 釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會讓上一次捲的位置失準：等新尺寸排定再捲一次。
-                // 不在 `onChange` 當下捲：那時捲動範圍還是舊的，算出來「不用捲」，欄位就留在釘底帶後面。
-                // 貼上失敗時系統詢問會讓鍵盤先收再開，提示與鍵盤誰先到不一定，也由這裡接住。
+                // 鍵盤升起、釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會改變看得到的範圍：等新尺寸排定才捲。
+                // 當下就捲會用到舊的範圍；同一個目標在前一次捲動動畫裡再捲又會被忽略，欄位就留在釘底帶後面。
+                // 所以排定後只捲一次，動畫結束再對一次。
                 .task(id: SettledLayout(metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback)) {
                     guard isKeyboardUp, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
-                    if pinsPasteSection, pasteFeedback != nil, metrics.visibleHeight < metrics.inputHeight {
-                        feedbackReplacesPaste = true
-                    }
-                    NSLog("LS697 settled %@ target %@", "\(metrics)", "\(revealTarget)") // PROBE
+                    if pinsPasteSection, metrics.visibleHeight < metrics.inputHeight { isBarTight = true }
                     withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
+                    guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+                    reveal(with: scroller)
                 }
                 .onChange(of: pasteFeedback) { _, feedback in
-                    if feedback == nil { feedbackReplacesPaste = false } else { revealTarget = .field }
+                    if feedback != nil { revealTarget = .field } else if !isRegularWidth { isBarTight = false }
                 }
         }
     }
@@ -120,7 +119,7 @@ struct JoinCodeView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.visibleHeight = $0 }
         // 主要動作固定在鍵盤上方（同 Email／OTP）；ScrollView 已自帶鍵盤 inset，不要再手動補鍵盤高度（LS-109）。
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: AppSpacing.label) {
+            barLayout {
                 if pinsPasteSection {
                     pasteSection
                 }
@@ -130,6 +129,7 @@ struct JoinCodeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardUp = false
+            isBarTight = false
         }
         .entryBackHeader()
         .appBackground()
@@ -225,20 +225,6 @@ struct JoinCodeView: View {
         }
     }
 
-    private var pasteSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            if !(pinsPasteSection && feedbackReplacesPaste) {
-                SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
-            }
-            if let pasteFeedback {
-                Text(pasteFeedback)
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: - Actions
 
     private func submit() {
@@ -305,7 +291,27 @@ struct JoinCodeView: View {
 }
 
 extension JoinCodeView {
-    // MARK: - 捲動
+    // MARK: - 釘底帶與捲動
+
+    private var barLayout: AnyLayout {
+        isBarTight && isRegularWidth
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: AppSpacing.label))
+            : AnyLayout(VStackLayout(spacing: AppSpacing.label))
+    }
+
+    private var pasteSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.label) {
+            if !isBarTight || pasteFeedback == nil {
+                SecondaryButton(title: "改用貼上邀請連結", action: pasteFromClipboard)
+            }
+            if let pasteFeedback {
+                Text(pasteFeedback)
+                    .appFont(.note)
+                    .foregroundStyle(Color.lsTextSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     /// 整段放得下就整段露出；放不下時露出邀請碼白框，連白框都放不下就讓框裡的字置中。
     private func reveal(with scroller: ScrollViewProxy) {

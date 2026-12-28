@@ -224,7 +224,19 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     /// 系統詢問本身要由 app 以外的程式寫剪貼簿才會跳，這裡直接走同一個順序。
     func testPasteFailureHint_keyboardArrivesLater_keepsInputVisible() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        for size in [Self.ax2, Self.ax3] {
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3])
+    }
+
+    func testPasteFailureHint_landscapeRegular_keepsInputVisible() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad（regular 寬度）版面")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        assertInputVisibleWithPasteFailureHint(sizes: [Self.ax3])
+    }
+
+    // MARK: helpers
+
+    private func assertInputVisibleWithPasteFailureHint(sizes: [String]) {
+        for size in sizes {
             let app = launch(size: size, arguments: [
                 "-LSEntryPasteboard", "沒有碼", "-LSEntryPasteFeedbackSeconds", "120"
             ])
@@ -245,8 +257,6 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             app.terminate()
         }
     }
-
-    // MARK: helpers
 
     private func launch(size: String, arguments: [String] = []) -> XCUIApplication {
         let app = TapTargetMeasurement.launch(
