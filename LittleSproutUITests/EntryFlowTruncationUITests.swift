@@ -250,31 +250,28 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         }
     }
 
-    /// LS-699：碼過期時鍵盤要收起來，原因露在欄位與按鈕之間。
-    func testExpiredCode_dismissesKeyboardAndShowsReason() throws {
+    /// LS-699：碼過期或打錯時鍵盤要收起來，原因整段露在返回列與按鈕之間。
+    func testRejectedCode_dismissesKeyboardAndShowsReason() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
-        let app = launch(size: Self.ax5, arguments: ["-LSEntryJoinCodeError", "LS011"])
-        let field = input(in: app)
-        field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "前提不成立，鍵盤沒開")
-        app.typeText("ABC234")
-        app.buttons["送出加入申請"].tap()
-        let reason = app.staticTexts["這組邀請碼已經過期了。"]
-        XCTAssertTrue(reason.waitForExistence(timeout: UITestTimeouts.standard), "沒有說明原因")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: UITestTimeouts.standard), "鍵盤沒收")
-        let paste = app.buttons["貼上邀請連結"]
-        let back = app.buttons["返回"]
-        let shown = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                reason.frame.maxY <= paste.frame.minY + 1 && field.frame.minY >= back.frame.maxY - 1
-            }, object: nil
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard), .completed,
-            "原因或欄位沒露出來：原因 \(reason.frame)、欄位 \(field.frame)、貼上 \(paste.frame)"
-        )
-        keepScreenshot(of: app, "碼過期")
-        XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的")
+        for (code, text) in [("LS011", "這組邀請碼已經過期了。"), ("LS010", "這個操作沒有成功，請確認內容後再試一次。")] {
+            let app = launch(size: Self.ax5, arguments: ["-LSEntryJoinCodeError", code])
+            input(in: app).tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "鍵盤沒開")
+            app.typeText("ABC234")
+            app.buttons["送出加入申請"].tap()
+            let reason = app.staticTexts[text]
+            XCTAssertTrue(reason.waitForExistence(timeout: UITestTimeouts.standard), "\(code)：沒有說明原因")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: UITestTimeouts.standard), "鍵盤沒收")
+            let paste = app.buttons["貼上邀請連結"], back = app.buttons["返回"]
+            let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                reason.frame.maxY <= paste.frame.minY + 1 && reason.frame.minY >= back.frame.maxY - 1
+            }, object: nil)
+            let result = XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard)
+            XCTAssertEqual(result, .completed, "\(code)：原因沒整段露出：\(reason.frame)、貼上 \(paste.frame)")
+            keepScreenshot(of: app, "碼被拒 \(code)")
+            if code == "LS011" { XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的") }
+            app.terminate()
+        }
     }
 
     func testPasteFailureHint_landscapeRegular_keepsInputVisible() throws {
@@ -307,6 +304,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
             // 跟鍵盤比，不跟主鈕比：iPad 空間不夠時提示與主鈕並排。
             XCTAssertLessThanOrEqual(hint.frame.maxY, app.keyboards.firstMatch.frame.minY, "\(size)：提示沒有露出來")
+            XCTAssertGreaterThanOrEqual(hint.frame.minY, 0, "\(size)：提示上緣被切")
             app.terminate()
         }
     }

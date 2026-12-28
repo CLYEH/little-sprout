@@ -59,6 +59,11 @@ struct JoinCodeView: View {
     /// 最大兩級字級與橫向：貼上失敗的提示用一行的短句、暫代貼上鈕，欄位才不會被擠掉。
     private var usesShortHint: Bool { isSideBySide || dynamicTypeSize >= .accessibility4 }
 
+    /// 碼要換新的，或最大兩級字級（鍵盤開著時錯誤說明只露得出最後幾行）：出錯就收鍵盤。
+    private var errorClosesKeyboard: Bool {
+        phase.needsNewCode || (phase.isError && dynamicTypeSize >= .accessibility4)
+    }
+
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
@@ -71,7 +76,7 @@ struct JoinCodeView: View {
                 .onChange(of: phase.isError) { _, isError in
                     guard isError else { return }
                     revealTarget = .reply
-                    if phase.needsNewCode { dismissKeyboard() }
+                    if errorClosesKeyboard { dismissKeyboard() }
                     reveal(with: scroller)
                     AccessibilityNotification.Announcement(phase.headline).post()
                 }
@@ -85,11 +90,11 @@ struct JoinCodeView: View {
                     isKeyboardUp = true
                 }
                 // 鍵盤升起、釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會改變看得到的範圍：等新尺寸排定才捲。
-                // 當下就捲會用到舊的範圍；動畫中再捲同一個目標又會被忽略。所以排定後捲一次，動畫結束再對一次。
+                // 動畫中再捲同一個目標會被忽略，所以排定後捲一次，動畫結束再對一次。
                 .task(id: SettledLayout(
                     metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback, phase: phase
                 )) {
-                    guard isKeyboardUp || phase.needsNewCode, // 過期／用完時鍵盤已收起，仍要捲到原因
+                    guard isKeyboardUp || errorClosesKeyboard, // 鍵盤已收起，仍要捲到原因
                           (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
                     if isKeyboardUp, !isSideBySide, metrics.visibleHeight < metrics.inputHeight { isBarTight = true }
                     withAnimation(.easeOut(duration: 0.2)) { reveal(with: scroller) }
@@ -231,8 +236,7 @@ struct JoinCodeView: View {
                 action: submit
             )
         case .expired, .exhausted:
-            // 06b／06c 的主要動作是「跟家人要新的」（開訊息分享），不是重送同一支已經確定過期／用盡的碼
-            // ——樣式用 `PrimaryButtonLabel`（LS-462，與 `PrimaryButton` 同一組常數）。
+            // 開訊息分享，不是重送同一支過期／用盡的碼；樣式同 `PrimaryButton`（LS-462）。
             ShareLink(item: phase.prewrittenMessage) {
                 PrimaryButtonLabel(
                     icon: dynamicTypeSize.isAccessibilitySize ? nil : "paperplane.fill", title: "跟家人要新的"
@@ -254,10 +258,8 @@ struct JoinCodeView: View {
         Task { await performSubmit() }
     }
 
-    /// `request_join` 回傳 `.pending` 時只帶 `request_id`／`family_id`（見
-    /// `SupabaseFamilyAPIClient.RequestJoinRow`），沒有 `family_name`——06d 的「等『陳家』核准」
-    /// 需要這個名字，這裡多打一次 `get_my_join_request()`（申請成立當下已經寫入，查得到）拿
-    /// 完整資訊，而不是另外幫 `request_join` 加一個回傳欄位（那支 RPC 的簽章不在本票改動範圍）。
+    /// `request_join` 回傳 `.pending` 時沒有 `family_name`，06d 的「等『陳家』核准」需要它，
+    /// 這裡多打一次 `get_my_join_request()`（申請成立當下已經寫入，查得到）。
     private func performSubmit() async {
         guard let outcome = await familyStore.requestJoin(code: code) else { return }
         switch outcome {
@@ -336,15 +338,16 @@ extension JoinCodeView {
                 Text(usesShortHint ? "沒有找到邀請碼" : pasteFeedback)
                     .appFont(.note, weight: usesShortHint ? .semibold : .regular)
                     .foregroundStyle(usesShortHint ? Color.lsTextPrimary : Color.lsTextSecondary)
+                    .lineLimit(usesShortHint ? 1 : nil)
+                    .minimumScaleFactor(usesShortHint ? 0.8 : 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 整段放得下就整段露出；放不下時依序退到「標題＋白框」、只有白框（貼著返回列下緣），連白框都放不下就讓
-    /// 框裡的字置中。
+    /// 整段放得下就整段露出；放不下時依序退到「標題＋白框」、只有白框，連白框都放不下就讓框裡的字置中。
     private func reveal(with scroller: ScrollViewProxy) {
-        if phase.needsNewCode, metrics.sectionHeight <= metrics.visibleHeight {
+        if errorClosesKeyboard, metrics.sectionHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeSectionID, anchor: topAnchor(height: metrics.sectionHeight))
         } else if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
@@ -355,7 +358,6 @@ extension JoinCodeView {
         }
     }
 
-    /// 上緣離可視區頂端 8pt；剩餘空間不到 16pt 就置中。
     private func topAnchor(height: CGFloat) -> UnitPoint {
         let slack = metrics.visibleHeight - height
         return slack > AppSpacing.label * 2 ? UnitPoint(x: 0.5, y: AppSpacing.label / slack) : .center
@@ -393,8 +395,6 @@ private extension JoinCodeView {
 
 #if DEBUG
 #Preview("空") {
-    NavigationStack {
-        JoinCodeView(familyStore: .preview(), path: .constant([]))
-    }
+    NavigationStack { JoinCodeView(familyStore: .preview(), path: .constant([])) }
 }
 #endif

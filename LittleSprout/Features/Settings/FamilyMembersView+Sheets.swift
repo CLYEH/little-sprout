@@ -97,7 +97,7 @@ struct RemoveMemberSheet: View {
 /// 明講後果（自己降為一般成員）。
 ///
 /// LS-699：說明可以捲、兩顆鈕釘在底部；最大字級或長名字時說明以前會被截成「…」。先寫自己會變成一般成員，
-/// 不用捲就看得到。卡片高度＝內容高度，超過螢幕由系統限在整頁高。量的是捲動區「內容」與按鈕區各自的理想高度，
+/// 名字不特別長時不用捲就看得到。卡片高度＝內容高度，超過螢幕由系統限在整頁高。量的是捲動區「內容」與按鈕區各自的理想高度，
 /// 不受目前卡片高度影響，沒有 `DeleteConfirmationSheet` 記的循環相依。
 struct TransferOwnershipSheet: View {
     let familyStore: FamilyStore

@@ -55,8 +55,9 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
             XCTAssertTrue(cancel.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
             let confirm = app.buttons["確認轉移"]
             let consequence = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '轉移後，你會變成'")).firstMatch
+            // 兩行約 110pt：第一行只到「你會變成」，要連「一般成員」都露出來。
             XCTAssertLessThan(
-                consequence.frame.minY + 50, confirm.frame.minY,
+                consequence.frame.minY + 110, confirm.frame.minY,
                 "\(size)：不捲動看不到自己會變成一般成員：\(consequence.frame)、主鈕 \(confirm.frame)"
             )
             XCTAssertLessThanOrEqual(
