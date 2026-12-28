@@ -1,7 +1,6 @@
 #!/bin/bash
-# 裁決貼 commit status（LS-87）：merge-reviewer／qa 的裁決除了寫在票上的 comment，必須以 GitHub commit status 綁到被審的 SHA——
-# 分支保護把 `merge-review` 列為 required check（scripts/ops/protection-apply.sh），promote.sh 對 `merge-review`／`qa` 查同一 SHA
-# 的 status；沒貼＝PR 併不進去、晉升推不上去。status 綁 SHA 不隨分支走：head 再 push 就要重審重貼（「審完 head 又改」被機械擋住）。
+# 裁決貼 commit status（LS-87）。LS-702 起是選用：結論以票上留言的 `Verdict:` 行為準（verdict-read.sh），promote.sh 兩種都認、看較新的。
+# qa-fail-rate.sh 和晨報仍讀 status。雲端 session 沒有寫 status 的權限。status 綁 SHA，head 再 push 就要重貼。
 # 這是 `gh api repos/{owner}/{repo}/statuses/<sha>` 的薄封裝：參數驗證（fail closed）＋POST＋回讀核對。
 #
 # 用法：post-status.sh <sha> <merge-review|qa> <success|failure|pending> "<description>" [--url <comment url>] [--expect <sha>]
@@ -13,8 +12,7 @@
 #   --url        target_url（票上 comment／issue 的連結；http(s) 開頭）
 #   --expect     當下 head（`gh pr view <n> --json headRefOid -q .headRefOid`）：與 <sha> 不同＝審查期間 head 已前進 → exit 2 不貼
 #                （R2 M1：<sha> 是你審的、--expect 是現在的；gh pr view 只用來比對，不拿它當貼的對象——否則會對沒審過的新 head 貼 success）
-# 誰貼：feature／fix／hotfix PR 的 head 由 merge-reviewer 貼；promote／back-merge 的 SHA（PR merge commit，沒人審過那個 SHA 本身）
-#   由 orchestrator 依 docs/COLLABORATION.md §2 核對後貼「promote: no content diff（PR #<n> head <sha7>）」；test tip 的 qa 由 qa agent 貼。
+# 誰貼：審的人／驗的人自己貼，不代貼。
 # exit 0＝已貼且回讀（state／context）一致；1＝gh 失敗或回讀不符；2＝參數／環境錯誤（不在 git repo、缺 gh、--expect 與 sha 不符）。
 # 自測：scripts/ops/post-status.test.sh（stub gh，正負樣本，掛 CI rules job）。規約：docs/COLLABORATION.md §1、§2、§7。
 set -uo pipefail

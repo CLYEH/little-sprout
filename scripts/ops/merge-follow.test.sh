@@ -1,11 +1,10 @@
 #!/bin/bash
 # merge-follow.sh 的自測（LS-291）。CI rules job 跑。掛 selftest-wiring-check.sh。
 # 「前饋必有反饋」對這支腳本也適用：若 RED 仍 merge、cancelled 真的有失敗步驟卻還 rerun、
-# rerun 只做一次的上限被拿掉、DIRTY 仍往下等而不是直接退出、base tip 不核對 mergeCommit 就貼
-# status、或 `--backmerge` 沒開出第二支 PR 就當完成——這裡會紅。
+# rerun 只做一次的上限被拿掉、DIRTY 仍往下等而不是直接退出、PR head 沒審過或被退仍併、或 `--backmerge` 沒開出第二支 PR 就當完成——這裡會紅。
 #
-# PATH 前置一支假 bin 覆蓋 gh／git／sleep；`post-status.sh`／`pr-body-check.sh`／`promote-follow.sh`
-# 三個外部呼叫改用環境變數 seam（`POST_STATUS_SH`／`PR_BODY_CHECK_SH`／`PROMOTE_FOLLOW_SH`，同
+# PATH 前置一支假 bin 覆蓋 gh／git／sleep；`verdict-read.sh`／`pr-body-check.sh`／`promote-follow.sh`
+# 三個外部呼叫改用環境變數 seam（`VERDICT_READ_SH`／`PR_BODY_CHECK_SH`／`PROMOTE_FOLLOW_SH`，同
 # `promote-follow.sh` 的 `PROMOTE_SH` 手法，不劫持 PATH 上的同名腳本）指向假腳本：
 #   - `gh pr view <pr> --json …`：依「這是第幾次呼叫」從 `GH_PR_VIEW_SEQUENCE`（空白分隔的罐頭 JSON
 #     路徑清單）回對應一份，序列用完後停在最後一份（同 promote-follow.test.sh 的 GH_RUN_JSON_SEQUENCE
@@ -61,12 +60,12 @@ cat > "$bin/sleep" <<'EOF'
 exit 0
 EOF
 
-cat > "$work/post-status.sh" <<'EOF'
+cat > "$work/verdict-read.sh" <<'EOF'
 #!/bin/bash
-printf '%s\n' "$*" >> "${POST_STATUS_LOG:?}"
-exit "${POST_STATUS_EXIT:-0}"
+printf '%s\n' "$*" >> "${VERDICT_LOG:?}"
+exit "${VERDICT_EXIT:-0}"
 EOF
-chmod +x "$work/post-status.sh"
+chmod +x "$work/verdict-read.sh"
 
 cat > "$work/pr-body-check.sh" <<'EOF'
 #!/bin/bash
@@ -163,17 +162,17 @@ has()   { if printf '%s' "$2" | grep -qF -- "$3"; then echo "✓ $1"; else echo 
 empty() { if [ -s "$2" ]; then echo "✗ ${1}（${2} 應為空但非空）" >&2; cat "$2" >&2; fail=1; else echo "✓ $1"; fi; }
 
 reset_all() {
-  : > "$GH_LOG"; : > "$POST_STATUS_LOG"; : > "$PR_BODY_CHECK_LOG"; : > "$PROMOTE_FOLLOW_LOG"
+  : > "$GH_LOG"; : > "$VERDICT_LOG"; : > "$PR_BODY_CHECK_LOG"; : > "$PROMOTE_FOLLOW_LOG"
   rm -rf "$GH_STATE_DIR"; mkdir -p "$GH_STATE_DIR"
   unset GH_PR_VIEW_SEQUENCE GH_PR_CHECKS_SEQUENCE GH_PR_CHECKS_UNFILTERED_JSON GH_PR_MERGE_EXIT \
         GH_RUN_LIST_JSON GH_RUN_VIEW_JSON GH_RUN_RERUN_EXIT GH_PR_LIST_JSON GH_PR_CREATE_OUTPUT \
-        GH_PR_CREATE_EXIT POST_STATUS_EXIT PR_BODY_CHECK_EXIT PROMOTE_FOLLOW_EXIT
+        GH_PR_CREATE_EXIT VERDICT_EXIT PR_BODY_CHECK_EXIT PROMOTE_FOLLOW_EXIT
 }
 fx() { printf '%s' "$2" > "$work/fixtures/$1.json"; echo "$work/fixtures/$1.json"; }
 
-export GH_LOG="$work/gh.log" POST_STATUS_LOG="$work/post-status.log" PR_BODY_CHECK_LOG="$work/pr-body-check.log" \
+export GH_LOG="$work/gh.log" VERDICT_LOG="$work/verdict-read.log" PR_BODY_CHECK_LOG="$work/pr-body-check.log" \
        PROMOTE_FOLLOW_LOG="$work/promote-follow.log" GH_STATE_DIR="$work/state" \
-       POST_STATUS_SH="$work/post-status.sh" PR_BODY_CHECK_SH="$work/pr-body-check.sh" PROMOTE_FOLLOW_SH="$work/promote-follow.sh" \
+       VERDICT_READ_SH="$work/verdict-read.sh" PR_BODY_CHECK_SH="$work/pr-body-check.sh" PROMOTE_FOLLOW_SH="$work/promote-follow.sh" \
        GIT_FAKE_TIP="1111111111111111111111111111111111aaaa" \
        GIT_FAKE_PARENTS="0000000000000000000000000000000000base 2222222222222222222222222222222222head"
 
@@ -183,22 +182,27 @@ out="$(bash "$script" 2>&1)"; rc=$?
 if [ "$rc" -eq 2 ] && [ ! -s "$GH_LOG" ]; then echo "✓ ① 缺參數 → exit 2、不呼叫 gh"
 else echo "✗ ① 缺參數應 exit 2 且不呼叫 gh（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
-# ---- (a) checks 綠 → CLEAN → merge → 核對 mergeCommit → 貼 status ----
+# ---- (a) checks 綠 → CLEAN → 確認 head 審過 → merge ----
 reset_all
 v_open=$(fx a-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":null}')
 v_clean=$(fx a-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":null}')
 v_after=$(fx a-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
 c_pass=$(fx a-checks-pass '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"}]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_pass" \
-      bash "$script" 501 --rid abcd1234ef 2>&1)"; rc=$?
+      bash "$script" 501 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (a) checks 綠 → exit 0"; else echo "✗ (a) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '(a) 有呼叫 gh pr merge 501 --merge' "$(cat "$GH_LOG")" 'pr merge 501 --merge'
-has '(a) post-status 貼在 GIT_FAKE_TIP、context merge-review success' "$(cat "$POST_STATUS_LOG")" "${GIT_FAKE_TIP} merge-review success"
-has '(a) desc 含 PR 號與 rid 前 8 碼' "$(cat "$POST_STATUS_LOG")" '#501'
-has '(a) desc 含 rid 前 8 碼' "$(cat "$POST_STATUS_LOG")" 'abcd1234'
-has '(a) --expect 帶 GIT_FAKE_TIP' "$(cat "$POST_STATUS_LOG")" "--expect ${GIT_FAKE_TIP}"
+has '(a) 併入綁定審過的 head' "$(cat "$GH_LOG")" '--match-head-commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+has '(a) 查的是 PR head 的 merge-review 結論' "$(cat "$VERDICT_LOG")" 'merge-review aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 if grep -q '^run rerun' "$GH_LOG"; then echo "✗ (a) 不應呼叫 gh run rerun" >&2; fail=1; else echo "✓ (a) 不呼叫 gh run rerun"; fi
 has '(a) 摘要印 merged' "$out" "✓ merged #501 → development"
+
+# ---- (a2) LS-702：head 沒有結論（3）／被退（1）／讀取失敗（2）→ exit 6、不 merge ----
+for v in 3 1 2; do
+  reset_all
+  out="$(VERDICT_EXIT=$v GH_PR_VIEW_SEQUENCE="$v_clean" GH_PR_CHECKS_SEQUENCE="$c_pass" bash "$script" 501 2>&1)"; rc=$?
+  if [ "$rc" -eq 6 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (a2) 結論 exit ${v} → exit 6、不 merge"; else echo "✗ (a2) 結論 exit ${v} 應 exit 6 且不 merge（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
+done
 
 # ---- (b) cancelled 無 failure 步驟 → rerun 一次 → 轉綠 → merge ----
 reset_all
@@ -211,24 +215,23 @@ list_run=$(fx b-run-list '[{"databaseId":7001,"event":"pull_request","createdAt"
 run_cancel=$(fx b-run-cancel '{"status":"completed","conclusion":"cancelled","attempt":1,"jobs":[{"databaseId":1,"conclusion":"cancelled","steps":[{"conclusion":"success"},{"conclusion":"cancelled"}]}]}')
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_cancel" \
       GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" \
-      bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
+      bash "$script" 502 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (b) cancelled 無 failure 步驟 → rerun 後綠 → exit 0"; else echo "✗ (b) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '(b) 有呼叫 gh run rerun 7001 --failed' "$(cat "$GH_LOG")" 'run rerun 7001 --failed'
 has '(b) rerun 後有呼叫 gh pr merge 502' "$(cat "$GH_LOG")" 'pr merge 502 --merge'
 has '(b) 摘要印「假紅」rerun 說明' "$out" 'LS-257 判準的假紅'
-has '(b) post-status 貼上手動 note' "$(cat "$POST_STATUS_LOG")" '手動 note'
 
 # ---- (b2) LS-683：自動補跑 workflow 先補了、本腳本的 rerun 失敗，但 run 已在跑 → 續等到綠再 merge ----
 run_again=$(fx b2-run-again '{"status":"in_progress","conclusion":null,"attempt":2,"jobs":[]}')
 reset_all
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
       GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" GH_RUN_VIEW_AFTER_RERUN_JSON="$run_again" \
-      bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
+      bash "$script" 502 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (b2) rerun 失敗但 run 已在跑 → 續等 → exit 0"; else echo "✗ (b2) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 # ---- (b3) rerun 失敗且 run 仍是 completed → 維持 exit 3、不 merge ----
 reset_all
 out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
-      GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" bash "$script" 502 --note "手動 note" 2>&1)"; rc=$?
+      GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" bash "$script" 502 2>&1)"; rc=$?
 if [ "$rc" -eq 3 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b3) rerun 真的失敗 → exit 3、不 merge"; else echo "✗ (b3) 應 exit 3 且不 merge（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 
 # ---- (b4) LS-682：rerun 失敗、之後查 run 狀態也失敗（空輸出）→ exit 3、不續等 ----
@@ -236,7 +239,7 @@ run_empty="$work/b4-empty.json"; : > "$run_empty"
 b4() {   # b4 <腳本>：狀態查詢回空；續等的話 view 序列會走到 CLEAN 而 merge
   reset_all
   GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_cancel" GH_RUN_RERUN_EXIT=1 \
-    GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" GH_RUN_VIEW_AFTER_RERUN_JSON="$run_empty" bash "$1" 502 --note "手動 note" 2>&1
+    GH_RUN_LIST_JSON="$list_run" GH_RUN_VIEW_JSON="$run_cancel" GH_RUN_VIEW_AFTER_RERUN_JSON="$run_empty" bash "$1" 502 2>&1
 }
 out="$(b4 "$script")"; rc=$?
 if [ "$rc" -eq 3 ] && ! grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b4) 狀態查不到 → exit 3、不續等"; else echo "✗ (b4) 應 exit 3（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
@@ -250,18 +253,18 @@ if grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b4) mutant：拿掉空值判斷
 reset_all
 v_open=$(fx c-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-3-z","headRefOid":"cccccccccccccccccccccccccccccccccccccc","mergeCommit":null}')
 c_fail=$(fx c-checks-fail '[{"name":"ci","bucket":"fail"},{"name":"lint","bucket":"pass"}]')
-out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_fail" bash "$script" 503 --note x 2>&1)"; rc=$?
+out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_fail" bash "$script" 503 2>&1)"; rc=$?
 if [ "$rc" -eq 3 ]; then echo "✓ (c) 真紅 → exit 3"; else echo "✗ (c) 真紅應 exit 3（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 if grep -q '^run rerun' "$GH_LOG"; then echo "✗ (c) 不應呼叫 gh run rerun" >&2; fail=1; else echo "✓ (c) 不呼叫 gh run rerun"; fi
 if grep -q '^pr merge' "$GH_LOG"; then echo "✗ (c) 真紅不應呼叫 gh pr merge" >&2; fail=1; else echo "✓ (c) 真紅不呼叫 gh pr merge"; fi
-empty '(c) post-status 未被呼叫' "$POST_STATUS_LOG"
+empty '(c) verdict-read 未被呼叫' "$VERDICT_LOG"
 has '(c) 印失敗 check 名稱' "$out" 'checks 紅：ci'
-has '(c) 印續接指令' "$out" '續接：bash scripts/ops/merge-follow.sh 503 --note x'
+has '(c) 印續接指令' "$out" '續接：bash scripts/ops/merge-follow.sh 503'
 
 # ---- (c2) DIRTY → exit 4，不查 checks、不 merge ----
 reset_all
 v_dirty=$(fx c2-view-dirty '{"state":"OPEN","mergeStateStatus":"DIRTY","baseRefName":"development","headRefName":"fix/LS-4-w","headRefOid":"dddddddddddddddddddddddddddddddddddddddd","mergeCommit":null}')
-out="$(GH_PR_VIEW_SEQUENCE="$v_dirty" bash "$script" 504 --note x 2>&1)"; rc=$?
+out="$(GH_PR_VIEW_SEQUENCE="$v_dirty" bash "$script" 504 2>&1)"; rc=$?
 if [ "$rc" -eq 4 ]; then echo "✓ (c2) DIRTY → exit 4"; else echo "✗ (c2) 應 exit 4（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 if grep -q 'pr checks' "$GH_LOG"; then echo "✗ (c2) DIRTY 不應查 checks" >&2; fail=1; else echo "✓ (c2) DIRTY 不查 checks"; fi
 
@@ -275,27 +278,25 @@ bm_clean=$(fx d-bm-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseR
 bm_after=$(fx d-bm-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
 c_pass=$(fx d-checks-pass '[{"name":"ci","bucket":"pass"}]')
 pr_list_empty=$(fx d-pr-list-empty '[]')
-out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $v_after $bm_open $bm_clean $bm_after" \
+out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $bm_open $bm_clean $bm_after" \
       GH_PR_CHECKS_SEQUENCE="$c_pass" GH_PR_LIST_JSON="$pr_list_empty" \
       GH_PR_CREATE_OUTPUT="https://github.com/o/r/pull/601" \
-      bash "$script" 505 --backmerge --note "hotfix note" 2>&1)"; rc=$?
+      bash "$script" 505 --backmerge 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (d) --backmerge 全程綠 → exit 0"; else echo "✗ (d) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '(d) 有開 back-merge PR（head=main base=development）' "$(cat "$GH_LOG")" 'pr create --head main --base development'
 has '(d) 有呼叫 pr-body-check --branch main' "$(cat "$PR_BODY_CHECK_LOG")" '--branch main'
 has '(d) 有記 pr-body-check exit 2 不擋的說明' "$out" 'pr-body-check --branch main exit 2'
 has '(d) 有呼叫 gh pr merge 601 --merge（back-merge PR）' "$(cat "$GH_LOG")" 'pr merge 601 --merge'
 has '(d) 主 PR 505 也被 merge' "$(cat "$GH_LOG")" 'pr merge 505 --merge'
-lines_status=$(wc -l < "$POST_STATUS_LOG" | tr -d ' ')
-if [ "$lines_status" -eq 2 ]; then echo "✓ (d) post-status 貼了兩次（main tip、development tip）"; else echo "✗ (d) post-status 應貼兩次（實得 ${lines_status}）" >&2; cat "$POST_STATUS_LOG" >&2; fail=1; fi
-has '(d) back-merge status desc 提到 back-merge main→development' "$(cat "$POST_STATUS_LOG")" 'back-merge main→development'
+has '(d) back-merge 也查 main tip 的結論' "$(cat "$VERDICT_LOG")" 'merge-review ffffffffffffffffffffffffffffffffffffffff'
 has '(d) 摘要印 back-merge 完成' "$out" '✓ back-merge #601 → development'
 
 # ---- (d2) --backmerge 續接：head=main base=development 已有 open PR → 沿用、不重開 ----
 reset_all
-out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $v_after $bm_open $bm_clean $bm_after" \
+out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $bm_open $bm_clean $bm_after" \
       GH_PR_CHECKS_SEQUENCE="$c_pass" \
       GH_PR_LIST_JSON="$(fx d2-pr-list '[{"number":602}]')" \
-      bash "$script" 505 --backmerge --note "hotfix note" 2>&1)"; rc=$?
+      bash "$script" 505 --backmerge 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (d2) 沿用既有 back-merge PR → exit 0"; else echo "✗ (d2) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 if grep -q '^pr create' "$GH_LOG"; then echo "✗ (d2) 不應重開 back-merge PR（應沿用 #602）" >&2; fail=1; else echo "✓ (d2) 不重開 back-merge PR"; fi
 has '(d2) 沿用 #602 併入' "$(cat "$GH_LOG")" 'pr merge 602 --merge'
@@ -312,7 +313,7 @@ c_required_pass=$(fx e-checks-required-pass '[{"name":"ci","bucket":"pass"},{"na
 c_unfiltered_fail=$(fx e-checks-unfiltered-fail '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"},{"name":"rules","bucket":"pass"},{"name":"db","bucket":"pass"},{"name":"merge-review","bucket":"pass"},{"name":"deploy","bucket":"fail"},{"name":"report-build-status","bucket":"fail"}]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_blocked $v_blocked $v_blocked $v_unstable $v_e_after" \
       GH_PR_CHECKS_SEQUENCE="$c_required_pass" GH_PR_CHECKS_UNFILTERED_JSON="$c_unfiltered_fail" \
-      bash "$script" 509 --note "unstable note" 2>&1)"; rc=$?
+      bash "$script" 509 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (e) UNSTABLE（必要綠、非必要紅）→ 仍併入 → exit 0"; else echo "✗ (e) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '(e) 有帶 --required 呼叫 gh pr checks 509' "$(cat "$GH_LOG")" 'pr checks 509 --required --json name,bucket'
 has '(e) 有呼叫 gh pr merge 509' "$(cat "$GH_LOG")" 'pr merge 509 --merge'
@@ -321,7 +322,7 @@ if grep -q '^run rerun' "$GH_LOG"; then echo "✗ (e) 不應呼叫 gh run rerun�
 # ---- (f) --then-promote：兩支併入完成後 exec promote-follow.sh ----
 reset_all
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_pass" \
-      bash "$script" 506 --note x --then-promote development test 2>&1)"; rc=$?
+      bash "$script" 506 --then-promote development test 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then echo "✓ (f) --then-promote → exit 0（假 promote-follow.sh 回 0）"; else echo "✗ (f) 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '(f) 有呼叫 promote-follow.sh development test' "$(cat "$PROMOTE_FOLLOW_LOG")" 'development test'
 

@@ -259,8 +259,8 @@ EOF
   status_ctx=$(cd "$ROOT" && gh api "repos/:owner/:repo/commits/${oid}/status" -q '[.statuses[].context] | join("、")' 2>/dev/null)
   [ -n "$status_ctx" ] || status_ctx="（無）"
   if [ -n "$missing" ]; then
-    printf '⚠ check 全綠仍 %s＝缺必要 status（現有 status contexts：%s；缺：%s）→ gh api repos/…/commits/%s/status 看缺 merge-review／qa；head 是 merge commit 就依 §2 貼 promote: no content diff（post-status.sh %s merge-review success "…" --expect %s），否則派 review' \
-      "$st" "$status_ctx" "$missing" "$sha7" "$sha7" "$sha7"
+    printf '⚠ check 全綠仍 %s＝缺必要 status（現有 status contexts：%s；缺：%s）→ 看 commit %s 為什麼沒有這個 check；缺的是 merge-review 就跑 protection-apply.sh %s（LS-702 起不再是必要檢查）' \
+      "$st" "$status_ctx" "$missing" "$sha7" "$base"
   else
     printf '⚠ %s 但 check／status 均已回報且無缺項（gh pr checks 全綠、protection 必要清單皆滿足）→ 人工看 PR #%s 頁面 merge 按鈕提示' "$st" "$n"
   fi

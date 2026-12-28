@@ -1806,8 +1806,7 @@ has   '㉘ #366 重放：全綠仍 BLOCKED＝缺必要 status' "$l901" '⚠ chec
 has   '㉘ #366 重放：缺 merge-review' "$l901" '缺：merge-review'
 has   '㉘ #366 重放：現有 status contexts 印（無）（statuses=[] 當時）' "$l901" '現有 status contexts：（無）'
 has   '㉘ #366 重放：head sha7' "$l901" "${oid901:0:7}"
-has   '㉘ #366 重放：貼 promote: no content diff 提示' "$l901" 'promote: no content diff'
-has   '㉘ #366 重放：否則派 review 提示' "$l901" '否則派 review'
+has   '㉘ #366 重放：merge-review 不再是必要檢查，指向 protection-apply（LS-702）' "$l901" 'protection-apply.sh development'
 hasnt '㉘ #366 重放：不再印舊「無動作」字樣' "$l901" '無動作'
 l902=$(row "$out28" 'feature/LS-902-fail')
 has   '㉘ check 紅：列出失敗名稱' "$l902" '✗ check 紅：ci'
