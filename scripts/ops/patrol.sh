@@ -837,10 +837,11 @@ else
   # 另外把 `createdAt` 也取回來，人類段才印得出「實際涵蓋到哪一筆」，不再空口宣稱 7 日。
   reds_since=$(date -u -v-"${REDS_DAYS}"d +%F 2>/dev/null) \
     || reds_since=$(date -u -d "${REDS_DAYS} days ago" +%F 2>/dev/null) || reds_since=
+  # release-gate 在 QA 前本來就是紅的（LS-705），不算同類紅。
   # LS-285：多帶 headSha／event／createdAt 的 epoch——cancelled 分類的 superseded 判準要用（見下方）。
   reds_list=$(cd "$ROOT" && "$GH_BIN" run list --limit 200 ${reds_since:+--created ">=${reds_since}"} \
-    --json databaseId,headBranch,createdAt,conclusion,headSha,event \
-    --jq ".[] | select(.conclusion == \"failure\" or .conclusion == \"cancelled\") | select((.createdAt | fromdateiso8601) > (now - ${REDS_DAYS} * 86400)) | [.databaseId, .conclusion, .headBranch, .createdAt, .headSha, .event, (.createdAt | fromdateiso8601)] | @tsv" 2>/dev/null)
+    --json databaseId,headBranch,createdAt,conclusion,headSha,event,workflowName \
+    --jq ".[] | select(.workflowName != \"release-gate\") | select(.conclusion == \"failure\" or .conclusion == \"cancelled\") | select((.createdAt | fromdateiso8601) > (now - ${REDS_DAYS} * 86400)) | [.databaseId, .conclusion, .headBranch, .createdAt, .headSha, .event, (.createdAt | fromdateiso8601)] | @tsv" 2>/dev/null)
   if [ -z "$reds_list" ]; then
     reds_note="近 ${REDS_DAYS} 日無 failure／cancelled 的 run（或 gh 查詢失敗／未登入，fail-soft 不擋）"
   else

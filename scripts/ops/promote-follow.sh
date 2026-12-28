@@ -17,7 +17,7 @@
 #
 # 用法：promote-follow.sh <from> <to>（development test ／ test main，同 promote.sh；在 repo 內任一目錄執行）
 # 步驟：(a) git fetch origin，取 origin/<from> tip
-#       (b) 找 tip 的 push run（gh run list --branch <from> --commit <tip> --json databaseId,event,createdAt，
+#       (b) 找 tip 的 push run（gh run list --branch <from> --commit <tip> --workflow ci.yml --json databaseId,event,createdAt，
 #           篩 event=="push"、取最新一筆）；找不到最多等 5 分鐘（10 次 × 30s）
 #       (c) 等 run 跑完（最多 POLL_MAX＝180 次 × 60s，LS-683）；等待中 origin/<from> 前進就改跟新 tip（整個 (a)-(c) 重來，
 #           上限 6 輪，見 (f)）
@@ -67,7 +67,7 @@ promote_sh() {
 # find_push_run <sha> → 印該 sha 在 <from> 分支上最新一筆 push 事件的 run id；找不到印空字串
 find_push_run() {
   local sha=$1
-  gh run list --branch "${from}" --commit "${sha}" --json databaseId,event,createdAt \
+  gh run list --branch "${from}" --commit "${sha}" --workflow ci.yml --json databaseId,event,createdAt \
     --jq '[.[] | select(.event == "push")] | sort_by(.createdAt) | last | .databaseId // empty' 2>/dev/null
 }
 

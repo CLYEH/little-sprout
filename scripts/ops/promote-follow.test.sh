@@ -146,6 +146,7 @@ out="$(GH_RUN_LIST_JSON="$work/list-a.json" GH_RUN_JSON_SEQUENCE="$a" bash "$scr
 if [ "$rc" -eq 0 ]; then echo "✓ ② run success → exit 0"; else echo "✗ ② run success 應 exit 0（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 has '② 有呼叫 promote.sh development test' "$(cat "$PROMOTE_LOG")" 'development test'
 if grep -q '^run rerun' "$GH_LOG"; then echo "✗ ② 不應呼叫 gh run rerun（但 log 有）" >&2; fail=1; else echo "✓ ② 不呼叫 gh run rerun"; fi
+has '② 只找 CI 的 run（release-gate 在同一個 SHA 上也有 push run，LS-705）' "$(cat "$GH_LOG")" '--workflow ci.yml'
 has '② 摘要印 promoted' "$out" '✓ promoted development→test'
 
 # ---- ③ run cancelled 且無 failure 步驟 → 自動 rerun 一次 → 轉 success → promote ----

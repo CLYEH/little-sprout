@@ -92,7 +92,7 @@ pr_checks() { gh pr checks "$1" --required --json name,bucket 2>/dev/null; }
 # find_pr_run <headref> <sha> → 印該 head sha 在該分支上最新一筆 pull_request 事件 run id（找不到印空字串）
 find_pr_run() {
   local headref=$1 sha=$2
-  gh run list --branch "${headref}" --commit "${sha}" --json databaseId,event,createdAt \
+  gh run list --branch "${headref}" --commit "${sha}" --workflow ci.yml --json databaseId,event,createdAt \
     --jq '[.[] | select(.event == "pull_request")] | sort_by(.createdAt) | last | .databaseId // empty' 2>/dev/null
 }
 run_json() { gh run view "$1" --json status,conclusion,jobs,attempt 2>/dev/null; }
