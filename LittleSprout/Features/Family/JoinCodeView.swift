@@ -157,8 +157,8 @@ struct JoinCodeView: View {
                 errorRow.id(Self.errorID)
             } else {
                 let showsReply = remainingCount > 0 && (didPressSubmitEarly || !code.isEmpty)
-                // 無障礙字級由回話取代說明：iPhone SE 鍵盤開著時，回話與欄位才能同時露出來。
-                if !(showsReply && dynamicTypeSize.isAccessibilitySize) {
+                // 無障礙字級與橫向由回話取代說明：iPhone SE 鍵盤開著時，回話與欄位才能同時露出來。
+                if !(showsReply && (dynamicTypeSize.isAccessibilitySize || isSideBySide)) {
                     Text(dynamicTypeSize.isAccessibilitySize ? "6 位英數字，不分大小寫" : "英文字母不分大小寫")
                         .appFont(.note)
                         .foregroundStyle(Color.lsTextSecondary)
@@ -351,7 +351,7 @@ extension JoinCodeView {
     private func reveal(with scroller: ScrollViewProxy) {
         if errorClosesKeyboard, metrics.fitsSection {
             scroller.scrollTo(Self.codeSectionID, anchor: topAnchor(height: metrics.sectionHeight))
-        } else if errorClosesKeyboard { // 整段放不下：從原因的第一行開始看
+        } else if errorClosesKeyboard, revealTarget == .reply { // 整段放不下：從原因的第一行開始看；再點欄位就回到欄位
             scroller.scrollTo(Self.errorID, anchor: .top)
         } else if revealTarget == .reply || metrics.fitsSection {
             scroller.scrollTo(Self.codeSectionID, anchor: .bottom)

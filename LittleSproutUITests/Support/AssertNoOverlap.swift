@@ -71,7 +71,7 @@ func assertNoteNotCutOff(
 ) {
     guard app.keyboards.firstMatch.exists else { return }
     let notes = app.staticTexts.matching(
-        NSPredicate(format: "label BEGINSWITH '還要再填' OR label BEGINSWITH '6 位英數字，不分'")
+        NSPredicate(format: "label BEGINSWITH '還要再填' OR label ENDSWITH '不分大小寫'")
     )
     let settled = XCTNSPredicateExpectation(
         predicate: NSPredicate { _, _ in notes.allElementsBoundByIndex.allSatisfy { $0.frame.maxY <= barTop + 1 } },

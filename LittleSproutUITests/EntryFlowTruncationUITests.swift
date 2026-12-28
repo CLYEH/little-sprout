@@ -3,10 +3,8 @@ import XCTest
 /// LS-697：進入流程各頁的按鈕與連結，在最大無障礙字級（AX5）下文字不可被截斷。
 ///
 /// 截字不會改變 accessibility label，frame 只看得到尺寸：用同一套系統字型算出這行字在該控制項的可用寬度下
-/// 要排幾行，要兩行以上而控制項裝不下就是字被截掉了。一行就排得完的不比高度：高度被壓不會讓單行字少字
-/// （法務連結框 46pt、字高 57pt 時字照樣完整）。各控制項的字重與內距照產品程式抄一份——
-/// 內距抄小了只會漏抓，抄大了會誤報，改版面時兩邊一起改。
-/// Apple 登入鈕是系統元件，不量。
+/// 要排幾行，要兩行以上而控制項裝不下就是字被截掉了。一行就排得完的不比高度：高度被壓不會讓單行字少字。
+/// 各控制項的字重與內距照產品程式抄一份，改版面時兩邊一起改。Apple 登入鈕是系統元件，不量。
 @MainActor
 final class EntryFlowTruncationUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -175,8 +173,7 @@ private extension EntryFlowTruncationUITests {
 
 // MARK: - 邀請碼頁：鍵盤開著時邀請碼欄看得到
 
-/// LS-697 第三次 QA：鍵盤開著、可視區放不下整段（標題、欄位、說明、回話）時，畫面對齊了那一段的底端，
-/// 使用者正在打字的欄位反而從上面出去。這裡量的是欄位實際露出的範圍：`isHittable` 被釘底帶蓋住時也會回 true。
+/// LS-697：可視區放不下整段時，正在打字的欄位不能捲出去。量實際露出的範圍：`isHittable` 被釘底帶蓋住也會回 true。
 @MainActor
 final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     private static let ax2 = "UICTContentSizeCategoryAccessibilityL"
@@ -227,7 +224,6 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
     }
 
     /// 貼上失敗的提示還在時鍵盤才升起來：系統詢問「允許貼上」會讓鍵盤先收再開，順序就是這樣。
-    /// 系統詢問本身要由 app 以外的程式寫剪貼簿才會跳，這裡直接走同一個順序。
     func testPasteFailureHint_keyboardArrivesLater_keepsInputVisible() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
         assertInputVisibleWithPasteFailureHint(sizes: [Self.ax2, Self.ax3, Self.ax5], orientation: .portrait)
@@ -269,7 +265,15 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             let result = XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard)
             XCTAssertEqual(result, .completed, "\(code)：原因沒整段露出：\(reason.frame)、貼上 \(paste.frame)")
             keepScreenshot(of: app, "碼被拒 \(code)")
-            if code == "LS011" { XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的") }
+            if code == "LS011" {
+                XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的")
+            } else { // 再點欄位要改碼：欄位不能捲出畫面
+                scrollIntoView(input(in: app), in: app)
+                input(in: app).tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "鍵盤沒開")
+                Thread.sleep(forTimeInterval: 1) // 等開鍵盤後的兩次捲動做完
+                assertInput(in: app, "碼被拒後再點欄位")
+            }
             app.terminate()
         }
     }
@@ -355,9 +359,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         let input = input(in: app)
         scrollIntoView(input, in: app)
         input.tap()
-        XCTAssertTrue(
-            app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：前提不成立，鍵盤沒開"
-        )
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：鍵盤沒開")
         app.typeText("AB3")
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "A B 3"), object: input)
         XCTAssertEqual(
@@ -366,7 +368,6 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         return app
     }
 
-    /// 看得到的範圍＝返回列下緣到釘底帶上緣，整個白框都要在裡面。
     private func assertInput(
         in app: XCUIApplication, _ name: String,
         file: StaticString = #filePath, line: UInt = #line

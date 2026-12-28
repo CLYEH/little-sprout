@@ -310,13 +310,16 @@ private extension EntryFlowInteractionUITests {
     }
 
     func assertScrolledContentStaysBelowStatusBar(_ screen: TapTargetGateScreenName, in app: XCUIApplication) {
-        // 有主畫面鈕的 iPhone（SE）狀態列只有 20pt。
-        let height: CGFloat = app.windows.firstMatch.frame.height < 700 ? 20 : 44
+        // 有主畫面鈕的 iPhone（SE）狀態列只有 20pt，時間在正中間。
+        let hasHomeButton = app.windows.firstMatch.frame.height < 700
         for step in 1...3 {
             app.swipeUp(velocity: .slow)
             let shot = app.screenshot().image
-            // 中段那一塊避開左邊的時間與右邊的電量。
-            let strip = CGRect(x: shot.size.width * 0.3, y: 0, width: shot.size.width * 0.35, height: height)
+            // 避開時間與電量：一般在左右兩邊，SE 的時間在中間。
+            let width = shot.size.width
+            let strip = hasHomeButton
+                ? CGRect(x: width * 0.62, y: 0, width: width * 0.16, height: 20)
+                : CGRect(x: width * 0.3, y: 0, width: width * 0.35, height: 44)
             let contrast = ElementPixels(shot, in: strip)?.bestContrast ?? 0
             XCTAssertEqual(
                 contrast, 1, accuracy: 0.05,
