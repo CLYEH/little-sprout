@@ -241,7 +241,6 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
                 "-LSEntryPasteboard", "沒有碼", "-LSEntryPasteFeedbackSeconds", "120"
             ])
             let paste = app.buttons["改用貼上邀請連結"]
-            let submit = app.buttons["送出加入申請"]
             scrollIntoView(paste, in: app)
             paste.tap()
             let hint = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
@@ -253,7 +252,10 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             )
             assertInput(in: app, showsWholeBox: true, "貼上失敗提示 \(size)")
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
-            XCTAssertLessThanOrEqual(hint.frame.maxY, submit.frame.minY, "\(size)：提示沒有露出來")
+            // 跟鍵盤比，不跟主鈕比：iPad 空間不夠時提示與主鈕並排。
+            XCTAssertLessThanOrEqual(
+                hint.frame.maxY, app.keyboards.firstMatch.frame.minY, "\(size)：提示沒有露出來"
+            )
             app.terminate()
         }
     }
@@ -327,21 +329,6 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in gap() >= -1 }, object: nil)
         _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
         let measured = "欄位 \(input.frame)、返回 \(app.buttons["返回"].frame)、釘底帶上緣 \(bottomBarTop(in: app))"
-        // PROBE-BEGIN
-        let hint = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
-        let paste = app.buttons["改用貼上邀請連結"]
-        print("PROBE \(name) 主鈕 \(app.buttons["送出加入申請"].frame) 貼上 \(paste.exists ? paste.frame : .zero)"
-            + " 提示 \(hint.exists ? hint.frame : .zero) 鍵盤 \(app.keyboards.firstMatch.frame)")
-        let shot = app.screenshot().image
-        let size = CGSize(width: shot.size.width / 2, height: shot.size.height / 2)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let small = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.5) { _ in
-            shot.draw(in: CGRect(origin: .zero, size: size))
-        }
-        print("SHOT|\(name)|\(small.base64EncodedString())")
-        // PROBE-END
-        print("JOINCODE-VISIBLE \(name)：\(measured)")
         XCTAssertGreaterThanOrEqual(gap(), -1, "\(name)：看不到邀請碼欄。\(measured)", file: file, line: line)
     }
 
