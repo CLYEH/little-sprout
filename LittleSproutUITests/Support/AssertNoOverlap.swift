@@ -41,6 +41,7 @@ func assertJoinCodeActionsVisible(
     in app: XCUIApplication, _ name: String,
     file: StaticString = #filePath, line: UInt = #line
 ) {
+    keepScreenshot(of: app, name)
     let window = app.windows.firstMatch.frame
     let keyboard = app.keyboards.firstMatch
     let bottom = keyboard.exists ? keyboard.frame.minY : window.maxY
@@ -60,4 +61,13 @@ func assertJoinCodeActionsVisible(
             XCTAssertFalse(first.intersects(second), "\(name)：重疊 \(first) 與 \(second)", file: file, line: line)
         }
     }
+}
+
+/// 把目前畫面留在 xcresult，QA 用 `xcrun xcresulttool export attachments` 取出來看。
+@MainActor
+func keepScreenshot(of app: XCUIApplication, _ name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    XCTContext.runActivity(named: "截圖 \(name)") { $0.add(attachment) }
 }

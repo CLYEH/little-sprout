@@ -66,7 +66,8 @@ final class EntryFlowInteractionUITests: XCTestCase {
         paste.tap()
         let feedback = app.staticTexts["剪貼簿裡沒看到邀請碼或連結，請確認家人傳的內容。"]
         XCTAssertTrue(feedback.waitForExistence(timeout: UITestTimeouts.standard), "貼上失敗沒有提示")
-        assertCodeField(code, staysAbove: paste)
+        // iPhone SE 放不下時提示會暫代貼上鈕，所以比提示、不比貼上鈕。
+        assertCodeField(code, staysAbove: feedback)
         XCTAssertGreaterThanOrEqual(code.frame.minY, app.buttons["返回"].frame.maxY, "邀請碼欄捲到返回列後面")
     }
 

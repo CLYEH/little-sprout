@@ -50,13 +50,7 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
     /// LS-697／LS-699：說明不截字、捲得到底，主鈕與「取消」釘在底部、不疊在一起。
     func testTransferOwnershipSheet_largestTextSizes_controlsDoNotOverlap() {
         for size in ["AccessibilityXXL", "AccessibilityXXXL"] {
-            let app = TapTargetMeasurement.launch(.familyMembers, contentSizeCategory: "UICTContentSizeCategory\(size)")
-            TapTargetMeasurement.assertScreenRendered(.familyMembers, in: app)
-            let menu = app.buttons["陳阿公的動作"]
-            for _ in 0..<6 where !menu.isHittable { app.swipeUp() }
-            menu.tapWhenHittable()
-            app.buttons["轉移家庭管理者"].tapWhenHittable()
-
+            let app = openTransferSheet(size: "UICTContentSizeCategory\(size)")
             let cancel = app.buttons["取消"]
             XCTAssertTrue(cancel.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
             let confirm = app.buttons["確認轉移"]
@@ -76,13 +70,67 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
             // 一行約 55pt；整段 33 個字在最大兩級字級至少四行，截字就不到。
             XCTAssertGreaterThan(consequence.frame.height, 200, "\(size)：說明被截：\(consequence.frame)")
             let last = app.staticTexts["陳阿公可以管理家庭成員與內容、處理檢舉。"]
+            keepScreenshot(of: app, "轉移確認卡 \(size)")
             for _ in 0..<5 where last.frame.maxY > confirm.frame.minY { consequence.swipeUp(velocity: .slow) }
             XCTAssertLessThanOrEqual(
                 last.frame.maxY, confirm.frame.minY + 0.5,
                 "\(size)：說明捲不到底：\(last.frame)、主鈕 \(confirm.frame)"
             )
+            keepScreenshot(of: app, "轉移確認卡捲到底 \(size)")
             app.terminate()
         }
+    }
+
+    /// LS-699：放得下時卡片只到內容高，按鈕接在說明後面，不留整片空白。
+    func testTransferOwnershipSheet_fitsContentHeight() {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityM"] {
+            let app = openTransferSheet(size: size)
+            let last = app.staticTexts["陳阿公可以管理家庭成員與內容、處理檢舉。"]
+            let confirm = app.buttons["確認轉移"]
+            XCTAssertTrue(confirm.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
+            let fitted = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in (0...60).contains(confirm.frame.minY - last.frame.maxY) }, object: nil
+            )
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [fitted], timeout: UITestTimeouts.standard), .completed,
+                "\(size)：卡片沒跟著內容高：說明 \(last.frame)、主鈕 \(confirm.frame)"
+            )
+            keepScreenshot(of: app, "轉移確認卡 \(size)")
+            app.terminate()
+        }
+    }
+
+    /// LS-699：iPhone 橫向最大字級，兩顆鈕並排、整顆在畫面內。
+    func testTransferOwnershipSheet_landscape_buttonsStayOnScreen() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = openTransferSheet(size: "UICTContentSizeCategoryAccessibilityXXXL")
+        let confirm = app.buttons["確認轉移"]
+        let cancel = app.buttons["取消"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: UITestTimeouts.standard), "確認卡沒出現")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        let placed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                window.frame.width > window.frame.height && cancel.frame.maxX <= confirm.frame.minX
+                    && window.frame.contains(confirm.frame) && window.frame.contains(cancel.frame)
+            }, object: nil
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [placed], timeout: UITestTimeouts.standard), .completed,
+            "橫向按鈕沒並排在畫面內：主鈕 \(confirm.frame)、取消 \(cancel.frame)、畫面 \(window.frame)"
+        )
+        keepScreenshot(of: app, "轉移確認卡 橫向 AX5")
+    }
+
+    private func openTransferSheet(size: String) -> XCUIApplication {
+        let app = TapTargetMeasurement.launch(.familyMembers, contentSizeCategory: size)
+        TapTargetMeasurement.assertScreenRendered(.familyMembers, in: app)
+        let menu = app.buttons["陳阿公的動作"]
+        for _ in 0..<6 where !menu.isHittable { app.swipeUp() }
+        menu.tapWhenHittable()
+        app.buttons["轉移家庭管理者"].tapWhenHittable()
+        return app
     }
 
     /// R3（merge-review R2 N1）：`profileEditHost` 原本沒有 seed `ownerUserID`，

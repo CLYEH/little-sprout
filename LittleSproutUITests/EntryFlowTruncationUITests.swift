@@ -239,7 +239,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone（compact）版面")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
-            for size in [Self.ax4, Self.ax5] {
+            for size in [Self.large, Self.ax4, Self.ax5] {
                 let app = launch(size: size)
                 waitForOrientation(orientation, in: app)
                 let name = "\(orientation.isLandscape ? "橫向" : "直向")鍵盤收著 \(size)"
@@ -273,6 +273,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             XCTWaiter.wait(for: [shown], timeout: UITestTimeouts.standard), .completed,
             "原因或欄位沒露出來：原因 \(reason.frame)、欄位 \(field.frame)、貼上 \(paste.frame)"
         )
+        keepScreenshot(of: app, "碼過期")
         XCTAssertTrue(app.buttons["跟家人要新的"].exists, "主鈕沒換成跟家人要新的")
     }
 
@@ -300,10 +301,9 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             XCTAssertTrue(hint.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：貼上失敗沒有提示")
             scrollIntoView(input(in: app), in: app)
             input(in: app).tap()
-            XCTAssertTrue(
-                app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：鍵盤沒開"
-            )
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：鍵盤沒開")
             assertInput(in: app, "貼上失敗提示 \(size)")
+            keepScreenshot(of: app, "貼上失敗 \(orientation.isLandscape ? "橫向" : "直向") \(size)")
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
             // 跟鍵盤比，不跟主鈕比：iPad 空間不夠時提示與主鈕並排。
             XCTAssertLessThanOrEqual(hint.frame.maxY, app.keyboards.firstMatch.frame.minY, "\(size)：提示沒有露出來")

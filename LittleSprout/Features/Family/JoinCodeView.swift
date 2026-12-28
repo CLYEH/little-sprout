@@ -5,8 +5,7 @@ import UIKit
 /// （`utKde`，LS-685）：Header → 邀請碼欄 → 說明（依狀態切換）→ 貼上邀請連結 → 釘底主要動作。
 /// 06b／06c 稿面沒有板，沿用同一版面：欄位下換成判決句、說明換成原因，主要動作換成「跟家人要新的」。
 ///
-/// 大字級與橫向（LS-699，使用者核可的草稿）：貼上鈕任何時候都跟主鈕釘在一起；iPhone 橫向左邊填碼、右邊兩顆鈕；
-/// 無障礙字級把兩段格式說明併成一行放在欄位下方，欄位不用捲就看得到。
+/// LS-699：貼上鈕一律跟主鈕釘在一起；iPhone 橫向左邊填碼、右邊按鈕；無障礙字級的格式說明併成一行放在欄位下方。
 struct JoinCodeView: View {
     let familyStore: FamilyStore
     @Binding var path: [FamilyOnboardingRoute]
@@ -23,8 +22,7 @@ struct JoinCodeView: View {
     /// 釘底帶照正常排法會讓邀請碼欄放不下（小螢幕或 iPad 橫向的大字級）：iPad 兩顆鈕改並排，
     /// 貼上失敗的提示顯示期間暫代貼上鈕的位置。
     @State private var isBarTight = false
-    // R1（同 InviteFamilyView copiedFeedbackTask）：離開畫面時取消還沒到期的回饋 Task，不要在
-    // 使用者已經看不到這個畫面時還跑一個空等幾秒才清狀態的殘留 Task。
+    // 離開畫面時取消還沒到期的回饋 Task（同 InviteFamilyView copiedFeedbackTask）。
     @State private var pasteFeedbackTask: Task<Void, Never>?
     @State private var isKeyboardUp = false
     @State private var metrics = LayoutMetrics()
@@ -87,8 +85,7 @@ struct JoinCodeView: View {
                     isKeyboardUp = true
                 }
                 // 鍵盤升起、釘底帶變高（貼上鈕、提示）、轉向、欄位下方多一行字，都會改變看得到的範圍：等新尺寸排定才捲。
-                // 當下就捲會用到舊的範圍；同一個目標在前一次捲動動畫裡再捲又會被忽略，欄位就留在釘底帶後面。
-                // 所以排定後只捲一次，動畫結束再對一次。
+                // 當下就捲會用到舊的範圍；動畫中再捲同一個目標又會被忽略。所以排定後捲一次，動畫結束再對一次。
                 .task(id: SettledLayout(
                     metrics: metrics, isKeyboardUp: isKeyboardUp, feedback: pasteFeedback, phase: phase
                 )) {
@@ -147,8 +144,7 @@ struct JoinCodeView: View {
         .appBackground()
         .onAppear { familyStore.resetRequestJoinState() }
         .onChange(of: code) { _, _ in
-            // 使用者開始修正輸入就把上一次的錯誤視覺清掉——同 CreateFamilyView
-            // `showsEmptyNameMessage` 隨輸入變動清除的既有慣例。
+            // 開始修正輸入就清掉上一次的錯誤（同 CreateFamilyView `showsEmptyNameMessage`）。
             familyStore.resetRequestJoinState()
         }
         .onDisappear { pasteFeedbackTask?.cancel() }
@@ -164,10 +160,14 @@ struct JoinCodeView: View {
             if phase.isError {
                 errorRow
             } else {
-                Text(dynamicTypeSize.isAccessibilitySize ? "6 位英數字，不分大小寫" : "英文字母不分大小寫")
-                    .appFont(.note)
-                    .foregroundStyle(Color.lsTextSecondary)
-                if remainingCount > 0, didPressSubmitEarly || !code.isEmpty {
+                let showsReply = remainingCount > 0 && (didPressSubmitEarly || !code.isEmpty)
+                // 無障礙字級由回話取代說明：iPhone SE 鍵盤開著時，回話與欄位才能同時露出來。
+                if !(showsReply && dynamicTypeSize.isAccessibilitySize) {
+                    Text(dynamicTypeSize.isAccessibilitySize ? "6 位英數字，不分大小寫" : "英文字母不分大小寫")
+                        .appFont(.note)
+                        .foregroundStyle(Color.lsTextSecondary)
+                }
+                if showsReply {
                     pressReply
                 }
             }
