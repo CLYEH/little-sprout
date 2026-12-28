@@ -233,6 +233,7 @@ struct JoinCodeView: View {
                     .foregroundStyle(Color.lsTextSecondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Actions

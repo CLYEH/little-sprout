@@ -239,9 +239,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
             XCTAssertTrue(
                 app.keyboards.firstMatch.waitForExistence(timeout: UITestTimeouts.standard), "\(size)：鍵盤沒開"
             )
-            // iPhone SE 這種高度的 AX2／AX3 連白框都放不下，只要求框裡的字看得到。
-            let isShortScreen = app.windows.firstMatch.frame.height < 700
-            assertInput(in: app, showsWholeBox: !isShortScreen, "貼上失敗提示 \(size)")
+            assertInput(in: app, showsWholeBox: true, "貼上失敗提示 \(size)")
             XCTAssertTrue(hint.exists, "\(size)：前提不成立，提示已經消失")
             XCTAssertLessThanOrEqual(hint.frame.maxY, submit.frame.minY, "\(size)：提示沒有露出來")
             app.terminate()
