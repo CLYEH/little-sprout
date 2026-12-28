@@ -128,6 +128,8 @@ final class EntryFlowInteractionUITests: XCTestCase {
 
         email.tapWhenHittable()
         XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
+        // 標題在轉場途中就存在，太早右滑可能不算數；等歡迎頁的按鈕消失，轉場才結束。
+        XCTAssertTrue(email.waitForNonExistence(timeout: UITestTimeouts.standard), "轉場要先結束才能右滑")
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
         XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "邊緣右滑返回要保留")
