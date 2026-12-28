@@ -80,9 +80,9 @@ print_resume_hint() { echo "  續接：bash scripts/ops/merge-follow.sh ${orig_a
 verdict_sh() { bash "${VERDICT_READ_SH:-${root}/scripts/ops/verdict-read.sh}" "$@"; }
 pr_body_check_sh() { bash "${PR_BODY_CHECK_SH:-${root}/scripts/gates/pr-body-check.sh}" "$@"; }
 
-# pr_view <pr> → JSON {state,mergeStateStatus,baseRefName,headRefName,headRefOid,mergeCommit}
+# pr_view <pr> → JSON {state,mergeStateStatus,baseRefName,headRefName,headRefOid}
 pr_view() {
-  gh pr view "$1" --json state,mergeStateStatus,baseRefName,headRefName,headRefOid,mergeCommit 2>/dev/null
+  gh pr view "$1" --json state,mergeStateStatus,baseRefName,headRefName,headRefOid 2>/dev/null
 }
 # pr_checks <pr> → JSON array [{name,bucket}]（可能為空字串／`[]`）。`--required` 只回 branch
 # protection `required_status_checks.contexts` 內的 check（merge-review R1 B1）：本 repo 開著 Pages，

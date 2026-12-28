@@ -20,7 +20,7 @@
 //      的走訪計數（與 design-landing-check.sh --print-nodes／pen-land.sh 同一語意），`scanned_nodes` 才是展開後實際掃過
 //      的節點數。設計端依彙整段寫 `design/evidence/<票號>-r<n>-overflow.json`：每類一筆代表（e.g. 的 id）＋
 //      `classification`（含「同類 N 例」），補 `ticket`／`round`／`head_sha`，`tree_hash` 抄 SUMMARY 的值（LS-168；見
-//      ui-designer.md）。`SCAN_OVERLAY_RE = "Action Bar|…"`（字串）覆寫第五支的覆蓋層名稱，`SCAN_HASH_DEBUG = "<id>"` 印
+//      docs/PENCIL.md）。`SCAN_OVERLAY_RE = "Action Bar|…"`（字串）覆寫第五支的覆蓋層名稱，`SCAN_HASH_DEBUG = "<id>"` 印
 //      該節點的雜湊行。`SCAN_HASH_ONLY = true` 只跑雜湊走訪、印 `SUMMARY-HASH total_nodes=… tree_hash=…`；`SCAN_SKIP_HASH = true`
 //      跑六支不算雜湊，**必須同時帶 `SCAN_TREE_HASH = "<第一趟的 16 碼 tree_hash>"`**（LS-226：result_hash 綁 tree_hash，沒帶就 throw；
 //      兩旗標同時設會 throw）——這是 LS-171 的兩趟舊法（同一稿態、中間無任何寫入的連續兩次唯讀 execute）；9000 節點級的稿改用

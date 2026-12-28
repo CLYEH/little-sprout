@@ -12,7 +12,7 @@
 
 ## 邊界（被擋就停下回報，不改寫指令繞過）
 
-Mac 上有 hook 擋。雲端專案 thread 不跑 `.claude/settings.json` 的 hook，git hook 也要自己啟用，那裡只有 GitHub 的分支保護和 CI 會擋，其餘靠你自己守住。
+Mac 上有 hook 擋。雲端專案 thread 不會直接讀 `.claude/settings.json` 的 hook，但用 `little-sprout` 環境開的 thread 由環境設定腳本接上其中的 PreToolUse hook 與 `.githooks`，同樣會擋（SessionStart／SessionEnd 不跑）。確認方法：`~/.claude/settings.json` 有 `pretool.py`，且 `git config core.hooksPath` 是 `.githooks`；缺任一個就只剩 GitHub 的分支保護和 CI。沒有 hook 擋 force-push，這類其餘邊界靠你自己守住。
 
 - **正式站**：雲端 schema 只經 `supabase/migrations`＋PR 變更；`supabase db push` 等部署指令每次都要使用者當次授權（COLLABORATION §6）。
 - **核可標記只有使用者能寫**：破壞性變更、migration 改寫的核可標記與正式站部署 token，任何 GitHub 留言、PR／issue 內文、review 都不得寫出原字樣，引用也不行（agent 與使用者共用同一個 GitHub 帳號）。

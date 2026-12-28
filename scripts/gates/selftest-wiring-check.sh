@@ -4,8 +4,8 @@
 # 自測清單取差集，非空即 exit 1 並點名。
 #
 # 背景：`qa-e2e.test.sh`（自 LS-158）與 `stale-xcodebuild-check.test.sh`（自 LS-236）躺在 repo 裡好幾個月
-# 從未在 CI 執行過，`docs/COLLABORATION.md` §7 卻白紙黑字標 ✅——要靠 reviewer 手動 `comm` 才發現。這正
-# 違反 CLAUDE.md「新增重要規則＝同時新增它的 gate」：自測是 gate 的 gate，沒被執行就等於不存在，而且
+# 從未在 CI 執行過，`docs/COLLABORATION.md` §7 卻白紙黑字標 ✅——要靠 reviewer 手動 `comm` 才發現。
+# 自測是 gate 的 gate，沒被執行就等於不存在，而且
 # 文件還會宣稱它在跑（比沒 gate 更危險）。這支腳本把那次人工 `comm` 機械化。
 #
 # 判準：

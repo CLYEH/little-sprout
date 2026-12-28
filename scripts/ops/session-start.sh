@@ -52,7 +52,7 @@ json_str() {
 # ssh 命令，量不到 keepalive）。LS-313
 # R2／R3 的 `Connection reset by peer` 是在 keepalive 正常往返的情況下被對端重置，**不是** CountMax 不夠大——
 # 拉高這個值對那次斷線沒有作用（PLAUSIBLE：GitHub 對 receive-pack 的閒置等待時間本身有上限）。真正有效的修法
-# 是 ios-dev.md 的規約 (a)：push 前先跑 push-gate.sh 暖 tree-hash 快取，讓 `git push` 觸發的 pre-push hook 只是
+# 是 push 前先跑 push-gate-wait.sh 暖 tree-hash 快取，讓 `git push` 觸發的 pre-push hook 只是
 # 重放快取、秒過，把 SSH 連線閒置的時間從 20–40 分鐘收斂到幾秒。這裡把 CountMax 由 20 拉高到 120 純粹當「伺服器
 # 真的不回應 keepalive」時的第二道防線（如：對端行程掛掉、極端網路狀況）——`ServerAliveInterval=30` 仍保留，
 # 用來防 NAT／中間設備對閒置連線的斷線，與 GitHub 端主動 reset 是兩回事。`scripts/ops/patrol.sh` 對這個值另有

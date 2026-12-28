@@ -65,7 +65,7 @@
 #     不以 in-scope `containers` 判——LS-133 r1–r3／LS-177 r1 的 boards 本來就沒有印品（`containers=0`、`document_containers` 216），
 #     那是正常收據。`scan_scope=boards` 限縮快照可能真的沒有印品，不判。**R3 minor-1**：同一 cutoff 下 `document_containers` **必填**
 #     （非負整數；R2 只在鍵存在時判，省略此鍵就繞過了）——corner_anchor 必填鍵＝`boards`／`containers`／`points`／`mismatch`／
-#     `document_containers`／`document_mismatch`／`unresolved`，與 ui-designer.md 收據模板同步；cutoff 之前的收據（development 42 份）不受影響。
+#     `document_containers`／`document_mismatch`／`unresolved`，與 docs/PENCIL.md 收據模板同步；cutoff 之前的收據（development 42 份）不受影響。
 #   - **LS-207（ref 判準真正生效）**：正典腳本的角托 ref 判準原本假設 `resolveInstances:true` 展開後的實例根節點仍是
 #     `type:"ref"`，實測不成立（LS-201 VR R2／R3），改用一次 `resolveInstances:false` 對照表把 `id → ref` 榫接回展開版
 #     快照——`corner_anchor.ref_hits`＝獨立哨兵（ref 判準命中的節點數，不管最終有沒有成一個合法容器）。同一 cutoff 手續
@@ -596,7 +596,7 @@ if perscan and isinstance(scans, dict):
             errs.append(f"scans.{key}.document_count 必須是非負整數（收據={dc!r}）——該支在掃描快照裡的命中數，抄 SCAN 段標頭的 document_count=（LS-202；scope=boards 時為限縮值，須與 scope 併讀）")
     # R2 minor-1／R3 minor-1：document_containers 在本 cutoff 下必填（R2 只在鍵存在時判 ==0，省略此鍵就繞過了——merge-review R2
     # 探針 LS-202-probe-missingfield）；全稿快照一個角托容器都沒有＝第四支停擺（快照沒讀到 ref、名稱備援也沒命中），不是「沒有錯位」；
-    # boards 限縮快照不判歸零。必填清單與 ui-designer.md 收據模板同步（模板列有 document_containers）。
+    # boards 限縮快照不判歸零。必填清單與 docs/PENCIL.md 收據模板同步（模板列有 document_containers）。
     ca_scan = scans.get("corner_anchor")
     if isinstance(ca_scan, dict):
         dcont = ca_scan.get("document_containers")

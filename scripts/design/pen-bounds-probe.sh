@@ -23,8 +23,7 @@
 #      不當通過）；3＝鎖屏或 bounds 偏移——印「⚠ Pen 版面未刷新（鎖屏？先解鎖並 open -a Pen）」，**停下回報，不產收據**。
 # 環境變數（自測夾具）：PEN_BIN（pen CLI，預設 pen）、PEN_BACKUP_DIR、PEN_PROBE_TIMEOUT（execute 看門狗秒，預設 30）、
 #   PEN_PROBE_TOLERANCE（pt，預設 1）、PEN_PROBE_IOREG_BIN（ioreg，預設 ioreg）、PEN_PROBE_OPEN_SH（pen-open.sh 路徑）。
-# 自測：scripts/design/pen-bounds-probe.test.sh（假 ioreg／假 pen 夾具）。規約見 .claude/agents/ui-designer.md、visual-reviewer.md、
-#   docs/COLLABORATION.md §4-b。
+# 自測：scripts/design/pen-bounds-probe.test.sh（假 ioreg／假 pen 夾具）。規約見 docs/PENCIL.md。
 set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
