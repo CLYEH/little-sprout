@@ -149,6 +149,13 @@ unset big
 fixture '[{"id":17,"created_at":"2026-09-02T03:13:00Z","user":{"login":"CLYEH","type":"User"},"body":"AAA\u0000DESTRUCTIVE-APPROVED"}]'
 expect 1 '⑪c body 含 NUL 不切成兩筆 → exit 1' '共 1 則' 218 bash "$gate"
 
+# ⑪d LS-708：同帳號但經 GitHub App 發的留言不算（欄位形狀照雲端 Claude 的真實留言）；欄位明寫 null 的照算
+VIA_APP='{"id":18,"created_at":"2026-12-28T05:00:00Z","user":{"login":"CLYEH","type":"User"},"performed_via_github_app":{"id":1,"slug":"claude","name":"Claude"},"body":"DESTRUCTIVE-APPROVED"}'
+fixture "[${VIA_APP}]"
+expect 1 '⑪d 經 App 發的 owner 留言獨佔行 → exit 1' '略過 1 則' 218 bash "$gate"
+fixture "[${VIA_APP},{\"id\":19,\"created_at\":\"2026-12-28T05:01:00Z\",\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"performed_via_github_app\":null,\"body\":\"DESTRUCTIVE-APPROVED\"}]"
+expect 0 '⑪d 之後使用者自己再留一則 → exit 0，命中的是本人那則' 'comment 19 @' 218 bash "$gate"
+
 # ⑫ gate 命令是通用 stdin 契約：migration-immutable-check 的逃生口 regex 也能直接傳
 MIG_RE='^[[:space:]]*MIGRATION-REWRITE-APPROVED:[[:space:]]*LS-[1-9][0-9]*[[:space:]]*$'
 fixture '[{"id":13,"created_at":"2026-09-02T03:09:00Z","user":{"login":"CLYEH","type":"User"},"body":"MIGRATION-REWRITE-APPROVED: LS-8\n理由：尚未部署"}]'
