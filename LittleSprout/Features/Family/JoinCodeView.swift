@@ -24,7 +24,7 @@ struct JoinCodeView: View {
     @State private var isBarTight = false
     @State private var pasteFeedbackTask: Task<Void, Never>?
     @State private var isKeyboardUp = false
-    @State private var metrics = LayoutMetrics()
+    @State private var metrics = JoinCodeLayoutMetrics()
     /// 鍵盤開著、放不下整段時優先露出哪一個：正在打的字，還是剛按送出得到的回話。
     @State private var revealTarget = RevealTarget.field
     /// 橫向右欄的寬度跟著按鈕字走：六個字一行排得下（內文 17pt 的縮放值 × 6，加左右內距）。
@@ -57,8 +57,6 @@ struct JoinCodeView: View {
 
     /// 最大兩級字級與橫向：貼上失敗的提示用一行的短句、暫代貼上鈕，欄位才不會被擠掉。
     private var usesShortHint: Bool { isSideBySide || dynamicTypeSize >= .accessibility4 }
-
-    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -164,9 +162,10 @@ struct JoinCodeView: View {
                     Text(dynamicTypeSize.isAccessibilitySize ? "6 位英數字，不分大小寫" : "英文字母不分大小寫")
                         .appFont(.note)
                         .foregroundStyle(Color.lsTextSecondary)
+                        .opacity(hidesCutOffNote ? 0 : 1)
                 }
                 if showsReply {
-                    pressReply
+                    pressReply.opacity(hidesCutOffNote ? 0 : 1)
                 }
             }
         }
@@ -304,6 +303,11 @@ struct JoinCodeView: View {
 extension JoinCodeView {
     // MARK: - 釘底帶與捲動
 
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+
+    /// 鍵盤開著、整段放不下時先顧輸入框；欄位下方那行字只露得出半截，不如先收起來（按送出的回話照樣露出）。
+    private var hidesCutOffNote: Bool { isKeyboardUp && revealTarget == .field && !metrics.fitsSection }
+
     /// 碼要換新的，或最大兩級字級（鍵盤開著時錯誤說明只露得出最後幾行）：出錯就收鍵盤。
     private var errorClosesKeyboard: Bool {
         phase.needsNewCode || (phase.isError && dynamicTypeSize >= .accessibility4)
@@ -345,11 +349,11 @@ extension JoinCodeView {
 
     /// 整段放得下就整段露出；放不下時依序退到「標題＋白框」、只有白框，連白框都放不下就讓框裡的字置中。
     private func reveal(with scroller: ScrollViewProxy) {
-        if errorClosesKeyboard, metrics.sectionHeight <= metrics.visibleHeight {
+        if errorClosesKeyboard, metrics.fitsSection {
             scroller.scrollTo(Self.codeSectionID, anchor: topAnchor(height: metrics.sectionHeight))
         } else if errorClosesKeyboard { // 整段放不下：從原因的第一行開始看
             scroller.scrollTo(Self.errorID, anchor: .top)
-        } else if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
+        } else if revealTarget == .reply || metrics.fitsSection {
             scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
         } else if metrics.fieldHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeFieldID, anchor: topAnchor(height: metrics.fieldHeight))
@@ -378,15 +382,8 @@ extension JoinCodeView {
 private extension JoinCodeView {
     enum RevealTarget { case field, reply }
 
-    struct LayoutMetrics: Equatable {
-        var visibleHeight: CGFloat = 0
-        var sectionHeight: CGFloat = 0
-        var fieldHeight: CGFloat = 0
-        var inputHeight: CGFloat = 0
-    }
-
     struct SettledLayout: Equatable {
-        let metrics: LayoutMetrics
+        let metrics: JoinCodeLayoutMetrics
         let isKeyboardUp: Bool
         let feedback: String?
         let phase: JoinCodeFormPhase

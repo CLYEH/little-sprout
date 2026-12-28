@@ -283,8 +283,8 @@ private extension EntryFlowInteractionUITests {
             ] }),
             (.createFamily, { [$0.staticTexts["家庭名稱"], $0.textFields.firstMatch] }),
             (.joinCode, { [
-                $0.otherElements["邀請碼輸入，共 6 位英數字"], $0.staticTexts["6 位英數字，不分大小寫"],
-                $0.buttons["貼上邀請連結"]
+                // 說明會捲到釘底的貼上鈕後面，不列入互不重疊。
+                $0.otherElements["邀請碼輸入，共 6 位英數字"], $0.buttons["貼上邀請連結"]
             ] })
         ]
     }
@@ -310,11 +310,13 @@ private extension EntryFlowInteractionUITests {
     }
 
     func assertScrolledContentStaysBelowStatusBar(_ screen: TapTargetGateScreenName, in app: XCUIApplication) {
+        // 有主畫面鈕的 iPhone（SE）狀態列只有 20pt。
+        let height: CGFloat = app.windows.firstMatch.frame.height < 700 ? 20 : 44
         for step in 1...3 {
             app.swipeUp(velocity: .slow)
             let shot = app.screenshot().image
             // 中段那一塊避開左邊的時間與右邊的電量。
-            let strip = CGRect(x: shot.size.width * 0.3, y: 0, width: shot.size.width * 0.35, height: 44)
+            let strip = CGRect(x: shot.size.width * 0.3, y: 0, width: shot.size.width * 0.35, height: height)
             let contrast = ElementPixels(shot, in: strip)?.bestContrast ?? 0
             XCTAssertEqual(
                 contrast, 1, accuracy: 0.05,

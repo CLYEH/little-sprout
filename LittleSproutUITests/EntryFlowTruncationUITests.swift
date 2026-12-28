@@ -380,6 +380,7 @@ final class JoinCodeKeyboardVisibilityUITests: XCTestCase {
         _ = XCTWaiter.wait(for: [visible], timeout: UITestTimeouts.standard)
         let measured = "欄位 \(input.frame)、返回 \(app.buttons["返回"].frame)、釘底帶上緣 \(bottomBarTop(in: app))"
         XCTAssertGreaterThanOrEqual(gap(), -1, "\(name)：看不到邀請碼欄。\(measured)", file: file, line: line)
+        assertNoteNotCutOff(in: app, barTop: bottomBarTop(in: app), name, file: file, line: line)
     }
 
     /// iPhone 橫向按鈕在右欄，欄位的下界是鍵盤（收著就是畫面底）。其餘：釘底帶最上面那個元件的上緣，貼上鈕與提示整顆在主鈕上方就是釘上來了；跟著內容捲時在主鈕後面或下面，不算。

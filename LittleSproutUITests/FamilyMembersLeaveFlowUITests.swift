@@ -68,8 +68,9 @@ final class FamilyMembersLeaveFlowUITests: XCTestCase {
                 cancel.frame.maxY, app.windows.firstMatch.frame.maxY,
                 "\(size)：「取消」掉到畫面外：\(cancel.frame)"
             )
-            // 一行約 55pt；整段 33 個字在最大兩級字級至少四行，截字就不到。
-            XCTAssertGreaterThan(consequence.frame.height, 200, "\(size)：說明被截：\(consequence.frame)")
+            // 一行約 55pt；整段 33 個字在最大兩級字級至少四行（iPad 卡片寬，三行），截字就不到。
+            let fullHeight: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 150 : 200
+            XCTAssertGreaterThan(consequence.frame.height, fullHeight, "\(size)：說明被截：\(consequence.frame)")
             let last = app.staticTexts["陳阿公可以管理家庭成員與內容、處理檢舉。"]
             keepScreenshot(of: app, "轉移確認卡 \(size)")
             for _ in 0..<5 where last.frame.maxY > confirm.frame.minY { consequence.swipeUp(velocity: .slow) }

@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// `JoinCodeView`（06／06b／06c）依 `FamilyStore.requestJoinState` 決定顯示哪一態——過期
 /// （`LS011`）與次數用盡（`LS012`）各自有專屬文案與預寫訊息（票文 Scope 第 1 點「過期與次數
 /// 用盡兩種文案分開」），其餘錯誤（碼不存在、已是成員、已有待審申請…）落回一般錯誤列，不需要
@@ -85,4 +87,14 @@ extension JoinCodeFormPhase {
     var prewrittenNote: String {
         "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
     }
+}
+
+/// 邀請碼頁量到的高度，決定鍵盤開著時露出整段還是只露輸入框。
+struct JoinCodeLayoutMetrics: Equatable {
+    var visibleHeight: CGFloat = 0
+    var sectionHeight: CGFloat = 0
+    var fieldHeight: CGFloat = 0
+    var inputHeight: CGFloat = 0
+
+    var fitsSection: Bool { sectionHeight <= visibleHeight }
 }

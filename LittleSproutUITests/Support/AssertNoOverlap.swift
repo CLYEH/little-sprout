@@ -63,6 +63,26 @@ func assertJoinCodeActionsVisible(
     }
 }
 
+/// LS-699：鍵盤開著時，欄位下方那行字要嘛整行露出、要嘛收起來，不能只剩半截。
+@MainActor
+func assertNoteNotCutOff(
+    in app: XCUIApplication, barTop: CGFloat, _ name: String,
+    file: StaticString = #filePath, line: UInt = #line
+) {
+    guard app.keyboards.firstMatch.exists else { return }
+    let notes = app.staticTexts.matching(
+        NSPredicate(format: "label BEGINSWITH '還要再填' OR label BEGINSWITH '6 位英數字，不分'")
+    )
+    let settled = XCTNSPredicateExpectation(
+        predicate: NSPredicate { _, _ in notes.allElementsBoundByIndex.allSatisfy { $0.frame.maxY <= barTop + 1 } },
+        object: nil
+    )
+    XCTAssertEqual(
+        XCTWaiter.wait(for: [settled], timeout: UITestTimeouts.standard), .completed,
+        "\(name)：欄位下方的字被切掉，下界 \(barTop)", file: file, line: line
+    )
+}
+
 /// 把目前畫面留在 xcresult，QA 用 `xcrun xcresulttool export attachments` 取出來看。
 @MainActor
 func keepScreenshot(of app: XCUIApplication, _ name: String) {
