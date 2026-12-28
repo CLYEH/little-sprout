@@ -35,7 +35,7 @@ merge-base→head 之間 JSON 有變更（含新增）才算違規（紅）；�
 Tab-root 只用自訂標題、失敗文案分支，設計稿 Notes 板有寫、ios-dev 沒逐條對。這支順便驗：本 PR 新增的**畫面板**（頂層 frame，
 名稱形如「<群組> / <編號或名稱>」——`SCREEN_BOARD_NAME_RE`，排除 Notes 板本身與 `cmp/` 元件定義）在 head 快照裡，是否每一個**正典畫面**
 都能在 Notes 板文字裡找到一列（`SCREEN_ATTR_HEADING_RE` 命中「畫面級屬性」之後的文字範圍內，以**任一變體板名子字串**比對——不驗欄位
-內容完不完整，只驗「這個正典畫面有沒有被提到」，欄位規格見 `docs/COLLABORATION.md` §1／`.claude/agents/ui-designer.md`）。新增＝id 不在
+內容完不完整，只驗「這個正典畫面有沒有被提到」，欄位規格見 `docs/PENCIL.md`「畫面級屬性清單」）。新增＝id 不在
 base（merge-base）快照裡（同 NBSP 的 `touched_roots` 判斷新增/變更，這裡只取「新增」）。
 
 **R2（merge-review R1 M1）正典畫面歸併**：深色／AX3／iPad（含編號後綴 `-iPad`）這類同一畫面的裝置／外觀變體，原版把每個變體板各自
@@ -474,7 +474,7 @@ def main(argv):
     if nbsp_bad:
         problems.append("本 PR 觸碰的板／元件上，cmp/Card Album／cmp/Card Diary 署名的 歲／個月 前空白含 U+0020——改成 U+00A0（允許 U+2060／換行）後重落地（LS-202）")
     if screen_missing:
-        problems.append("新增正典畫面未在 Notes「畫面級屬性」段逐畫面列出——每個畫面補一列（板名｜隱藏 Tab Bar｜標題｜釘底動作帶｜失敗文案鍵｜深色特例｜AX3 特例｜iPad 重排/放大｜資料落點），深色／AX3／iPad 變體記在該列欄位、不必各自成行，格式見 docs/COLLABORATION.md §1（LS-300）")
+        problems.append("新增正典畫面未在 Notes「畫面級屬性」段逐畫面列出——每個畫面補一列（板名｜隱藏 Tab Bar｜標題｜釘底動作帶｜失敗文案鍵｜深色特例｜AX3 特例｜iPad 重排/放大｜資料落點），深色／AX3／iPad 變體記在該列欄位、不必各自成行，格式見 docs/PENCIL.md「畫面級屬性清單」（LS-300）")
     if data_binding_missing:
         problems.append("新增正典畫面已列在「畫面級屬性」段，但該列缺「資料落點」欄——每個可編輯欄位落到 docs/API.md §2 哪張表／哪支 RPC，或明寫「無持久化（純 UI 狀態）」（LS-322，源自 LS-251「指定寶貝」chip 沒地方放、LS-304 R1 才發現）")
     if problems:

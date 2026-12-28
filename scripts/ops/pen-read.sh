@@ -55,7 +55,7 @@
 # 讀完之後：呼叫端（qa／visual-reviewer 等）不需要主動切回別的文件——它們本來就是唯讀查詢，下一位
 # 使用者開工前也會自己對自己要用的路徑跑一次 force-reload；ui-designer 收工也**不**切回主 checkout
 # （LS-180 裁決：設計票期間 Pen 停在票檔，切回會把票檔留在背景視窗、下一輪只能清場；票結案由 orchestrator
-# `pen-open.sh <主 checkout> --kill` 清場一次，見 ui-designer.md 步驟 5／COLLABORATION §2、§6）。
+# `pen-open.sh <主 checkout> --kill` 清場一次，見 docs/PENCIL.md 步驟 5、COLLABORATION §4「收尾」）。
 #
 # **LS-398 起設計票在飛時拒跑**（來源 LS-376 R1 m1；LS-349／LS-365／LS-370 同型事故根因：qa 依 qa.md 在 qa-test 跑本腳本
 # ＝把 qa-test 的 .pen 載成 Pen active，設計 agent 下一次 execute 讀／寫到錯檔；LS-376 拿掉 qa 的 execute 後，qa 跑本腳本

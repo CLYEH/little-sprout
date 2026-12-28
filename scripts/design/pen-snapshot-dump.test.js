@@ -109,7 +109,7 @@ function run(doc, globals, src, cap) {
   return { lines: env.out, stats: env.stats };
 }
 const DONE_RE = /^SNAP-DONE roots=\[(\d+),(\d+)\) next=(\d+) skip=(\d+) of=(\d+) total_rows=(\d+) bytes=(\d+) from=(\d+)$/;
-// 呼叫端迴圈（ui-designer.md 步驟②的做法）：依 SNAP-DONE 的 next 續跑到 next==of；回傳所有輸出行、段數與每段成本
+// 呼叫端迴圈（docs/PENCIL.md 跑法 ②的做法）：依 SNAP-DONE 的 next 續跑到 next==of；回傳所有輸出行、段數與每段成本
 function drive(doc, boards, src, cap, maxSegs) {
   let lo = 0, segs = 0, all = [];
   const costs = [];
@@ -207,7 +207,7 @@ ok("原始碼走訪形狀（結構斷言）：未展開 document 級走訪只有
   assert.ok(r.stats.calls.filter((c) => c.scoped && c.expanded).length === 3 && r.stats.calls.filter((c) => c.scoped && !c.expanded).length === 3, "每板各一趟 scoped 未展開＋一趟 scoped 展開");
 });
 
-// 呼叫端協定參考實作（ui-designer.md 步驟②）：interrupted 就把同一個 lo 的 SNAP_BOARDS 對半重跑（40→20→10→5），第 4 次仍 interrupted 就停下回報
+// 呼叫端協定參考實作（docs/PENCIL.md 跑法 ②）：interrupted 就把同一個 lo 的 SNAP_BOARDS 對半重跑（40→20→10→5），第 4 次仍 interrupted 就停下回報
 function driveWithBackoff(doc, cap, startBoards) {
   const tried = [];
   let lo = 0, boards = startBoards, fails = 0;

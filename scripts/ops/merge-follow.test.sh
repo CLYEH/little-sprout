@@ -17,8 +17,7 @@
 #   - `gh pr list --head main --base development …`：回 `GH_PR_LIST_JSON`（`--backmerge` 沿用既有 PR 用）。
 #   - `gh pr create …`：記一筆 log，印 `GH_PR_CREATE_OUTPUT`（含 PR 號好讓腳本 grep 出來），exit
 #     `${GH_PR_CREATE_EXIT:-0}`。
-#   - `git rev-parse --git-dir`／`origin/<branch>`（回 `GIT_FAKE_TIP`）／`fetch`（no-op）／
-#     `log -1 --format=%P <tip>`（回 `GIT_FAKE_PARENTS`，「parent1 parent2」）。
+#   - `git rev-parse --git-dir`；其餘（`fetch`）no-op。
 #   - `sleep`：no-op（所有情境的罐頭序列都設計成有限次數內收斂）。
 set -uo pipefail
 
@@ -43,14 +42,7 @@ case "$1 $2" in
   "rev-parse --git-dir") echo ".git"; exit 0 ;;
 esac
 case "$1" in
-  rev-parse)
-    case "${2:-}" in
-      origin/*) echo "${GIT_FAKE_TIP:?}"; exit 0 ;;
-      *) exit 1 ;;
-    esac
-    ;;
-  fetch) exit 0 ;;
-  log) echo "${GIT_FAKE_PARENTS:?}"; exit 0 ;;
+  rev-parse) exit 1 ;;
   *) exit 0 ;;
 esac
 EOF
@@ -173,9 +165,7 @@ fx() { printf '%s' "$2" > "$work/fixtures/$1.json"; echo "$work/fixtures/$1.json
 
 export GH_LOG="$work/gh.log" VERDICT_LOG="$work/verdict-read.log" PR_BODY_CHECK_LOG="$work/pr-body-check.log" \
        PROMOTE_FOLLOW_LOG="$work/promote-follow.log" GH_STATE_DIR="$work/state" \
-       VERDICT_READ_SH="$work/verdict-read.sh" PR_BODY_CHECK_SH="$work/pr-body-check.sh" PROMOTE_FOLLOW_SH="$work/promote-follow.sh" \
-       GIT_FAKE_TIP="1111111111111111111111111111111111aaaa" \
-       GIT_FAKE_PARENTS="0000000000000000000000000000000000base 2222222222222222222222222222222222head"
+       VERDICT_READ_SH="$work/verdict-read.sh" PR_BODY_CHECK_SH="$work/pr-body-check.sh" PROMOTE_FOLLOW_SH="$work/promote-follow.sh"
 
 # ---- ① 缺參數 → exit 2、不呼叫 gh ----
 reset_all
@@ -185,9 +175,9 @@ else echo "✗ ① 缺參數應 exit 2 且不呼叫 gh（實得 ${rc}）" >&2; p
 
 # ---- (a) checks 綠 → CLEAN → 確認 head 審過 → merge ----
 reset_all
-v_open=$(fx a-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":null}')
-v_clean=$(fx a-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":null}')
-v_after=$(fx a-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
+v_open=$(fx a-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+v_clean=$(fx a-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+v_after=$(fx a-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"feature/LS-1-x","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
 c_pass=$(fx a-checks-pass '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"}]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $v_after" GH_PR_CHECKS_SEQUENCE="$c_pass" \
       bash "$script" 501 2>&1)"; rc=$?
@@ -207,9 +197,9 @@ done
 
 # ---- (b) cancelled 無 failure 步驟 → rerun 一次 → 轉綠 → merge ----
 reset_all
-v_open=$(fx b-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","mergeCommit":null}')
-v_clean=$(fx b-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","mergeCommit":null}')
-v_after=$(fx b-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
+v_open=$(fx b-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}')
+v_clean=$(fx b-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}')
+v_after=$(fx b-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"fix/LS-2-y","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}')
 c_cancel=$(fx b-checks-cancel '[{"name":"ci","bucket":"cancel"},{"name":"lint","bucket":"pass"}]')
 c_pass=$(fx b-checks-pass '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"}]')
 list_run=$(fx b-run-list '[{"databaseId":7001,"event":"pull_request","createdAt":"2026-09-15T00:00:00Z"}]')
@@ -252,7 +242,7 @@ if grep -q 'pr merge' "$GH_LOG"; then echo "✓ (b4) mutant：拿掉空值判斷
 
 # ---- (c) 真紅（fail bucket）→ 不 rerun，直接退出、不 merge ----
 reset_all
-v_open=$(fx c-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-3-z","headRefOid":"cccccccccccccccccccccccccccccccccccccc","mergeCommit":null}')
+v_open=$(fx c-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-3-z","headRefOid":"cccccccccccccccccccccccccccccccccccccc"}')
 c_fail=$(fx c-checks-fail '[{"name":"ci","bucket":"fail"},{"name":"lint","bucket":"pass"}]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_open" GH_PR_CHECKS_SEQUENCE="$c_fail" bash "$script" 503 2>&1)"; rc=$?
 if [ "$rc" -eq 3 ]; then echo "✓ (c) 真紅 → exit 3"; else echo "✗ (c) 真紅應 exit 3（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
@@ -264,19 +254,19 @@ has '(c) 印續接指令' "$out" '續接：bash scripts/ops/merge-follow.sh 503'
 
 # ---- (c2) DIRTY → exit 4，不查 checks、不 merge ----
 reset_all
-v_dirty=$(fx c2-view-dirty '{"state":"OPEN","mergeStateStatus":"DIRTY","baseRefName":"development","headRefName":"fix/LS-4-w","headRefOid":"dddddddddddddddddddddddddddddddddddddddd","mergeCommit":null}')
+v_dirty=$(fx c2-view-dirty '{"state":"OPEN","mergeStateStatus":"DIRTY","baseRefName":"development","headRefName":"fix/LS-4-w","headRefOid":"dddddddddddddddddddddddddddddddddddddddd"}')
 out="$(GH_PR_VIEW_SEQUENCE="$v_dirty" bash "$script" 504 2>&1)"; rc=$?
 if [ "$rc" -eq 4 ]; then echo "✓ (c2) DIRTY → exit 4"; else echo "✗ (c2) 應 exit 4（實得 ${rc}）" >&2; printf '%s\n' "$out" | sed 's/^/    /' >&2; fail=1; fi
 if grep -q 'pr checks' "$GH_LOG"; then echo "✗ (c2) DIRTY 不應查 checks" >&2; fail=1; else echo "✓ (c2) DIRTY 不查 checks"; fi
 
 # ---- (d) --backmerge：主 PR 併入 main → 開／併 back-merge main→development ----
 reset_all
-v_open=$(fx d-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","mergeCommit":null}')
-v_clean=$(fx d-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","mergeCommit":null}')
-v_after=$(fx d-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
-bm_open=$(fx d-bm-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff","mergeCommit":null}')
-bm_clean=$(fx d-bm-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff","mergeCommit":null}')
-bm_after=$(fx d-bm-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
+v_open=$(fx d-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}')
+v_clean=$(fx d-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}')
+v_after=$(fx d-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"hotfix/LS-291-merge-follow-script","headRefOid":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}')
+bm_open=$(fx d-bm-view-open '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff"}')
+bm_clean=$(fx d-bm-view-clean '{"state":"OPEN","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff"}')
+bm_after=$(fx d-bm-view-after '{"state":"MERGED","mergeStateStatus":"CLEAN","baseRefName":"development","headRefName":"main","headRefOid":"ffffffffffffffffffffffffffffffffffffffff"}')
 c_pass=$(fx d-checks-pass '[{"name":"ci","bucket":"pass"}]')
 pr_list_empty=$(fx d-pr-list-empty '[]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_open $v_open $v_clean $bm_open $bm_clean $bm_after" \
@@ -314,9 +304,9 @@ if [ "$rc" -eq 6 ] && ! grep -q '^pr merge' "$GH_LOG"; then echo '✓ (d2) 進 m
 #    看得到必要清單、mergeStateStatus 停在 UNSTABLE）→ 仍視為就緒併入；mutation：拿掉 --required
 #    （見下方 mutation 段）此夾具轉紅，證明腳本真的把 --required 傳給 gh，不是巧合綠 ----
 reset_all
-v_blocked=$(fx e-view-blocked '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a","mergeCommit":null}')
-v_unstable=$(fx e-view-unstable '{"state":"OPEN","mergeStateStatus":"UNSTABLE","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a","mergeCommit":null}')
-v_e_after=$(fx e-view-after '{"state":"MERGED","mergeStateStatus":"UNSTABLE","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a","mergeCommit":{"oid":"1111111111111111111111111111111111aaaa"}}')
+v_blocked=$(fx e-view-blocked '{"state":"OPEN","mergeStateStatus":"BLOCKED","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a"}')
+v_unstable=$(fx e-view-unstable '{"state":"OPEN","mergeStateStatus":"UNSTABLE","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a"}')
+v_e_after=$(fx e-view-after '{"state":"MERGED","mergeStateStatus":"UNSTABLE","baseRefName":"development","headRefName":"fix/LS-9-p","headRefOid":"9999999999999999999999999999999999999a"}')
 c_required_pass=$(fx e-checks-required-pass '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"},{"name":"rules","bucket":"pass"},{"name":"db","bucket":"pass"},{"name":"merge-review","bucket":"pass"}]')
 c_unfiltered_fail=$(fx e-checks-unfiltered-fail '[{"name":"ci","bucket":"pass"},{"name":"lint","bucket":"pass"},{"name":"rules","bucket":"pass"},{"name":"db","bucket":"pass"},{"name":"merge-review","bucket":"pass"},{"name":"deploy","bucket":"fail"},{"name":"report-build-status","bucket":"fail"}]')
 out="$(GH_PR_VIEW_SEQUENCE="$v_blocked $v_blocked $v_blocked $v_unstable $v_e_after" \
