@@ -133,7 +133,7 @@ OLD_PATH=$PATH
 export PATH="$work/bin:$PATH" GH_STUB_LOG="$work/gh.log" GH_STUB_FIXTURE="$work/fixture.json"
 export GITHUB_REPOSITORY=CLYEH/little-sprout GITHUB_REPOSITORY_OWNER=CLYEH
 comment() {   # comment <login> <body（JSON 字串內容，\n 由 JSON 解碼成換行）>
-  printf '[{"id":7,"created_at":"2026-09-02T03:08:35Z","user":{"login":"%s","type":"User"},"body":"%s"}]' "$1" "$2" > "$GH_STUB_FIXTURE"
+  printf '[{"id":7,"created_at":"2026-09-02T03:08:35Z","updated_at":"2026-09-02T03:08:35Z","performed_via_github_app":null,"user":{"login":"%s","type":"User"},"body":"%s"}]' "$1" "$2" > "$GH_STUB_FIXTURE"
 }
 comment CLYEH 'MIGRATION-REWRITE-APPROVED: LS-8\n理由：尚未部署到正式站'
 expect 0 '⑩b commit 與 owner comment 都宣告 → exit 0' 'PR comment 已宣告逃生口' --base development --pr-number 218
