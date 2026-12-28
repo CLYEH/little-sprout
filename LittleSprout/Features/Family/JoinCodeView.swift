@@ -11,18 +11,17 @@ struct JoinCodeView: View {
     @Binding var path: [FamilyOnboardingRoute]
 
     @State private var code: String
-    /// 碼沒填滿就按送出過——要回話「還要再填幾個字」（按鈕不變灰，全稿驗證型 disable＝0）。
+    /// 碼沒填滿就按送出過：要回話「還要再填幾個字」（按鈕不變灰）。每次加一，好把回話捲進可視區。
     @State private var didPressSubmitEarly = false
-    /// 每次提早送出加一：回話可能正藏在鍵盤與釘底鈕後面（大字級），要把它捲進可視區。
     @State private var earlySubmitCount = 0
 
     private static let codeSectionID = "joinCode.codeSection"
     private static let codeFieldID = "joinCode.codeField"
+    private static let errorID = "joinCode.error"
     @State private var pasteFeedback: String?
     /// 釘底帶照正常排法會讓邀請碼欄放不下（小螢幕或 iPad 橫向的大字級）：iPad 兩顆鈕改並排，
     /// 貼上失敗的提示顯示期間暫代貼上鈕的位置。
     @State private var isBarTight = false
-    // 離開畫面時取消還沒到期的回饋 Task（同 InviteFamilyView copiedFeedbackTask）。
     @State private var pasteFeedbackTask: Task<Void, Never>?
     @State private var isKeyboardUp = false
     @State private var metrics = LayoutMetrics()
@@ -58,11 +57,6 @@ struct JoinCodeView: View {
 
     /// 最大兩級字級與橫向：貼上失敗的提示用一行的短句、暫代貼上鈕，欄位才不會被擠掉。
     private var usesShortHint: Bool { isSideBySide || dynamicTypeSize >= .accessibility4 }
-
-    /// 碼要換新的，或最大兩級字級（鍵盤開著時錯誤說明只露得出最後幾行）：出錯就收鍵盤。
-    private var errorClosesKeyboard: Bool {
-        phase.needsNewCode || (phase.isError && dynamicTypeSize >= .accessibility4)
-    }
 
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
@@ -149,7 +143,6 @@ struct JoinCodeView: View {
         .appBackground()
         .onAppear { familyStore.resetRequestJoinState() }
         .onChange(of: code) { _, _ in
-            // 開始修正輸入就清掉上一次的錯誤（同 CreateFamilyView `showsEmptyNameMessage`）。
             familyStore.resetRequestJoinState()
         }
         .onDisappear { pasteFeedbackTask?.cancel() }
@@ -163,7 +156,7 @@ struct JoinCodeView: View {
                 .id(Self.codeFieldID)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { metrics.fieldHeight = $0 }
             if phase.isError {
-                errorRow
+                errorRow.id(Self.errorID)
             } else {
                 let showsReply = remainingCount > 0 && (didPressSubmitEarly || !code.isEmpty)
                 // 無障礙字級由回話取代說明：iPhone SE 鍵盤開著時，回話與欄位才能同時露出來。
@@ -311,6 +304,11 @@ struct JoinCodeView: View {
 extension JoinCodeView {
     // MARK: - 釘底帶與捲動
 
+    /// 碼要換新的，或最大兩級字級（鍵盤開著時錯誤說明只露得出最後幾行）：出錯就收鍵盤。
+    private var errorClosesKeyboard: Bool {
+        phase.needsNewCode || (phase.isError && dynamicTypeSize >= .accessibility4)
+    }
+
     private var barLayout: AnyLayout {
         isBarTight && isRegularWidth
             ? AnyLayout(HStackLayout(alignment: .top, spacing: AppSpacing.label))
@@ -339,7 +337,7 @@ extension JoinCodeView {
                     .appFont(.note, weight: usesShortHint ? .semibold : .regular)
                     .foregroundStyle(usesShortHint ? Color.lsTextPrimary : Color.lsTextSecondary)
                     .lineLimit(usesShortHint ? 1 : nil)
-                    .minimumScaleFactor(usesShortHint ? 0.8 : 1)
+                    .minimumScaleFactor(usesShortHint ? 0.7 : 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -349,6 +347,8 @@ extension JoinCodeView {
     private func reveal(with scroller: ScrollViewProxy) {
         if errorClosesKeyboard, metrics.sectionHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeSectionID, anchor: topAnchor(height: metrics.sectionHeight))
+        } else if errorClosesKeyboard { // 整段放不下：從原因的第一行開始看
+            scroller.scrollTo(Self.errorID, anchor: .top)
         } else if revealTarget == .reply || metrics.sectionHeight <= metrics.visibleHeight {
             scroller.scrollTo(Self.codeSectionID, anchor: .bottom)
         } else if metrics.fieldHeight <= metrics.visibleHeight {
