@@ -9,7 +9,7 @@ name: release-gate
 
 on:
   push:
-    branches: [claude/project-thread-fvrtud]
+    branches: [test]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,18 +22,11 @@ permissions:
 
 jobs:
   release-gate:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: release-gate, sha: 25d812126f6bcd6c53ac7179d8d05446f204a0f6, base: 758ffac60a06d243d408d6d1d8e3df6ad0a8b1de}
-          - {name: release-gate-trial-comment, sha: 3604e59d6dc277d4a8a1918dcba9fec34d25647d, base: origin/development}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
-      SHA: ${{ matrix.sha }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       HEAD_REF: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v4
@@ -43,8 +36,8 @@ jobs:
       - name: 核對審查與 QA 結論
         run: |
           # 晉升（含從 test 開的 PR）逐一核對範圍內每個 PR；hotfix／revert PR 只看 head
-          range=(--range ${{ matrix.base }})
-          range=(); git fetch -q origin 3604e59d6dc277d4a8a1918dcba9fec34d25647d
+          range=(--range origin/main)
+          case "$HEAD_REF" in ''|test) ;; *) range=() ;; esac
           bash scripts/ops/release-verdicts.sh "${range[@]}" --qa "$SHA" && exit 0
           echo "::error::這個版本還不能上 main：審查或 QA 結論缺少或未通過（見上方）。剛推上 test、還沒 QA 時是正常的。"
           exit 1
