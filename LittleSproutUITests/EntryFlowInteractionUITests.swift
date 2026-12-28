@@ -129,7 +129,11 @@ final class EntryFlowInteractionUITests: XCTestCase {
         email.tapWhenHittable()
         XCTAssertTrue(title.waitForExistence(timeout: UITestTimeouts.standard))
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        // 慢慢滑、放手前停一下：CI 慢的時候頁面跟不上手指，太快放手時還沒過半，系統會取消返回、彈回原頁。
+        edge.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.3
+        )
         XCTAssertTrue(title.waitForNonExistence(timeout: UITestTimeouts.standard), "邊緣右滑返回要保留")
     }
 
