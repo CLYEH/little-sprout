@@ -28,11 +28,7 @@ struct EmailCodeFlow {
             confirmTitle: "確認",
             send: { try await service.requestEmail($0) },
             verify: { try await service.confirmEmail($0, token: $1) },
-            sendErrorMessage: { error in
-                error.code == SignInMethodErrorCode.emailExists
-                    ? "這個 Email 已經用在另一個 Sprout Day 帳號，沒有加上。"
-                    : error.userFacingMessage
-            }
+            sendErrorMessage: SignInMethodsCopy.addEmailError
         )
     }
 }

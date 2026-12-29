@@ -42,12 +42,21 @@ struct SignInMethods: Equatable, Sendable {
         return accountEmail
     }
 
-    /// 解除 `identity` 後，現在的 Email 還能不能收驗證碼登入：主要 Email 只來自這筆身分時，後端會改用
-    /// 剩下那筆身分的 Email，原本的 Email 就認不得了。解除前的確認畫面要先講。
+    /// 解除 `identity` 後，現在的 Email 還能不能收驗證碼登入：剩下的身分都沒有這個 Email 時，後端會把主要
+    /// Email 換成其中一筆的，原本的 Email 就認不得了。解除前的確認畫面要先講。
     func losesEmailSignIn(unlinking identity: SignInIdentity) -> Bool {
         guard let email = usableEmail?.lowercased() else { return false }
-        guard identity.email?.lowercased() == email else { return false }
-        return !identities.contains { $0.id != identity.id && $0.email?.lowercased() == email }
+        return !hasOther(than: identity, email: email)
+    }
+
+    /// 另一筆身分有同一個 Email 時，後端會在下次用 `identity` 登入時自動把它綁回這個帳號。
+    func relinksOnNextSignIn(unlinking identity: SignInIdentity) -> Bool {
+        guard let email = identity.email?.lowercased() else { return false }
+        return hasOther(than: identity, email: email)
+    }
+
+    private func hasOther(than identity: SignInIdentity, email: String) -> Bool {
+        identities.contains { $0.id != identity.id && $0.email?.lowercased() == email }
     }
 
     /// 現在能用來登入的方式，依畫面順序。
@@ -73,6 +82,11 @@ enum SignInMethodErrorCode {
     static let identityAlreadyExists = "identity_already_exists"
     /// 要加上的 Email 已經屬於別的帳號。
     static let emailExists = "email_exists"
+    /// 只剩一筆身分，不能解除。
+    static let lastIdentity = "single_identity_not_deletable"
+    /// 解除後主要 Email 要換成剩下那筆的，但那個 Email 是別的帳號的。
+    static let remainingEmailTaken = "email_conflict_identity_not_deletable"
+    static let emailRateLimited = "over_email_send_rate_limit"
 }
 
 /// OAuth 綁定回到 app 的網址。失敗時後端把 `error_code` 放在 query 或 fragment；SDK 解這種網址只會丟出

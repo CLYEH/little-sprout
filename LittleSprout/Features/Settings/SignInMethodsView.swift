@@ -37,7 +37,7 @@ struct SignInMethodsView: View {
                 confirmIcon: "minus.circle",
                 keepLabel: "保留",
                 confirmAction: { try await model.unlink(provider) },
-                errorCopy: { $0.userFacingMessage }
+                errorCopy: SignInMethodsCopy.unlinkError
             )
         }
         .fullScreenCover(isPresented: $isAddingEmail) {

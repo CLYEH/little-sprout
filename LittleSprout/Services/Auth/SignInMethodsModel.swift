@@ -30,6 +30,8 @@ final class SignInMethodsModel {
             methods = try await service.load()
             loadError = nil
         } catch {
+            // 換頁時前一頁的載入會被取消，不是連線問題。
+            guard !Task.isCancelled else { return }
             loadError = AppError.map(error)
         }
     }
@@ -41,6 +43,7 @@ final class SignInMethodsModel {
         using work: (SignInMethodsService) async throws -> Void
     ) async {
         guard inFlight == nil else { return }
+        outcome = nil
         inFlight = provider
         defer { inFlight = nil }
         do {
@@ -68,8 +71,11 @@ final class SignInMethodsModel {
 
     /// 失敗由確認畫面自己顯示，所以往上拋。
     func unlink(_ provider: LinkableProvider) async throws {
-        guard inFlight == nil, let methods, methods.canUnlink,
-              let identity = methods.identity(for: provider) else { return }
+        guard inFlight == nil, let methods, let identity = methods.identity(for: provider) else { return }
+        guard methods.canUnlink else {
+            throw AppError.validationRetryable(message: "last identity", code: SignInMethodErrorCode.lastIdentity)
+        }
+        outcome = nil
         inFlight = provider
         defer { inFlight = nil }
         do {

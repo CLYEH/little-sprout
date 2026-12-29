@@ -27,6 +27,28 @@ final class SignInMethodsTests: XCTestCase {
 
         let alsoEmail = SignInMethods(accountEmail: "chen@gmail.com", identities: [google, email])
         XCTAssertFalse(alsoEmail.losesEmailSignIn(unlinking: google))
+
+        // 主要 Email 不在任何一筆身分上：解除任一筆，後端都會換掉它。
+        let drifted = SignInMethods(accountEmail: "old@example.com", identities: [google, apple])
+        XCTAssertTrue(drifted.losesEmailSignIn(unlinking: apple))
+        XCTAssertEqual(drifted.usableNames(unlinking: .apple), ["Google"])
+    }
+
+    func test_unlinkCopy_sameEmailElsewhere_saysItLinksBackOnNextSignIn() {
+        let methods = SignInMethods(accountEmail: "chen@gmail.com", identities: [google, email])
+        XCTAssertEqual(
+            SignInMethodsCopy.unlinkBody(methods, provider: .google),
+            "解除後，如果再用這個 Google 帳號登入，會自動綁回這個帳號。"
+                + "\n\n你還可以用 Email 登入。照片、日記和家庭都不受影響。"
+        )
+    }
+
+    func test_errorCopy_saysWhatToDo() {
+        func error(_ code: String) -> AppError { .validationRetryable(message: "x", code: code) }
+        let conflict = SignInMethodsCopy.unlinkError(error("email_conflict_identity_not_deletable"))
+        XCTAssertTrue(conflict.contains("先加上別的 Email"))
+        XCTAssertTrue(SignInMethodsCopy.unlinkError(error("single_identity_not_deletable")).contains("先再綁一種"))
+        XCTAssertTrue(SignInMethodsCopy.addEmailError(error("over_email_send_rate_limit")).contains("請等一下"))
     }
 
     func test_unlinkCopy_saysWhichWaysAreLostAndLeft() {
@@ -158,14 +180,41 @@ final class SignInMethodsModelTests: XCTestCase {
         XCTAssertNil(model.inFlight)
     }
 
-    func test_unlink_lastIdentity_neverCallsService() async throws {
+    func test_unlink_lastIdentity_throwsWithoutCallingService() async {
         let service = StubSignInMethodsService(loads: [.success(Self.before)])
         let model = SignInMethodsModel(service: service)
         await model.load()
 
-        try await model.unlink(.google)
-
+        do {
+            try await model.unlink(.google)
+            XCTFail("不能當成已解除")
+        } catch {
+            XCTAssertEqual(AppError.map(error).code, "single_identity_not_deletable")
+        }
         XCTAssertEqual(service.unlinked, [])
+    }
+
+    func test_load_cancelled_isNotShownAsError() async {
+        let service = StubSignInMethodsService(loads: [.failure(.network(message: "cancelled"))])
+        let model = SignInMethodsModel(service: service)
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await model.load()
+        }
+        await task.value
+
+        XCTAssertNil(model.loadError)
+    }
+
+    func test_unlink_clearsEarlierOutcome() async throws {
+        let service = StubSignInMethodsService(loads: [.success(Self.after), .success(Self.before)])
+        let model = SignInMethodsModel(service: service)
+        await model.link(.apple) { try await $0.linkApple(idToken: "t", nonce: "n") }
+
+        try await model.unlink(.apple)
+
+        XCTAssertNil(model.outcome)
     }
 
     func test_unlink_success_reloads() async throws {
