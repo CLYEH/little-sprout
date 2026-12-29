@@ -203,7 +203,7 @@ struct SignInMethodsView: View {
         }
         guard case .appleID(let credential) = result,
               let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) })
-        else { throw AppError.server(message: "無法取得 Apple 登入憑證") }
+        else { throw AppError.server(message: "無法取得 Apple 登入憑證", code: nil) }
         return (token, nonce)
     }
 }
