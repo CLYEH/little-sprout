@@ -59,6 +59,9 @@ struct ChildFilterBar: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // LS-723：有頭像的段比「全部」高。軌道高度取最高的一段、各段再撐滿（見下面兩個 `segment`
+        // 的 `maxHeight`），選中的白底才會和軌道四邊等距、兩端弧線同心。
+        .fixedSize(horizontal: false, vertical: true)
         .padding(3)
         .background(Color.lsSurface2, in: Capsule())
     }
@@ -79,7 +82,7 @@ struct ChildFilterBar: View {
                 .foregroundStyle(isSelected ? Color.lsTextPrimary : Color.lsTextSecondary)
                 .padding(.vertical, AppSpacing.controlPaddingMedium)
                 .padding(.horizontal, AppSpacing.item)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(isSelected ? Color.lsSurface : Color.clear, in: Capsule())
                 .contentShape(Rectangle())
         }
@@ -101,7 +104,7 @@ struct ChildFilterBar: View {
             }
             .padding(.vertical, AppSpacing.controlPaddingMedium)
             .padding(.horizontal, AppSpacing.item)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(isSelected ? Color.lsSurface : Color.clear, in: Capsule())
             .contentShape(Rectangle())
         }

@@ -85,3 +85,74 @@ final class ChildFilterLayoutTests: XCTestCase {
         XCTAssertFalse(result)
     }
 }
+
+/// LS-723：選中段的白底要和外層軌道四邊等距（兩端弧線才同心）。量**畫出來**的像素：黑底上先遇到
+/// 軌道（粉）、再遇到白底，中間那段就是間距。
+@MainActor
+final class ChildFilterBarPillInsetTests: XCTestCase {
+    private static let renderScale: CGFloat = 3
+    private static let expectedInset: CGFloat = 3
+
+    func test_allSelected_pillInsetIsEvenOnEverySide() throws {
+        for size in [DynamicTypeSize.xSmall, .large, .xxxLarge, .accessibility2] {
+            try assertEvenInset(selectsChild: false, size: size)
+        }
+    }
+
+    func test_childSelected_pillInsetIsEvenOnEverySide() throws {
+        for size in [DynamicTypeSize.xSmall, .large, .xxxLarge, .accessibility2] {
+            try assertEvenInset(selectsChild: true, size: size)
+        }
+    }
+
+    /// 只有一個寶貝：「全部」佔左半、寶貝佔右半。
+    private func assertEvenInset(
+        selectsChild: Bool, size: DynamicTypeSize, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let child = Child(
+            id: UUID(), name: "小安", birthday: Date(timeIntervalSince1970: 0), avatarURL: nil,
+            deletedAt: nil, createdAt: Date(timeIntervalSince1970: 0)
+        )
+        let store = ChildrenStore.preview()
+        store.seedForPreview(children: [child])
+        let bar = ChildFilterBar(childrenStore: store, selectedChildID: .constant(selectsChild ? child.id : nil))
+            .frame(width: 345)
+            .padding(4)
+            .background(Color.black)
+            .environment(\.dynamicTypeSize, size)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: bar)
+        renderer.scale = Self.renderScale
+        let pixels = try SRGBPixels(XCTUnwrap(renderer.cgImage, "ImageRenderer 沒有產出影像"))
+
+        let column = pixels.width * (selectsChild ? 3 : 1) / 4
+        let middle = pixels.height / 2
+        let rows = Array(0..<pixels.height)
+        let columns = Array(0..<pixels.width)
+        let vertical = { (row: Int) in pixels.luminance(column: column, row: row) }
+        let horizontal = { (column: Int) in pixels.luminance(column: column, row: middle) }
+        let insets: [(String, CGFloat?)] = [
+            ("上", inset(along: rows, luminance: vertical)),
+            ("下", inset(along: rows.reversed(), luminance: vertical)),
+            selectsChild
+                ? ("右", inset(along: columns.reversed(), luminance: horizontal))
+                : ("左", inset(along: columns, luminance: horizontal))
+        ]
+        for (side, value) in insets {
+            let measured = try XCTUnwrap(value, "\(size)：\(side)側找不到軌道或白底", file: file, line: line)
+            XCTAssertEqual(
+                measured, Self.expectedInset, accuracy: 0.7,
+                "\(size)：白底離軌道\(side)緣 \(measured)pt，應為 \(Self.expectedInset)pt",
+                file: file, line: line
+            )
+        }
+    }
+
+    /// 從外往內：第一個非黑像素（軌道）到第一個白像素（選中段）的距離。
+    private func inset(along positions: [Int], luminance: (Int) -> Double) -> CGFloat? {
+        guard let track = positions.firstIndex(where: { luminance($0) > 0.4 }),
+              let pill = positions.firstIndex(where: { luminance($0) > 0.97 })
+        else { return nil }
+        return CGFloat(pill - track) / Self.renderScale
+    }
+}
