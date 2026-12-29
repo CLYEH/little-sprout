@@ -7,11 +7,7 @@
 /// 哪個畫面，UI test 那邊寫入同一個字串當作 launch environment 值。這份 rawValue 定義因此同時
 /// 被兩個 target 的 sources 收錄（見 project.yml），值只需要改一處。
 ///
-/// merge-review R1 I1：整支 `#if DEBUG` 圍住——本來沒有圍欄，Release build 會編進一個永遠用
-/// 不到的 enum（`TapTargetGateHarness` 已經整支 `#if DEBUG`，只在 DEBUG 引用它）。兩個 target
-/// 的 Debug 組建都定義了 `DEBUG`（`xcodebuild -showBuildSettings` 實測 `LittleSproutUITests`
-/// 的 Debug 組態一樣有 `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG`，繼承自 project 層級），
-/// 加圍欄不影響 UI test target 編譯。
+/// 整支 `#if DEBUG`：兩個 target 的 Debug 組建都定義了 `DEBUG`，Release 不編入。
 enum TapTargetGateScreenName: String {
     case otpVerification = "OTPVerificationView"
     case settings = "SettingsView"
@@ -383,6 +379,10 @@ enum TapTargetGateScreenName: String {
     // tap target 量測，借這條通道餵 `ThumbnailCountLabelUITests` 與截圖對稿；fixture／深淺色見
     // `TapTargetGateHarness+ThumbnailCount.swift`。
     case thumbnailCountStress = "ThumbnailCountStress"
+    // LS-729：登入方式——Apple＋Google 都已綁（兩顆「解除」）；變體是 Apple 註冊且隱藏 Email 的人（「綁定」「加上」），
+    // 其中綁定 Google 固定撞到「已屬於另一個帳號」。fixture 見 `TapTargetGateHarness+SignInMethods.swift`。
+    case signInMethods = "SignInMethodsView"
+    case signInMethodsHiddenEmail = "SignInMethodsViewHiddenEmail"
 
     // 自測樣本（LS-95 自己的 gate 自測，不是產品畫面）：`TapTargetGateSelfTests` 專用。
     case selfTestTooSmall = "SelfTestTooSmall"

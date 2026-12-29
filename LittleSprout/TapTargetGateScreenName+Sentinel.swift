@@ -168,6 +168,8 @@ extension TapTargetGateScreenName {
         case .settingsUploadQueueEntry: return .staticText("個人")
         // LS-440：兩個 fixture 共用的頂端標題。
         case .thumbnailCountStress: return .staticText("縮圖疊字壓測")
+        case .signInMethods: return .button("解除 Google 綁定")
+        case .signInMethodsHiddenEmail: return .button("綁定 Google")
         case .selfTestTooSmall: return .button("小按鈕")
         case .selfTestGood: return .button("好按鈕")
         case .selfTestPaddingOutsideButton: return .button("小按鈕")

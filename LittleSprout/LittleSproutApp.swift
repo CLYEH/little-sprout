@@ -34,6 +34,8 @@ struct LittleSproutApp: App {
     /// LS-381：記錄詳情的照片簽名／記錄者名稱——同 `foodAPIClient` 以 environment 注入，理由見
     /// `FoodRecordDetailAPIClient.swift`（刻意不併進 `FoodAPIClient`）。
     let foodRecordDetailAPIClient: FoodRecordDetailAPIClient
+    /// LS-729：設定頁「登入方式」——同 `foodAPIClient` 以 environment 注入，免得每一層都多一個參數。
+    let signInMethodsService: SignInMethodsService
     let mediaUploadService: MediaUploadService
     /// LS-725：看過的頁面內容，見 `PageCache`。
     private let pageCache = PageCache()
@@ -95,6 +97,7 @@ struct LittleSproutApp: App {
         growthAPIClient = SupabaseGrowthAPIClient(client: client)
         foodAPIClient = SupabaseFoodAPIClient(client: client)
         foodRecordDetailAPIClient = SupabaseFoodRecordDetailAPIClient(client: client)
+        signInMethodsService = SupabaseSignInMethodsService(client: client)
         mediaUploadService = SupabaseMediaUploadService(client: client)
         accountAPIClient = SupabaseAccountAPIClient(client: client)
         _resumer = State(initialValue: PendingAccountDeletionResumer(accountAPIClient: accountAPIClient))
@@ -156,6 +159,7 @@ struct LittleSproutApp: App {
         }
         .environment(\.foodAPIClient, foodAPIClient)
         .environment(\.foodRecordDetailAPIClient, foodRecordDetailAPIClient)
+        .environment(\.signInMethodsService, signInMethodsService)
         .environment(\.pageCache, pageCache)
         // LS-725：照片與頁面快取只屬於目前的帳號與家庭。登出、刪帳號、換帳號、離開或被移出家庭（含 App 沒開
         // 時發生的，啟動後查到才知道）都反映在這個值上，掛在這裡就不必逐一在每個入口清。

@@ -36,6 +36,8 @@ enum TapTargetGateHarness {
         case .otpVerification: otpVerificationHost
         case .settings: settingsHost
         case .settingsMemberRole: settingsMemberRoleHost
+        case .signInMethods: signInMethodsHost
+        case .signInMethodsHiddenEmail: signInMethodsHiddenEmailHost
         case .settingsRegular: settingsRegularHost
         case .diaryEditor: diaryEditorHost
         case .createChild:

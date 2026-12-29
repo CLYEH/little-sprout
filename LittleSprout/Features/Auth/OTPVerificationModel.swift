@@ -34,7 +34,7 @@ final class OTPVerificationModel {
     let maxAttempts: Int
     let cooldownSeconds: Int
 
-    private let authStore: AuthStore
+    private let flow: EmailCodeFlow
 
     private(set) var code: String = ""
     private(set) var remainingAttempts: Int
@@ -82,9 +82,9 @@ final class OTPVerificationModel {
     /// 用舊碼的驗證結果去污染新碼的 `remainingAttempts`／`errorMessage`（R2 review M2）。
     private var codeGeneration = 0
 
-    init(email: String, authStore: AuthStore, maxAttempts: Int = 5, cooldownSeconds: Int = 60) {
+    init(email: String, flow: EmailCodeFlow, maxAttempts: Int = 5, cooldownSeconds: Int = 60) {
         self.email = email
-        self.authStore = authStore
+        self.flow = flow
         self.maxAttempts = maxAttempts
         self.cooldownSeconds = cooldownSeconds
         remainingAttempts = maxAttempts
@@ -200,7 +200,7 @@ final class OTPVerificationModel {
         defer { isVerifying = false }
         let generationAtStart = codeGeneration
         do {
-            try await authStore.verifyEmailOTP(email: email, token: code)
+            try await flow.verify(email, code)
             // 驗證中若使用者已重寄新碼，這個成功結果對應的是舊碼，不該用來放行（見 resend()）。
             guard generationAtStart == codeGeneration else { return false }
             errorMessage = nil
@@ -341,7 +341,7 @@ final class OTPVerificationModel {
         isResending = true
         defer { isResending = false }
         do {
-            try await authStore.sendEmailOTP(email: email)
+            try await flow.send(email)
             codeGeneration += 1
             code = ""
             remainingAttempts = maxAttempts

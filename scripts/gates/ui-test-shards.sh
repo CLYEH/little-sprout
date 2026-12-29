@@ -77,6 +77,7 @@ EULAConsentUITests 42
 DiaryCardVideoBadgeGeometryTests 38
 DiaryDetailCommentsUITests 38
 PushPrepromptUITests 31
+SignInMethodsUITests 75
 TapTargetGateSelfTests 27
 ForkViewSignOutUITests 26
 FamilyMembersLeaveFlowUITests 125

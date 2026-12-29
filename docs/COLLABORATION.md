@@ -124,8 +124,8 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 ## 6. 正式站、資料與發佈
 
 - **雲端資料庫只透過 migration 變更**：`supabase/migrations`＋PR。不用 MCP 或 dashboard 改正式專案。`.mcp.json` 鎖唯讀，但那只是客戶端的鎖：PAT 有完整寫入權又繞過 RLS，`.env` 的保管等級等同正式站。
-- **DB migration gate**：變更附 RLS 測試。破壞性 migration（DROP、縮欄、改型）要使用者本人在 PR 留言，內容獨佔一行 `DESTRUCTIVE-APPROVED`；留言後 `gh run rerun <run-id> --failed`。改變既有呼叫端行為時，PR body 要有 `BREAKING:` 行並同 PR 更新 `docs/API.md`。
-- **已併入的 migration 是 append-only**：不改名、不修改、不刪除，另寫一支。例外只限還沒部署到正式站的檔，需要 commit body 的 `MIGRATION-REWRITE-APPROVED: LS-<n>` 加使用者本人在 PR 的同樣宣告。
+- **DB migration gate**：變更附 RLS 測試。破壞性 migration（DROP、縮欄、改型）要使用者本人在 PR 留言，內容獨佔一行 `DESTRUCTIVE-APPROVED`（在 GitHub 網頁或手機 app 留；PR 內文、經 Claude 等 GitHub App 發的、留了之後又編輯過的都不算，要改就重留一則）；留言後 `gh run rerun <run-id> --failed`。改變既有呼叫端行為時，PR body 要有 `BREAKING:` 行並同 PR 更新 `docs/API.md`。
+- **已併入的 migration 是 append-only**：不改名、不修改、不刪除，另寫一支。例外只限還沒部署到正式站的檔，需要 commit body 的 `MIGRATION-REWRITE-APPROVED: LS-<n>` 加使用者本人在 PR 留言做同樣的宣告（留法同上一條）。
 - **正式站 `supabase db push`** 及其他會改雲端 schema、資料或 secret 的指令：每次都要使用者當次授權。使用者在對話中給出 `PROD-PUSH-APPROVED-BY-USER=<當日日期>`，orchestrator 放進同一條命令（`env PROD-PUSH-APPROVED-BY-USER=<日期> supabase db push …`）。agent 不自行產生這個字串，不沿用前一天的，不加進 permissions allow。`prod-push-guard.sh` 會擋；被擋就回報，不把指令包進腳本或換工具繞過。
 - **`supabase config push`** 沒有 dry-run，會覆蓋正式站設定，而 `config.toml` 不是正式站 auth 的唯一來源：只能由使用者在自己的終端機執行。
 - **API 變更**：RPC 簽章、表、錯誤碼、回傳形狀的變更與 migration 同一個 PR 更新 `docs/API.md`。已有出貨 client 的 RPC 以新增為主（新參數帶 default、新語意開 `_v2`）；§4 條目沒標 `shipped: none` 就當作已出貨。
