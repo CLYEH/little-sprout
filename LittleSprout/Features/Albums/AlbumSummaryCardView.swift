@@ -79,7 +79,7 @@ struct AlbumSummaryCardView: View {
         if let coverImage {
             coverImage.resizable().scaledToFill()
         } else if let url = album.cover {
-            AsyncImage(url: url) { phase in
+            CachedAsyncImage(url: url) { phase in
                 if case .success(let image) = phase {
                     image.resizable().scaledToFill()
                 }

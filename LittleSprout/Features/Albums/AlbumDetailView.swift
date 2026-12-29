@@ -47,6 +47,7 @@ struct AlbumDetailView: View {
     // 移到 `AlbumDetailView+Actions.swift`（本檔 `type_body_length` 逼近上限，同檔案拆分
     // 理由）需要讀寫這兩個。
     @State var detailStore: AlbumDetailStore?
+    @Environment(\.pageCache) var pageCache
     /// LS-237 修（池 `1aa74165` m6）：`.task(id:)` 的 guard（`familyStore.myFamily?.id`／
     /// `albumSeed` 任一為 nil）落空時原本沒有任何後續，畫面永遠停在 `ProgressView`（Rule 11
     /// fail loud 違反）——加這顆旗標驅動一個明確的錯誤態＋「重新載入」，見 `body`／
@@ -118,7 +119,9 @@ struct AlbumDetailView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .onAppear { prepareDetailStoreIfNeeded() }
         .task(id: albumID) { await loadDetailStoreIfNeeded() }
+        .onDisappear { rememberPhotos() }
     }
 
     // MARK: - Compact (iPhone)：釘底 Action Bar
@@ -228,7 +231,7 @@ struct AlbumDetailView: View {
     @ViewBuilder
     private func photoGridOrEmptyState(_ store: AlbumDetailStore, containerWidth: CGFloat) -> some View {
         switch store.loadState {
-        case .submitting where store.photos.isEmpty:
+        case .idle where store.photos.isEmpty, .submitting where store.photos.isEmpty:
             ProgressView().frame(maxWidth: .infinity).padding(.top, AppSpacing.section)
         case .failure(let error) where store.photos.isEmpty:
             loadFailureState(error, store: store)

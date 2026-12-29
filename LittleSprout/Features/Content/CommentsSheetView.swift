@@ -38,6 +38,7 @@ struct CommentsSheetView: View {
     let safetyAPIClient: SafetyAPIClient
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.pageCache) var pageCache
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State var store: CommentsStore

@@ -115,6 +115,7 @@ extension CommentsSheetView {
     /// 的清單跟上——不像 `DiaryDetailView.memberBlocked()` 那樣 `dismiss()`，封鎖的是留言的
     /// 作者，不是這個 sheet 掛的內容本身，留在原地繼續看其他留言才合理。
     func memberBlocked() {
+        pageCache?.forgetSharedContent()
         Task { await store.loadInitial() }
     }
 }

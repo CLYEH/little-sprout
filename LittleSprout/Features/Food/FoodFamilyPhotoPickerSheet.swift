@@ -152,7 +152,7 @@ struct FoodFamilyPhotoPickerSheet: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: isAccessibilityLayout ? 130 : 104)
                 .overlay {
-                    AsyncImage(url: urls[photo.displayPath]) { phase in
+                    CachedAsyncImage(url: urls[photo.displayPath]) { phase in
                         if case .success(let image) = phase {
                             image.resizable().scaledToFill()
                         }

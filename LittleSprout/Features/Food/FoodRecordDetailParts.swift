@@ -136,7 +136,7 @@ struct FoodRecordPrint: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("foodRecordDetail.photo")
                 .overlay {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         if case .success(let image) = phase {
                             image.resizable().scaledToFill()
                         }

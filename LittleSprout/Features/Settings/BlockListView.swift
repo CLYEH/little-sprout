@@ -18,6 +18,7 @@ struct BlockListView: View {
     @State private var loadState: TimelineOperationState = .idle
     @State private var blockedUsers: [BlockedUserRecord] = []
     @State private var unblockTarget: BlockedUserRecord?
+    @Environment(\.pageCache) private var pageCache
 
     var body: some View {
         ScrollView {
@@ -40,6 +41,7 @@ struct BlockListView: View {
                 blockedID: target.blockedID, safetyAPIClient: safetyAPIClient,
                 onUnblocked: {
                     blockedUsers.removeAll { $0.blockedID == target.blockedID }
+                    pageCache?.forgetSharedContent()
                     Task { await timelineStore.refreshWithCurrentFilter() }
                 }
             )

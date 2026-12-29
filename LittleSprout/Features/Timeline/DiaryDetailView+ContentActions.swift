@@ -159,6 +159,7 @@ extension DiaryDetailView {
     /// ＋回上一頁：這篇日記是被封鎖成員寫的，留在畫面上不合理，同 `contentRemoved()` 的收尾
     /// 語意（雖然這裡內容本身沒有被移除，只是被封鎖濾掉）。
     private func memberBlocked() {
+        pageCache?.forgetSharedContent()
         Task { await timelineStore.refreshWithCurrentFilter() }
         dismiss()
     }

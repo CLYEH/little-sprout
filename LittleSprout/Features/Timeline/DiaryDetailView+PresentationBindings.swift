@@ -5,6 +5,11 @@ import SwiftUI
 /// derived binding 之後會超過 SwiftLint `file_length` 上限。兩者都不是 `private`：跨檔案
 /// extension 存取不到（同 `DiaryDetailView.activeSheet` 等既有理由）。
 extension DiaryDetailView {
+    /// LS-725：附照還沒查回來時先用上次看過的，第一次看就先用時間軸卡片已有的前 3 張。
+    var photos: [MediaContent] {
+        loadedPhotos ?? pageCache?.diaryPhotos[diaryID] ?? diaryContent?.previewPhotos ?? []
+    }
+
     /// LS-246：`.sheet(item:)` 只認 `activeSheet` 是 `.comments`／`.contentActions` 的時刻——
     /// `.video` 時回傳 nil，讓 SwiftUI 把目前顯示中的 sheet（若有）收起來，改由
     /// `videoBinding`／`.fullScreenCover(item:)` 接手呈現。setter 對稱處理：外部（sheet 自己

@@ -37,6 +37,11 @@ final class GrowthStore {
 
     private(set) var records: [GrowthRecord] = []
     private(set) var loadState: GrowthOperationState = .idle
+    /// LS-725：至少成功載入過一次——之後重抓時即使沒有任何紀錄也不再整頁轉圈。
+    private(set) var hasLoaded = false
+    /// LS-725：`save`／`delete` 每次改動 `records` 就遞增。store 會跨進頁保留、使用者在重抓期間就能新增或刪除，
+    /// 重抓拿到的若是改動之前的清單就不能覆蓋上去。
+    private var localEdits = 0
     /// LS-313：02 sheet 儲存鈕四態（idle／submitting／success／failure）讀這個，同
     /// `ChildrenStore.createState`／`.updateState` 的既有慣例——新增與編輯共用同一個狀態
     /// （同一時間只可能有一個 02 sheet 在送出，不需要分開）。
@@ -71,7 +76,14 @@ final class GrowthStore {
         guard !loadState.isSubmitting else { return false }
         loadState = .submitting
         do {
-            records = try await apiClient.listGrowthRecords(childID: childID, limit: Self.fetchLimit)
+            var editsAtStart: Int
+            var fetched: [GrowthRecord]
+            repeat {
+                editsAtStart = localEdits
+                fetched = try await apiClient.listGrowthRecords(childID: childID, limit: Self.fetchLimit)
+            } while editsAtStart != localEdits
+            records = fetched
+            hasLoaded = true
             loadState = .success
             return true
         } catch {
@@ -106,6 +118,7 @@ final class GrowthStore {
         saveState = .submitting
         do {
             let saved = try await apiClient.upsertGrowthRecord(childID: childID, input: input)
+            localEdits += 1
             if let index = records.firstIndex(where: { $0.id == saved.id }) {
                 records[index] = saved
             } else {
@@ -137,6 +150,7 @@ final class GrowthStore {
         deleteState = .submitting
         do {
             try await apiClient.deleteGrowthRecord(id: id)
+            localEdits += 1
             records.removeAll { $0.id == id }
             deleteState = .success
             return true

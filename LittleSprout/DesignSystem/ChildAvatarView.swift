@@ -56,7 +56,7 @@ struct ChildAvatarView: View {
             // 原本的條件式寫法逐位相同，但 view 的**身分**不再隨「有沒有簽名 URL」改變。
             // 見型別本身的文件註解。
             .overlay {
-                AsyncImage(url: avatarURL) { phase in
+                CachedAsyncImage(url: avatarURL) { phase in
                     if case .success(let image) = phase {
                         image.resizable().scaledToFill()
                     } else if case .failure = phase {

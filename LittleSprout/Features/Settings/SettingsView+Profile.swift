@@ -146,7 +146,7 @@ struct ProfilePrintChip: View {
     var body: some View {
         ZStack {
             Color.lsSurface2
-            AsyncImage(url: avatarURL) { phase in
+            CachedAsyncImage(url: avatarURL) { phase in
                 if case .success(let image) = phase {
                     image.resizable().scaledToFill()
                 } else if case .failure = phase {
