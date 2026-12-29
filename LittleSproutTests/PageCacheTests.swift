@@ -156,6 +156,7 @@ final class PageCacheTests: XCTestCase {
         await client.gate.waitForWaiters(count: 1)
         let succeeded = await store.delete(id: deleted.id)
         XCTAssertTrue(succeeded)
+        XCTAssertFalse(store.hasLoaded, "首次載入完成前不能當成已載入")
         await client.gate.open()
         _ = await refresh.value
 
