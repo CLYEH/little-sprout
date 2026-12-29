@@ -35,6 +35,8 @@ struct LittleSproutApp: App {
     /// `FoodRecordDetailAPIClient.swift`（刻意不併進 `FoodAPIClient`）。
     let foodRecordDetailAPIClient: FoodRecordDetailAPIClient
     let mediaUploadService: MediaUploadService
+    /// LS-725：看過的頁面內容，見 `PageCache`。
+    private let pageCache = PageCache()
     /// LS-193：`SettingsView`→`DeleteAccountFlowView` 用，同 `diaryAPIClient`／
     /// `mediaUploadService` 的既有角色分工（不隨 app 存活的無狀態 client）。
     let accountAPIClient: AccountAPIClient
@@ -154,5 +156,20 @@ struct LittleSproutApp: App {
         }
         .environment(\.foodAPIClient, foodAPIClient)
         .environment(\.foodRecordDetailAPIClient, foodRecordDetailAPIClient)
+        .environment(\.pageCache, pageCache)
+        // LS-725：照片與頁面快取只屬於目前的帳號與家庭。登出、刪帳號、換帳號、離開或被移出家庭（含 App 沒開
+        // 時發生的，啟動後查到才知道）都反映在這個值上，掛在這裡就不必逐一在每個入口清。
+        .onChange(of: cacheOwner, initial: true) { _, owner in
+            guard let owner else { return }
+            pageCache.claim(owner: owner)
+            Task { await MediaImageLoader.shared.claim(owner: owner) }
+        }
+    }
+
+    private var cacheOwner: String? {
+        PageCache.owner(
+            sessionRestored: authStore.restoreState == .settled, userID: authStore.session?.userID,
+            familyID: familyStore.myFamily?.id, familyLookedUp: familyStore.lookupState == .success
+        )
     }
 }

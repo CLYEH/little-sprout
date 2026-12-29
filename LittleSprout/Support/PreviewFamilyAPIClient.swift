@@ -39,7 +39,11 @@ private final class PreviewFamilyAPIClient: FamilyAPIClient, @unchecked Sendable
     }
 
     func requestJoin(code: String) async throws -> JoinRequestOutcome {
-        .joined(familyID: UUID())
+        // `-LSEntryJoinCodeError LS011`：UITest 看邀請碼過期／用完的版面（LS-699）。
+        if let code = UserDefaults.standard.string(forKey: "LSEntryJoinCodeError") {
+            throw AppError.validationRetryable(message: code, code: code)
+        }
+        return .joined(familyID: UUID())
     }
 
     func approveJoin(requestID: UUID) async throws {}

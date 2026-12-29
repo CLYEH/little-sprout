@@ -38,6 +38,8 @@ struct CommentsSheetView: View {
     let safetyAPIClient: SafetyAPIClient
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.pageCache) var pageCache
+    @State var cacheGeneration: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State var store: CommentsStore
@@ -126,7 +128,9 @@ struct CommentsSheetView: View {
                     .presentationDragIndicator(.hidden)
             }
         }
+        .onAppear { restoreFromCache() }
         .task { await store.loadInitial() }
+        .onDisappear { rememberComments() }
         // LS-345 R2：留言作者頭像（`commentRow`）與自己的頭像（`footer`）都要靠
         // `familyStore.avatarSignedURLs` 這份快取——同 `SettingsView.swift` 既有的補查 guard
         // 慣例（已經查過就不重打），確保開留言 sheet 不必先去過設定頁／家庭成員頁，頭像也簽得到。
@@ -215,7 +219,8 @@ struct CommentsSheetView: View {
 
     private var headCommentCountText: String {
         Self.headCommentCountText(
-            initialLoadState: store.initialLoadState, commentCount: store.commentCount, hasEarlier: store.hasEarlier
+            initialLoadState: store.hasContent ? .success : store.initialLoadState,
+            commentCount: store.commentCount, hasEarlier: store.hasEarlier
         )
     }
 

@@ -18,6 +18,7 @@ struct BlockListView: View {
     @State private var loadState: TimelineOperationState = .idle
     @State private var blockedUsers: [BlockedUserRecord] = []
     @State private var unblockTarget: BlockedUserRecord?
+    @Environment(\.pageCache) private var pageCache
 
     var body: some View {
         ScrollView {
@@ -31,6 +32,7 @@ struct BlockListView: View {
         }
         .appBackground()
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if loadState == .idle { blockedUsers = pageCache?.blockedUsers ?? [] } }
         .task(id: familyStore.myFamily?.id) {
             await load()
         }
@@ -40,6 +42,7 @@ struct BlockListView: View {
                 blockedID: target.blockedID, safetyAPIClient: safetyAPIClient,
                 onUnblocked: {
                     blockedUsers.removeAll { $0.blockedID == target.blockedID }
+                    pageCache?.forgetSharedContent()
                     Task { await timelineStore.refreshWithCurrentFilter() }
                 }
             )
@@ -61,8 +64,10 @@ struct BlockListView: View {
     private var content: some View {
         switch loadState {
         case .idle, .submitting:
-            if blockedUsers.isEmpty {
+            if blockedUsers.isEmpty, pageCache?.blockedUsers == nil {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if blockedUsers.isEmpty {
+                emptyState
             } else {
                 card
             }
@@ -147,7 +152,10 @@ struct BlockListView: View {
         guard let familyID = familyStore.myFamily?.id else { return }
         loadState = .submitting
         do {
-            blockedUsers = try await safetyAPIClient.listBlockedUsers(familyID: familyID)
+            let generation = pageCache?.generation
+            let fetched = try await safetyAPIClient.listBlockedUsers(familyID: familyID)
+            blockedUsers = fetched
+            pageCache?.write(ifCurrent: generation) { $0.blockedUsers = fetched }
             loadState = .success
         } catch {
             loadState = .failure(AppError.map(error))

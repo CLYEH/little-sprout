@@ -89,7 +89,7 @@ R7 掃過全部 393 寬、非 A11y/Stress 的螢幕板：27 張有實心 accent�
 - `$accent` 實心每畫面最多一次（全稿掃描 solid=1／ink=0）。歡迎頁 0 次實心 accent——Apple 鍵是黑、Google 是白、Email 是外框。
 - 其餘按鈕：外框鈕 `$surface`＋`$control-line`＋`$text-primary`；in-flight 時非主鍵轉 `$surface-2`（換 token，不用 opacity）。
 - 07b 兩筆核准同權重（都外框），不誘導長輩按最醒目的那顆。
-- 06 家族 Upper／Footer 用 flex spacer（`height:fill_container` 置於 Upper 末尾、Body 不用 `space_between`），把「改用貼上邀請連結」永遠釘在拇指區；不許魔術數 spacer（232／100）。
+- 06 家族 Upper／Footer 用 flex spacer（`height:fill_container` 置於 Upper 末尾、Body 不用 `space_between`），把「貼上邀請連結」永遠釘在拇指區（LS-699：所有字級、鍵盤開或收都與主鈕釘在一起；iPhone 橫向移到右欄）；不許魔術數 spacer（232／100）。
 
 ## Tab Bar 全字級純 icon（LS-120，R4 修訂——取代 R1／R2／R3 描述）
 

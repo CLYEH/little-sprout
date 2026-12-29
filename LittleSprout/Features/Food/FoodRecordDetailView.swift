@@ -45,6 +45,7 @@ struct FoodRecordDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.foodRecordDetailAPIClient) private var environmentDetailAPIClient
     @State private var store: FoodRecordDetailStore?
+    @Environment(\.pageCache) private var pageCache
     private let detailAPIClientOverride: (any FoodRecordDetailAPIClient)?
 
     init(
@@ -111,13 +112,19 @@ struct FoodRecordDetailView: View {
         if store?.record.id != record.id {
             store = FoodRecordDetailStore(
                 record: record, foodAPIClient: apiClient,
-                detailAPIClient: detailAPIClientOverride ?? environmentDetailAPIClient
+                detailAPIClient: detailAPIClientOverride ?? environmentDetailAPIClient,
+                cachedPhotoURL: cachedPhotoURL,
+                cachedAuthorName: record.authorID.flatMap { pageCache?.foodAuthorNames[$0] }
             )
         } else {
             store?.adopt(record)
         }
         await store?.refresh()
+        guard !Task.isCancelled, let store else { return }
+        pageCache?.rememberFoodRecord(photo: store.photo, authorName: store.authorName, of: store.record)
     }
+
+    private var cachedPhotoURL: URL? { shown.mediaID.flatMap { pageCache?.foodPhotoURLs[$0] } }
 
     // MARK: - Head Group（`i2oMD`）
 
@@ -156,7 +163,9 @@ struct FoodRecordDetailView: View {
     // MARK: - Memory Group（`WrOko`）／iPad Memory Row（`TkCHZ`）
 
     private var photoState: FoodRecordDetailPhotoState {
-        store?.photo ?? (shown.mediaID == nil ? .none : .loading)
+        if let store { return store.photo }
+        guard shown.mediaID != nil else { return .none }
+        return cachedPhotoURL.map(FoodRecordDetailPhotoState.loaded) ?? .loading
     }
 
     private var photoPrint: some View {

@@ -46,12 +46,17 @@ final class AlbumDetailStore {
 
     var photoCount: Int { photos.count }
 
-    init(albumID: UUID, familyID: UUID, title: String, childIDs: [UUID], apiClient: AlbumsAPIClient) {
+    /// `cachedPhotos`（LS-725）：上次看這本相簿時的照片，先顯示；`refresh()` 回來後以伺服器為準（已移除的會消失）。
+    init(
+        albumID: UUID, familyID: UUID, title: String, childIDs: [UUID], apiClient: AlbumsAPIClient,
+        cachedPhotos: [MediaContent] = []
+    ) {
         self.albumID = albumID
         self.familyID = familyID
         self.title = title
         self.childIDs = childIDs
         self.apiClient = apiClient
+        photos = cachedPhotos
     }
 
     /// 載入（或重新載入）這本相簿的全部照片——不分頁，票文壓測上限 34 張，一次抓齊。

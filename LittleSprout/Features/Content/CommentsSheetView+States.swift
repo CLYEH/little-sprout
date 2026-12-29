@@ -21,19 +21,16 @@ extension CommentsSheetView {
 
     @ViewBuilder
     private var contentArea: some View {
-        switch store.initialLoadState {
-        case .idle, .submitting:
-            skeletonList
-        case .failure(let error):
+        if store.hasContent, !store.comments.isEmpty {
+            commentsList
+        } else if case .failure(let error) = store.initialLoadState {
             // `targetGoneError` 已經在 `content(horizontalPadding:showsGrabber:)` 攔截過，
             // 這裡只會是網路／其他可重試錯誤。
             retryableErrorState(CommentsErrorPresentation.make(from: error))
-        case .success:
-            if store.comments.isEmpty {
-                emptyState
-            } else {
-                commentsList
-            }
+        } else if store.hasContent {
+            emptyState
+        } else {
+            skeletonList
         }
     }
 

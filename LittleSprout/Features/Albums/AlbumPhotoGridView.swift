@@ -59,7 +59,7 @@ private struct AlbumPhotoPrintCell: View {
     private var photoImage: some View {
         Group {
             if let url = photo.signedURL {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     if case .success(let image) = phase {
                         image.resizable().scaledToFill()
                     } else {

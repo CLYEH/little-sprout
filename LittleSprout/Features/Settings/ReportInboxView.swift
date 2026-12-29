@@ -12,6 +12,7 @@ struct ReportInboxView: View {
     let familyStore: FamilyStore
     let safetyAPIClient: SafetyAPIClient
 
+    @Environment(\.pageCache) private var pageCache
     @State private var loadState: TimelineOperationState = .idle
     @State private var items: [ReportCardItem] = []
     @State private var viewedItem: ReportCardItem?
@@ -37,6 +38,7 @@ struct ReportInboxView: View {
         }
         .appBackground()
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if loadState == .idle { items = pageCache?.reports ?? [] } }
         .task(id: familyStore.myFamily?.id) {
             await load()
         }
@@ -47,7 +49,7 @@ struct ReportInboxView: View {
             OwnerRemoveContentConfirmSheet(
                 familyName: familyStore.myFamily?.name ?? "", targetType: target.type, targetID: target.id,
                 safetyAPIClient: safetyAPIClient,
-                onRemoved: { items.removeAll { $0.report.targetID == target.id } }
+                onRemoved: { drop { $0.report.targetID == target.id } }
             )
         }
     }
@@ -73,8 +75,10 @@ struct ReportInboxView: View {
     private var content: some View {
         switch loadState {
         case .idle, .submitting:
-            if items.isEmpty {
+            if items.isEmpty, pageCache?.reports == nil {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if items.isEmpty {
+                emptyState
             } else {
                 reportList
             }
@@ -196,7 +200,7 @@ struct ReportInboxView: View {
             defer { resolvingReportID = nil }
             do {
                 try await safetyAPIClient.markReportResolved(reportID: item.report.id)
-                items.removeAll { $0.id == item.id }
+                drop { $0.id == item.id }
                 actionErrors[item.id] = nil
             } catch {
                 actionErrors[item.id] = AppError.map(error)
@@ -211,12 +215,19 @@ struct ReportInboxView: View {
         report.reporterID.flatMap { id in familyStore.members.first { $0.userID == id }?.displayName } ?? "一位家人"
     }
 
+    /// 處理完的檢舉也從上次的清單拿掉，下次進來不會先閃出來。
+    private func drop(where isHandled: (ReportCardItem) -> Bool) {
+        items.removeAll(where: isHandled)
+        pageCache?.reports?.removeAll(where: isHandled)
+    }
+
     private func load() async {
         guard let familyID = familyStore.myFamily?.id else { return }
         loadState = .submitting
         do {
             let reports = try await safetyAPIClient.listPendingReports(familyID: familyID)
             items = await ReportInboxAssembler.assembleItems(reports, safetyAPIClient: safetyAPIClient)
+            pageCache?.reports = items
             loadState = .success
         } catch {
             loadState = .failure(AppError.map(error))
