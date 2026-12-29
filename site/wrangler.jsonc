@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // sproutday.app（LS-728）。只有靜態檔、沒有 Worker 程式；/invite/<code> 由 public/_redirects 對到邀請頁。
-  // 部署時會把 sproutday.app 的網站記錄換成這個 Worker；收信與寄信用的 MX／TXT 不受影響。
+  // 首次部署前，先在 Cloudflare DNS 刪掉根網域舊的 A／AAAA／CNAME，否則網域接不上（MX／TXT 要留著）。
   "name": "sproutday-site",
   "compatibility_date": "2026-12-29",
   "routes": [{ "pattern": "sproutday.app", "custom_domain": true }],
