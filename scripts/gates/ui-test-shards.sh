@@ -48,7 +48,7 @@ FoodBookUITests 221
 FoodFirstCardUITests 212
 DiaryCardBabyCaptionUITests 177
 EntryFlowTruncationUITests 135
-JoinCodeKeyboardVisibilityUITests 130
+JoinCodeKeyboardVisibilityUITests 370
 FoodRecordDetailFlowUITests 166
 PhotoCardBabyCaptionUITests 142
 InteractionRowUITests 133
@@ -79,7 +79,7 @@ DiaryDetailCommentsUITests 38
 PushPrepromptUITests 31
 TapTargetGateSelfTests 27
 ForkViewSignOutUITests 26
-FamilyMembersLeaveFlowUITests 70
+FamilyMembersLeaveFlowUITests 125
 TimelineImportEntryUITests 22
 CreateChildAvatarFieldUITests 15
 PasswordSignInUITests 15

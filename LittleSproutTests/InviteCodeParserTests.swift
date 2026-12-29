@@ -2,7 +2,7 @@ import Foundation
 @testable import LittleSprout
 import XCTest
 
-/// 06／06b／06c「改用貼上邀請連結」與 deep link（`sproutday://invite/<code>`，LS-39 已註冊
+/// 06／06b／06c「貼上邀請連結」與 deep link（`sproutday://invite/<code>`，LS-39 已註冊
 /// scheme；`https://sproutday.app/invite/<code>`，LS-436）共用的解析邏輯——見 `InviteCodeParser` 文件註解。
 final class InviteCodeParserTests: XCTestCase {
     // MARK: - extractCode：完整連結
