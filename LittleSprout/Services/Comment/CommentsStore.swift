@@ -22,8 +22,7 @@ struct CommentsSnapshot: Equatable {
 /// （一則日記／相簿／照片）的留言分頁、樂觀送出、Owner 移除／作者刪除後的本地同步。
 ///
 /// **每次開啟 sheet 建一份新的**（不是像 `TimelineStore` 那樣隨 app 存活的單例）：留言 sheet
-/// 關閉後沒有理由保留分頁狀態，下次開啟同一則內容的留言重新查一輪即可（同 `LikersListSheet`
-/// 「每次開啟重查一次，不快取」的既有裁量，只是這裡的狀態多到需要一個獨立型別才測得清楚）。
+/// 關閉後不保留分頁狀態，下次開啟重新查一輪（查到之前先顯示上次的最新一頁，見下方 LS-725）。
 ///
 /// **keyset 分頁與顯示順序**：`list_comments` 回傳 `created_at DESC, id DESC`（最新在前，同
 /// `get_family_timeline` 既有 keyset 慣例）——首頁載入後**反轉**成畫面由舊到新（`FiBvh` 稿面
@@ -79,13 +78,9 @@ final class CommentsStore {
     /// `loadMore()` 捕捉到的世代號其實已經跟 `refresh()` 完成後的世代號相同（見
     /// `TimelineStoreTests.test_loadMore_startedDuringInFlightRefresh_discardsStaleResultsEvenWithSameGeneration`），
     /// 純世代號比對抓不到，需要另外核對 `entries` 的基底身分。這裡不會發生對應的反向順序：
-    /// 「载入更早的留言」按鈕只在 `initialLoadState == .success` 且清單非空時渲染（`+List.swift`
-    /// `commentsList`）；`loadInitial()` 一旦開始執行，`initialLoadState` 立刻變成
-    /// `.submitting`，畫面同一幀切成 `skeletonList`（`+States.swift` `contentArea`），使用者
-    /// 在那之後已經按不到「载入更早」——因此「`loadInitial()` 先開始、`loadEarlier()` 後開始」
-    /// 這個會讓純世代號比對失效的順序，在這支 View 的實際互動路徑下不可達；反過來「
-    /// `loadEarlier()` 先開始、`loadInitial()` 後開始」（m2 描述的封鎖／重試情境）則是
-    /// `loadInitial()` 遞增世代號在後，`loadEarlier()` 捕捉到的仍是舊世代號，單純比對即可抓到。
+    /// 重抓中 `loadEarlier()` 直接返回、「載入更早的留言」鈕也不顯示（LS-725 起上次的清單在重抓期間仍看得到，
+    /// 不能再靠骨架畫面擋住）；反過來「`loadEarlier()` 先開始、`loadInitial()` 後開始」（m2 描述的封鎖／重試
+    /// 情境）則是 `loadInitial()` 遞增世代號在後，`loadEarlier()` 捕捉到的仍是舊世代號，單純比對即可抓到。
     private var generation = 0
 
     init(apiClient: CommentAPIClient, familyID: UUID, targetType: String, targetID: UUID) {
