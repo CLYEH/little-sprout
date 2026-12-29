@@ -15,6 +15,10 @@ struct ReportInboxView: View {
     @Environment(\.pageCache) private var pageCache
     @State private var loadState: TimelineOperationState = .idle
     @State private var items: [ReportCardItem] = []
+    /// 重抓期間處理掉的檢舉——較早查到的回應不能把它們帶回來（LS-725）。
+    @State private var handledIDs: Set<UUID> = []
+    /// 重抓期間移除的內容——同一則內容的其他檢舉也不必再顯示。
+    @State private var removedTargetIDs: Set<UUID> = []
     @State private var viewedItem: ReportCardItem?
     @State private var removeTarget: ContentActionTarget?
     @State private var resolvingReportID: UUID?
@@ -49,7 +53,10 @@ struct ReportInboxView: View {
             OwnerRemoveContentConfirmSheet(
                 familyName: familyStore.myFamily?.name ?? "", targetType: target.type, targetID: target.id,
                 safetyAPIClient: safetyAPIClient,
-                onRemoved: { drop { $0.report.targetID == target.id } }
+                onRemoved: {
+                    removedTargetIDs.insert(target.id)
+                    drop { $0.report.targetID == target.id }
+                }
             )
         }
     }
@@ -217,6 +224,7 @@ struct ReportInboxView: View {
 
     /// 處理完的檢舉也從上次的清單拿掉，下次進來不會先閃出來。
     private func drop(where isHandled: (ReportCardItem) -> Bool) {
+        handledIDs.formUnion(items.filter(isHandled).map(\.id))
         items.removeAll(where: isHandled)
         pageCache?.reports?.removeAll(where: isHandled)
     }
@@ -224,10 +232,18 @@ struct ReportInboxView: View {
     private func load() async {
         guard let familyID = familyStore.myFamily?.id else { return }
         loadState = .submitting
+        handledIDs = []
+        removedTargetIDs = []
+        let generation = pageCache?.generation
         do {
             let reports = try await safetyAPIClient.listPendingReports(familyID: familyID)
-            items = await ReportInboxAssembler.assembleItems(reports, safetyAPIClient: safetyAPIClient)
-            pageCache?.reports = items
+            let assembled = await ReportInboxAssembler.assembleItems(reports, safetyAPIClient: safetyAPIClient)
+            // 中途離開時預覽文字沒查完（會變成「已經被移除」），不能記下來。
+            guard !Task.isCancelled else { return }
+            items = assembled.filter {
+                !handledIDs.contains($0.id) && !removedTargetIDs.contains($0.report.targetID)
+            }
+            pageCache?.write(ifCurrent: generation) { $0.reports = items }
             loadState = .success
         } catch {
             loadState = .failure(AppError.map(error))

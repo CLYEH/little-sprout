@@ -44,7 +44,7 @@ struct FoodFamilyPhotoPickerSheet: View {
     }
 
     private var isAccessibilityLayout: Bool { dynamicTypeSize.isAccessibilitySize }
-    private var isAlbumEmpty: Bool { photos?.isEmpty == true }
+    private var isAlbumEmpty: Bool { photos?.isEmpty == true && loadError == nil }
 
     var body: some View {
         VStack(spacing: AppSpacing.block) {
@@ -89,7 +89,7 @@ struct FoodFamilyPhotoPickerSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if let photos {
+        if let photos, !photos.isEmpty || loadError == nil {
             if photos.isEmpty {
                 // 03g：Empty Print（同留言空狀態 `K1yE6j`）＋一句話，不畫灰色格子骨架（那是載入中的慣例）。
                 VStack(spacing: AppSpacing.item) {
@@ -105,7 +105,11 @@ struct FoodFamilyPhotoPickerSheet: View {
                 VStack(spacing: AppSpacing.item) {
                     // LS-725：畫面上是上次的照片，重抓失敗要說。
                     if let loadError {
-                        Text(loadError.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                        HStack(spacing: AppSpacing.group) {
+                            Text(loadError.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            reloadButton
+                        }
                     }
                     grid(FamilyPhotoSections.make(photos: photos, recordDate: recordDate))
                 }
@@ -113,17 +117,21 @@ struct FoodFamilyPhotoPickerSheet: View {
         } else if let loadError {
             VStack(spacing: AppSpacing.item) {
                 Text(loadError.userFacingMessage).appFont(.body).multilineTextAlignment(.center)
-                Button {
-                    Task { await load() }
-                } label: {
-                    Text("重新載入").appFont(.body, weight: .semibold).frame(minHeight: 48)
-                        .foregroundStyle(Color.lsAccent)
-                }
+                reloadButton
             }
             .foregroundStyle(Color.lsTextPrimary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var reloadButton: some View {
+        Button {
+            Task { await load() }
+        } label: {
+            Text("重新載入").appFont(.body, weight: .semibold).frame(minHeight: 48)
+                .foregroundStyle(Color.lsAccent)
         }
     }
 

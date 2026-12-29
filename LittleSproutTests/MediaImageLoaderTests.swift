@@ -114,6 +114,51 @@ final class MediaImageLoaderTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    /// 搭到同一張照片的舊網址下載、而那個網址已過期：要用自己的網址再試，不能跟著失敗。
+    func test_joinedDownloadFails_retriesWithOwnURL() async throws {
+        let gate = AsyncGate()
+        let expired = Self.photoURL(token: "expired")
+        let body = Self.png(side: 8)
+        let loader = MediaImageLoader(disk: MediaDiskCache(directory: directory)) { url in
+            guard url == expired else { return body }
+            await gate.wait()
+            throw URLError(.badServerResponse)
+        }
+        let old = Task { try await loader.image(for: expired) }
+        await gate.waitForWaiters(count: 1)
+        let freshURL = Self.photoURL(token: "fresh")
+        let fresh = Task { try await loader.image(for: freshURL) }
+        try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求先搭上第一個
+        await gate.open()
+
+        let image = try await fresh.value
+        XCTAssertEqual(image.cgImage?.width, 8)
+        let oldResult = await old.result
+        XCTAssertThrowsError(try oldResult.get())
+    }
+
+    /// 搭著別人的下載時快取被清空（登出）：不能再用自己的網址重試、把照片寫回來。
+    func test_joinedDownload_clearedMeanwhile_doesNotRetry() async throws {
+        let gate = AsyncGate()
+        let server = Server(body: Self.png(side: 8), gate: gate)
+        let loader = makeLoader(server)
+        let firstURL = Self.photoURL(token: "1")
+        let secondURL = Self.photoURL(token: "2")
+        let first = Task { try await loader.image(for: firstURL) }
+        await gate.waitForWaiters(count: 1)
+        let second = Task { try await loader.image(for: secondURL) }
+        try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求先搭上第一個
+
+        await loader.claim(owner: "signed-out")
+        await gate.open()
+        _ = await first.result
+        _ = await second.result
+
+        let count = await server.requests.count
+        XCTAssertEqual(count, 1)
+        XCTAssertNil(loader.cachedImage(for: secondURL))
+    }
+
     func test_largeImage_isDownscaled() async throws {
         let loader = makeLoader(Server(body: Self.png(side: CGFloat(MediaImageLoader.maxPixelSize + 200))))
         let image = try await loader.image(for: Self.photoURL(token: "1"))

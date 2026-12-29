@@ -109,6 +109,8 @@ extension CommentsSheetView {
     /// merge-review R1 m1）。
     func commentRemoved(_ commentID: UUID) {
         store.removeLocally(commentID: commentID)
+        // LS-725：重抓完成前就關閉時不會寫新的快照，這裡直接從上次的清單拿掉。
+        pageCache?.comments[targetKey]?.comments.removeAll { $0.id == commentID }
     }
 
     /// 封鎖成功後收尾（票文範圍 6）：被封鎖者的留言伺服器端已經濾掉，重新整理一次讓這個 sheet

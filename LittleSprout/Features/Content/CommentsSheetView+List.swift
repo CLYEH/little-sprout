@@ -7,8 +7,7 @@ extension CommentsSheetView {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppSpacing.section) {
-                    if case .failure(let error) = store.initialLoadState { refreshFailureRow(error) }
-                    if store.hasEarlier, store.initialLoadState == .success {
+                    if store.hasEarlier {
                         loadEarlierButton
                     }
                     ForEach(store.comments) { comment in
@@ -26,17 +25,18 @@ extension CommentsSheetView {
         }
     }
 
-    /// LS-725：畫面上是上次的留言，重抓失敗要說。
+    /// LS-725：畫面上是上次的留言，重抓失敗要說。放在清單外——清單打開時會捲到最底，放裡面看不到。
     func refreshFailureRow(_ error: AppError) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: AppSpacing.group) {
             Text(error.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 Task { await store.loadInitial() }
             } label: {
                 Text("重試")
                     .appFont(.note, weight: .semibold)
                     .foregroundStyle(Color.lsAccent)
-                    .frame(minWidth: 48, minHeight: 48, alignment: .leading)
+                    .frame(minWidth: 48, minHeight: 48)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier(QAAccessibilityID.commentRetryButton)
@@ -66,6 +66,9 @@ extension CommentsSheetView {
                             .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier(QAAccessibilityID.commentLoadEarlierButton)
+                    // LS-725：重抓完成前按了也不會載入，畫成停用。
+                    .disabled(store.initialLoadState.isSubmitting)
+                    .opacity(store.initialLoadState.isSubmitting ? 0.5 : 1)
                 }
             }
             Spacer(minLength: 0)

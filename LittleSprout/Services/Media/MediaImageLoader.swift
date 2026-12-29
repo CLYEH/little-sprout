@@ -47,7 +47,12 @@ actor MediaImageLoader {
     private let memory = MediaMemoryCache(byteLimit: memoryByteLimit)
     private var disk: MediaDiskCache
     private let fetch: Fetch
-    private var inFlight: [String: Task<UIImage, Error>] = [:]
+    private struct Download {
+        let url: URL
+        let task: Task<UIImage, Error>
+    }
+
+    private var inFlight: [String: Download] = [:]
     /// 每個頭像最後一次要的網址——較早發出、較晚回來的下載不能蓋掉新頭像。
     private var latestAvatarURL: [String: URL] = [:]
     /// 下載成功但不是圖片（沒有縮圖的舊影片會拿到 `.mov` 原檔）——記住，不要每次捲到都重抓整支影片。
@@ -81,10 +86,20 @@ actor MediaImageLoader {
         if key.kind == .replaceable { latestAvatarURL[key.identity] = url }
         // 照片內容不變，不同 token 也共用同一次下載。
         let download = key.kind == .immutable ? key.identity : url.absoluteString
-        if let task = inFlight[download] { return try await task.value }
+        if let running = inFlight[download] {
+            let joinedEpoch = epoch
+            do {
+                return try await running.task.value
+            } catch {
+                // 搭到的可能是已過期的舊簽名網址：改用自己的網址再試一次。
+                guard running.url != url, joinedEpoch == epoch else { throw error }
+                if inFlight[download]?.task == running.task { inFlight[download] = nil }
+                return try await image(for: url)
+            }
+        }
         let task = Task { [epoch] in try await load(url, key: key, epoch: epoch) }
-        inFlight[download] = task
-        defer { if inFlight[download] == task { inFlight[download] = nil } }
+        inFlight[download] = Download(url: url, task: task)
+        defer { if inFlight[download]?.task == task { inFlight[download] = nil } }
         return try await task.value
     }
 
@@ -96,7 +111,7 @@ actor MediaImageLoader {
 
     private func reset(owner: String) {
         epoch += 1
-        inFlight.values.forEach { $0.cancel() }
+        inFlight.values.forEach { $0.task.cancel() }
         inFlight = [:]
         latestAvatarURL = [:]
         undecodable = []

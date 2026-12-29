@@ -17,6 +17,8 @@ struct BlockListView: View {
 
     @State private var loadState: TimelineOperationState = .idle
     @State private var blockedUsers: [BlockedUserRecord] = []
+    /// 重抓期間解除的人——較早查到的回應不能把他們帶回來（LS-725）。
+    @State private var unblockedIDs: Set<UUID> = []
     @State private var unblockTarget: BlockedUserRecord?
     @Environment(\.pageCache) private var pageCache
 
@@ -41,6 +43,7 @@ struct BlockListView: View {
                 familyID: familyStore.myFamily?.id ?? UUID(), memberName: displayName(for: target.blockedID),
                 blockedID: target.blockedID, safetyAPIClient: safetyAPIClient,
                 onUnblocked: {
+                    unblockedIDs.insert(target.blockedID)
                     blockedUsers.removeAll { $0.blockedID == target.blockedID }
                     pageCache?.forgetSharedContent()
                     Task { await timelineStore.refreshWithCurrentFilter() }
@@ -151,10 +154,11 @@ struct BlockListView: View {
     private func load() async {
         guard let familyID = familyStore.myFamily?.id else { return }
         loadState = .submitting
+        unblockedIDs = []
         do {
             let generation = pageCache?.generation
             let fetched = try await safetyAPIClient.listBlockedUsers(familyID: familyID)
-            blockedUsers = fetched
+            blockedUsers = fetched.filter { !unblockedIDs.contains($0.blockedID) }
             pageCache?.write(ifCurrent: generation) { $0.blockedUsers = fetched }
             loadState = .success
         } catch {
