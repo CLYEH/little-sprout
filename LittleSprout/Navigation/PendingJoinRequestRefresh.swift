@@ -4,6 +4,7 @@ import SwiftUI
 ///
 /// 進入主畫面、回到前景、切換分頁時各查一次，停在前景時每分鐘再查一次；進背景就停。非管理者查到的一律是空清單
 /// （`list_join_requests` 只回自己是 owner 的家庭），所以不必先等角色查回來才決定要不要查。
+/// 清單刻意不放進 `PageCache`：提示寧可晚一拍出現，也不能拿舊資料說還有人在等。
 struct PendingJoinRequestRefresh: ViewModifier {
     let familyStore: FamilyStore
     let selection: AppSection
