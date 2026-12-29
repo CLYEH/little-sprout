@@ -45,6 +45,16 @@
   入口，密碼帳號只由 admin API 建立）。所有表與 RPC 的權限判斷
   一律吃 `auth.uid()`（登入後的 JWT `sub`），未登入呼叫任何一支表或 RPC 都會被 RLS／
   RPC 內部檢查擋下（`42501`）。
+- 綁定其他登入方式（LS-729，設定 › 帳號 › 登入方式）：Apple＝`linkIdentityWithIdToken`、Google＝
+  `getLinkIdentityURL`＋同一個 redirect URL、解除＝`unlinkIdentity`、加上 Email＝`update(user:)`
+  ＋`verifyOTP(type: .emailChange)`。綁定後 `auth.uid()` 不變。
+  - Apple／Google 已屬於某個帳號時回 `identity_already_exists`（「別的帳號」與「就是目前帳號」同一個碼，
+    client 重讀 identities 分辨）：拒絕，不合併帳號。要加的 Email 已屬於別的帳號回 `email_exists`。
+  - 只剩一筆 identity 時後端拒絕解除（`single_identity_not_deletable`）。解除可能把帳號的主要 Email 換成
+    剩下那筆的 Email，原本的 Email 就不能再收驗證碼登入。
+  - Auth 設定要求：`enable_manual_linking = true`、`double_confirm_changes = false`、`email_change` 信件樣板
+    顯示 `{{ .Token }}`。本機在 `supabase/config.toml`；**正式站另外設定，三項都到位才能發佈這個畫面**，
+    否則綁定會失敗、加上 Email 收不到驗證碼。
 - **沒有 `anon` 角色的資料存取**：`anon` 對 16＋1 張表與全部 12 支 RPC 都沒有任何權限
   （逐表逐支 revoke，見 `supabase/migrations/20260822120000_init_schema.sql` 檔尾與
   `supabase/tests/60_default_privileges.sql`）。App 內任何畫面都必須先完成登入才能打

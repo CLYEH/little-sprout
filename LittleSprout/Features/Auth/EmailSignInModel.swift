@@ -7,7 +7,7 @@ import Observation
 @MainActor
 @Observable
 final class EmailSignInModel {
-    private let authStore: AuthStore
+    private let flow: EmailCodeFlow
 
     private(set) var email: String = ""
     private(set) var isSending = false
@@ -20,8 +20,12 @@ final class EmailSignInModel {
     /// `onCodeSent`，讓寄碼與 verify 拿到同一個字串。
     private(set) var lastSentEmail: String?
 
-    init(authStore: AuthStore) {
-        self.authStore = authStore
+    init(flow: EmailCodeFlow) {
+        self.flow = flow
+    }
+
+    convenience init(authStore: AuthStore) {
+        self.init(flow: .signIn(authStore))
     }
 
     /// LS-156：貼上帶前後空白／換行的 email 時，`EmailFormat.isValid` 可能放行未 trim 的
@@ -49,11 +53,11 @@ final class EmailSignInModel {
         isSending = true
         defer { isSending = false }
         do {
-            try await authStore.sendEmailOTP(email: sending)
+            try await flow.send(sending)
             lastSentEmail = sending
             return true
         } catch {
-            errorMessage = AppError.map(error).userFacingMessage
+            errorMessage = flow.sendErrorMessage(AppError.map(error))
             return false
         }
     }

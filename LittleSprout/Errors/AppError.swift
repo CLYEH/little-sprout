@@ -31,6 +31,17 @@ enum AppError: Error, Equatable {
     case server(message: String, code: String?)
     case appleSignInFailed(code: Int)
 
+    /// 後端原始錯誤碼；`network`／`appleSignInFailed` 沒有。
+    var code: String? {
+        switch self {
+        case .validationRetryable(_, let code), .retryableSystem(_, let code),
+             .rejected(_, let code), .server(_, let code):
+            return code
+        case .network, .appleSignInFailed:
+            return nil
+        }
+    }
+
     /// 給使用者看的通用文案，不含任何後端細節。呼叫端要更精確的文案時可以另外依 `code` 分流，
     /// 這裡只保證「不會把後端的技術訊息洩漏到 UI」這個底線。
     var userFacingMessage: String {
