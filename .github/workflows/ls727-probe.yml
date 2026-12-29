@@ -1,0 +1,88 @@
+# 暫時：LS-727 在 iPhone SE／iPad 上看畫面。開 PR 前移除。
+name: LS-727 probe
+on:
+  push:
+    branches: [feature/LS-727-pending-join-indicator]
+concurrency:
+  group: ls727-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: probe-${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [p17, se, ipad]
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          set +e
+          sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' < .xcode-version).app/Contents/Developer"
+          cat >> LittleSproutUITests/PendingJoinRequestUITests.swift <<'S'
+          extension PendingJoinRequestUITests {
+              private func shot(_ name: String) {
+                  Thread.sleep(forTimeInterval: 1.5)
+                  let image = XCUIScreen.main.screenshot().image
+                  let size = CGSize(width: image.size.width, height: image.size.height)
+                  let format = UIGraphicsImageRendererFormat()
+                  format.scale = 1.5
+                  let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.6) { _ in
+                      image.draw(in: CGRect(origin: .zero, size: size))
+                  }
+                  let text = Array(data.base64EncodedString())
+                  for (index, start) in stride(from: 0, to: text.count, by: 3000).enumerated() {
+                      print("SHOT \(name) \(String(format: "%04d", index)) \(String(text[start..<min(start + 3000, text.count)]))")
+                  }
+              }
+              func testProbeShots() {
+                  let tag = ProcessInfo.processInfo.environment["PROBE_TAG"] ?? "x"
+                  let pad = UIDevice.current.userInterfaceIdiom == .pad
+                  if pad { XCUIDevice.shared.orientation = .landscapeLeft }
+                  for size in ["L", "AccessibilityXXXL"] {
+                      let app = TapTargetMeasurement.launch(
+                          pad ? .sectionSplitView : .sectionTabView, contentSizeCategory: "UICTContentSizeCategory" + size,
+                          extraLaunchArguments: ["-LSPendingJoinRequests", "2"])
+                      Thread.sleep(forTimeInterval: 4)
+                      shot("\(tag)-\(size)-1home")
+                      if pad {
+                          app.staticTexts["設定"].firstMatch.tap()
+                          shot("\(tag)-\(size)-2settings")
+                          app.buttons.matching(NSPredicate(format: "label BEGINSWITH '家庭'")).firstMatch.tap()
+                          print("PROBE", app.debugDescription.split(separator: "\n").filter { $0.contains("等你核准") || $0.contains("設定") })
+                      } else {
+                          app.buttons["設定"].tap()
+                      }
+                      let row = app.buttons[QAAccessibilityID.settingsInviteRow]
+                      for _ in 0..<6 where !row.isHittable { app.swipeUp(velocity: .slow) }
+                      shot("\(tag)-\(size)-3row")
+                      row.tap()
+                      shot("\(tag)-\(size)-4invite")
+                  }
+              }
+          }
+          S
+          rt=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and "iOS" in r["identifier"]][-1])')
+          D=com.apple.CoreSimulator.SimDeviceType
+          U=LittleSproutUITests/PendingJoinRequestUITests
+          only=(-only-testing:$U)
+          case "$DEVICE" in
+            p17) type=$D.iPhone-17-Pro; only+=(-only-testing:LittleSproutTests/PendingJoinRequestsFreshnessTests -only-testing:LittleSproutTests/FamilyStoreJoinRequestsTests -only-testing:LittleSproutUITests/SectionTabBarTests -only-testing:LittleSproutUITests/SettingsViewTests) ;;
+            se) type=$D.iPhone-SE-3rd-generation ;;
+            ipad) type=$(xcrun simctl list devicetypes | grep -oE "$D"'\.iPad-Air-11[^)]*' | head -1); only=(-only-testing:$U/testProbeShots -only-testing:LittleSproutUITests/SettingsViewIPadTests) ;;
+          esac
+          echo "device $type runtime $rt"
+          dev=$(xcrun simctl create "$DEVICE" "$type" "$rt") || exit 1
+          xcrun simctl boot "$dev"
+          xcodebuild build-for-testing -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd > b.log 2>&1 || { grep -E "error:" b.log | sort -u | head -40; tail -5 b.log; exit 1; }
+          grep -E "warning:.*(CountBadge|PendingJoin|SectionTabBar)" b.log | sort -u
+          t() { TEST_RUNNER_PROBE_TAG=$1; export TEST_RUNNER_PROBE_TAG; shift; xcrun simctl bootstatus "$dev" -b >/dev/null
+            xcodebuild test-without-building -scheme LittleSprout -destination "platform=iOS Simulator,id=$dev" -derivedDataPath dd -parallel-testing-enabled NO "$@" > t.log 2>&1; rc=$?
+            grep -E "PROBE|SHOT|error: -|error:.*(test|XCT)|Test Case .*(passed|failed|skipped)" t.log; echo "=== rc=$rc"; return $rc; }
+          t "$DEVICE-light" "${only[@]}"; a=$?
+          xcrun simctl ui "$dev" appearance dark; t "$DEVICE-dark" -only-testing:$U/testProbeShots
+          exit $a
