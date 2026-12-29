@@ -54,7 +54,7 @@ final class DiaryDetailVideoUITests: XCTestCase {
 
         videoTile.tap()
         commentPoint.tap()
-        XCTAssertFalse(
+        XCTAssertFalse( // uitest-wait-ok: 反向斷言，影片準備的 3 秒內不得出現
             app.staticTexts["「LS-712 comment」"].waitForExistence(timeout: 2), "影片準備中不該開出留言的操作表"
         )
 
