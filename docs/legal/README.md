@@ -1,6 +1,6 @@
 # docs/legal — 法務文件（LS-132）
 
-> **正文 v1.0.1 已於 2026-10-09 生效**（v1.0.0 於 2026-09-12 生效；1.0.1 僅網域與信箱改 `sproutday.app`，LS-436）（`privacy-policy.md`／`terms-of-service.md`／`eula-addendum.md`）。本 README 為法務文本的編輯來源與維護說明，是內部作業文件，不對外發佈（見 `docs/_config.yml` exclude；LS-132 merge-review R1 B1）。
+> **正文 v1.0.1 已於 2026-10-09 生效**（v1.0.0 於 2026-09-12 生效；1.0.1 僅網域與信箱改 `sproutday.app`，LS-436）（`privacy-policy.md`／`terms-of-service.md`／`eula-addendum.md`）。本 README 為法務文本的編輯來源與維護說明，是內部作業文件，不對外發佈（網站只輸出 `site/build.mjs` 列出的頁面；LS-132 merge-review R1 B1、LS-728）。
 >
 > **修訂法務文本時須逐條核對下方「文本中承諾、但程式尚未落地的項目」對齊表**——表列項目若尚未上線，對應正文必須先改寫，否則是對使用者的不實陳述、也可能被 App Review 退件。**正文內不放 HTML 註解錨點**（merge-review R2 實測 `AttributedString(markdown:)` 會把 `<!-- -->` 原樣顯示為文字），待落地標記只在本表，以段落編號定位。正文括號內若出現票號（例如「（LS-153，待落地）」），是功能尚未上線的暫時標記，該功能上線後須立即移除——不變式（正文定稿後任何時候都應成立，不只是生效前）：`grep -n 'LS-[0-9]' docs/legal/privacy-policy.md docs/legal/terms-of-service.md docs/legal/eula-addendum.md` 應為空。
 
@@ -67,7 +67,7 @@
 - [ ] 附錄 A 的 App Privacy 標籤勾選與 App Store Connect 實際勾選一致（LS-147）
 - [ ] Info.plist 用途字串（LS-145）與隱私 §10「不允許存取照片圖庫」的描述一致
 
-## 公開網址方案（現況：採案 A，Pages 已啟用並綁定 `sproutday.app`）
+## 公開網址方案（現況：LS-728 起改放 Cloudflare，見文末；以下 GitHub Pages 三案只留作紀錄）
 
 App Store Connect 的「隱私權政策 URL」與「支援 URL」都必須是公開可開的網址（PLAN §9-B）。三案：
 
@@ -93,7 +93,7 @@ App Store Connect 的「隱私權政策 URL」與「支援 URL」都必須是公
 
 ### 自有網域（`[[SUPPORT_URL]]` 的最終形狀）
 
-三案都可再掛自有網域：Settings → Pages → Custom domain 填自訂網域（本專案已選定 `sproutday.app`，見 `docs/CNAME`），DNS 端子網域用 CNAME 指到 `<owner>.github.io`、apex 用 A/ALIAS 記錄；**先在 GitHub 設定 custom domain 再改 DNS**，避免子網域被他人接管（docs.github.com「Managing a custom domain」）。
+三案都可再掛自有網域：Settings → Pages → Custom domain 填自訂網域（本專案已選定 `sproutday.app`），DNS 端子網域用 CNAME 指到 `<owner>.github.io`、apex 用 A/ALIAS 記錄；**先在 GitHub 設定 custom domain 再改 DNS**，避免子網域被他人接管（docs.github.com「Managing a custom domain」）。
 
 ### 建議
 
@@ -148,9 +148,11 @@ LS-133 票文已定：「SwiftUI 以 bundled markdown 渲染（`AttributedString
 - GitHub Pages 自訂網域：https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site
 - 專案內部：`docs/PLAN.md` §3、§5、§9、§10；`docs/API.md` §2–§4；`supabase/migrations/20260822120000_init_schema.sql`；`LittleSprout/Features/Auth/WelcomeView.swift:251-262`；`LittleSprout/Services/Diary/PickedItemLoader.swift`
 
-## 網域、邀請落地頁與 Universal Links（LS-436）
+## 網域、邀請頁與 Universal Links（LS-436；LS-728 改放 Cloudflare）
 
-- 網域 `sproutday.app`（`docs/CNAME`）；DNS 記錄與 Pages 設定步驟見 LS-436 票 comment／handoff。
-- `docs/index.md`（首頁，LS-501）：`https://sproutday.app/` 最小落地頁，連到隱私權政策／使用條款／法務索引／邀請說明；下載區為佔位，**上架後補連結**（LS-8）。此前 `docs/` 無 index，首頁會落到 404.html。
-- `docs/invite/index.md`：非 App 使用者點開 `https://sproutday.app/invite/<code>` 的落地頁；`docs/404.html` 把 `/invite/<code>`（Pages 無此靜態路徑）轉到 `/invite/?code=<code>`。App Store 連結為佔位，**上架後補**（LS-8）。
-- `docs/.well-known/apple-app-site-association`：`appIDs` 已於 LS-460 填入 Team ID VWBQ67Y2L6（`VWBQ67Y2L6.com.clyeh.sproutday`）；Associated Domains entitlement（`applinks:sproutday.app`）已於 LS-461 加入（`LittleSprout/LittleSprout.entitlements`）。`docs/_config.yml` 以 `include: [.well-known]` 讓 Jekyll 發佈該目錄（不用 `.nojekyll`，否則 md 不再轉 HTML）。
+- `https://sproutday.app` 的原始檔在 `site/`，是只有靜態檔的 Cloudflare Worker（`sproutday-site`）。Cloudflare 連著本 repo：`main` 一更新就在 `site/` 跑 `npm run build` 與 `npx wrangler deploy`。
+- 隱私權政策與使用條款由 `site/build.mjs` 直接讀本目錄的兩份 md（和 App 內顯示的同一份），網址不變。網站只輸出 `build.mjs` 列出的頁面，`docs/` 其他文件不公開。
+- `https://sproutday.app/invite/<code>` 由 `site/public/_redirects` 對到 `site/pages/invite.html`，網址不變，邀請碼只在瀏覽器裡處理。
+- **上架或開放 TestFlight 公開連結後**，把網址填進 `site/app-links.json`，邀請頁與首頁會自己換成下載按鈕。
+- `site/public/.well-known/apple-app-site-association` 讓 iOS 用 App 打開 `/invite/*`（Team ID `VWBQ67Y2L6`）；App 端是 `applinks:sproutday.app`（LS-461）。
+- 本機看：`cd site && npm ci && npm run dev`。
