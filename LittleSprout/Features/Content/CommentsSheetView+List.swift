@@ -7,7 +7,8 @@ extension CommentsSheetView {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppSpacing.section) {
-                    if store.hasEarlier {
+                    if case .failure(let error) = store.initialLoadState { refreshFailureRow(error) }
+                    if store.hasEarlier, store.initialLoadState == .success {
                         loadEarlierButton
                     }
                     ForEach(store.comments) { comment in
@@ -15,13 +16,30 @@ extension CommentsSheetView {
                     }
                 }
             }
-            .task(id: store.initialLoadState) {
-                guard store.initialLoadState == .success else { return }
+            // 首次出現與最後一則換人時（LS-725：重抓沒有新留言就不動使用者的捲動位置）。
+            .task(id: store.comments.last?.id) {
                 scrollToBottom(proxy)
             }
             .onChange(of: draftSendSucceededTick) {
                 scrollToBottom(proxy)
             }
+        }
+    }
+
+    /// LS-725：畫面上是上次的留言，重抓失敗要說。
+    private func refreshFailureRow(_ error: AppError) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(error.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+            Button {
+                Task { await store.loadInitial() }
+            } label: {
+                Text("重試")
+                    .appFont(.note, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
+                    .frame(minWidth: 48, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier(QAAccessibilityID.commentRetryButton)
         }
     }
 

@@ -24,6 +24,7 @@ struct FoodFamilyPhotoPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.pageCache) private var pageCache
     @State private var photos: [FamilyPhoto]?
     @State private var loadError: AppError?
     @State private var urls: [String: URL] = [:]
@@ -58,6 +59,10 @@ struct FoodFamilyPhotoPickerSheet: View {
         .background(Color.lsSurface)
         .presentationDetents([.large])
         .presentationDragIndicator(.hidden)
+        .onAppear {
+            guard photos == nil, let cached = pageCache?.familyPhotos[childID] else { return }
+            (photos, urls) = (cached.photos, cached.urls)
+        }
         .task { await load() }
     }
 
@@ -97,7 +102,13 @@ struct FoodFamilyPhotoPickerSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                grid(FamilyPhotoSections.make(photos: photos, recordDate: recordDate))
+                VStack(spacing: AppSpacing.item) {
+                    // LS-725：畫面上是上次的照片，重抓失敗要說。
+                    if let loadError {
+                        Text(loadError.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                    }
+                    grid(FamilyPhotoSections.make(photos: photos, recordDate: recordDate))
+                }
             }
         } else if let loadError {
             VStack(spacing: AppSpacing.item) {
@@ -222,11 +233,15 @@ struct FoodFamilyPhotoPickerSheet: View {
     /// 清單一次讀、簽名 URL 一次批次取（不逐張 await）。
     private func load() async {
         loadError = nil
+        let generation = pageCache?.generation
         do {
             let loaded = try await apiClient.listFamilyPhotos(childID: childID)
             let signed = try await apiClient.signedURLs(forStoragePaths: loaded.map(\.displayPath))
             urls = signed
             photos = loaded
+            pageCache?.write(ifCurrent: generation) {
+                $0.familyPhotos[childID] = FamilyPhotosSnapshot(photos: loaded, urls: signed)
+            }
         } catch {
             loadError = AppError.map(error)
         }

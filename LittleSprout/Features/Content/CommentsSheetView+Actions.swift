@@ -116,7 +116,20 @@ extension CommentsSheetView {
     /// 作者，不是這個 sheet 掛的內容本身，留在原地繼續看其他留言才合理。
     func memberBlocked() {
         pageCache?.forgetSharedContent()
-        Task { await store.loadInitial() }
+        cacheGeneration = pageCache?.generation
+        Task { await store.reloadFromScratch() }
+    }
+
+    // MARK: - LS-725：再次開啟先顯示上次的留言
+
+    func restoreFromCache() {
+        cacheGeneration = pageCache?.generation
+        if let snapshot = pageCache?.comments[targetKey] { store.restore(snapshot) }
+    }
+
+    func rememberComments() {
+        guard let snapshot = store.snapshot else { return }
+        pageCache?.write(ifCurrent: cacheGeneration) { $0.comments[targetKey] = snapshot }
     }
 }
 

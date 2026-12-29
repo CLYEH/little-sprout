@@ -17,6 +17,14 @@ final class PageCache {
     private(set) var foodPhotoURLs: [UUID: URL] = [:]
     private(set) var foodAuthorNames: [UUID: String] = [:]
 
+    /// 以下經 `write(ifCurrent:_:)` 寫入。留言與按讚名單的鍵同 `TimelineEntry.id(kind:refId:)`。
+    var comments: [String: CommentsSnapshot] = [:]
+    var reactors: [String: [ReactorRow]] = [:]
+    var blockedUsers: [BlockedUserRecord]?
+    var reports: [ReportCardItem]?
+    /// 寶貝 id → 飲食記錄可挑的家庭照片。
+    var familyPhotos: [UUID: FamilyPhotosSnapshot] = [:]
+
     private var owner: String?
     /// 每次清空就遞增。頁面打開時記下、寫回時帶著：清空之前打開的頁面不能把舊內容放回來。
     private(set) var generation = 0
@@ -64,6 +72,10 @@ final class PageCache {
         if generation == self.generation { diaryPhotos[diaryID] = photos }
     }
 
+    func write(ifCurrent generation: Int?, _ change: (PageCache) -> Void) {
+        if generation == self.generation { change(self) }
+    }
+
     func rememberFoodRecord(photo: FoodRecordDetailPhotoState, authorName: String?, of record: ChildFoodRecord) {
         if let mediaID = record.mediaID {
             if case .loaded(let url) = photo {
@@ -75,11 +87,16 @@ final class PageCache {
         if let authorID = record.authorID { foodAuthorNames[authorID] = authorName }
     }
 
-    /// 封鎖／解除封鎖之後看得到的內容變了——相簿與日記不能先閃出封鎖前的照片。
+    /// 封鎖／解除封鎖之後看得到的內容變了——不能先閃出封鎖前的照片、留言與名單。
     func forgetSharedContent() {
         generation += 1
         albumPhotos = [:]
         diaryPhotos = [:]
+        comments = [:]
+        reactors = [:]
+        blockedUsers = nil
+        reports = nil
+        familyPhotos = [:]
     }
 
     func removeAll() {
@@ -89,6 +106,11 @@ final class PageCache {
         foodAuthorNames = [:]
         forgetSharedContent()
     }
+}
+
+struct FamilyPhotosSnapshot {
+    let photos: [FamilyPhoto]
+    let urls: [String: URL]
 }
 
 extension EnvironmentValues {

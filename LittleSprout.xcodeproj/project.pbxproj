@@ -377,6 +377,7 @@
 		807A732C47F2294FA3A3CA7C /* EULAConsentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF78305F7D375B0D04B208D8 /* EULAConsentUITests.swift */; };
 		80D6BF1BA0A117A6816E869D /* UploadQueueStore+Resume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A485EAC5865B392F68ECF50 /* UploadQueueStore+Resume.swift */; };
 		80DFE216F88F7143FC4E0E73 /* TapTargetGateHarness+UploadQueueEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50246B0B11D81824183EEC29 /* TapTargetGateHarness+UploadQueueEntry.swift */; };
+		813F6A219D9E3AE5EF0A3C10 /* CommentsStoreReopenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 006AF752B96A7C18F38D0687 /* CommentsStoreReopenTests.swift */; };
 		81B2857C31EDE3F9535B1C5A /* Import05FillBabiesButtonContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D473DE3138F83DFC456719 /* Import05FillBabiesButtonContrastTests.swift */; };
 		820A2BB33CFAAF811A730B05 /* DeleteAccountFlowView+FinalConfirm.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0BE694592A794309EA4A89C /* DeleteAccountFlowView+FinalConfirm.swift */; };
 		8305F04B569996859D2C9862 /* GrowthInitialLoadingStateRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5EDB155A72F057F906BF04 /* GrowthInitialLoadingStateRegressionTests.swift */; };
@@ -722,6 +723,7 @@
 
 /* Begin PBXFileReference section */
 		00431FCAC56E01318E03FCFD /* UploadQueueSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadQueueSheetView.swift; sourceTree = "<group>"; };
+		006AF752B96A7C18F38D0687 /* CommentsStoreReopenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentsStoreReopenTests.swift; sourceTree = "<group>"; };
 		00DD2838106A56B026EE518E /* GrowthRecordDeleteConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthRecordDeleteConfirmationSheet.swift; sourceTree = "<group>"; };
 		01518BAA679CF14F5113257E /* LegalMarkdownDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalMarkdownDocumentTests.swift; sourceTree = "<group>"; };
 		01558ECBC40A011F8694B92F /* FoodRecordSheet+Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FoodRecordSheet+Actions.swift"; sourceTree = "<group>"; };
@@ -1778,6 +1780,7 @@
 				11042C3303B03B569497C31D /* CommentRowActionsTests.swift */,
 				90C0E7B83A1C6FD1BC4C91E8 /* CommentsErrorPresentationTests.swift */,
 				1981756D86ABF790E3BFF5E6 /* CommentsSheetViewTests.swift */,
+				006AF752B96A7C18F38D0687 /* CommentsStoreReopenTests.swift */,
 				A711F7DFF4A82BB7D08AF553 /* CommentsStoreTests.swift */,
 				98F91F255268FEE8F549166E /* ContentActionsTests.swift */,
 				AF7DBEF2E911E54BAE123A7B /* CreateChildViewBirthdayLabelTests.swift */,
@@ -3162,6 +3165,7 @@
 				3CB1682578BB0630201FB19E /* CommentRowActionsTests.swift in Sources */,
 				9670031C54D8DA374904EAE2 /* CommentsErrorPresentationTests.swift in Sources */,
 				5BAE0E7538E191695ADFEA49 /* CommentsSheetViewTests.swift in Sources */,
+				813F6A219D9E3AE5EF0A3C10 /* CommentsStoreReopenTests.swift in Sources */,
 				1CBA80A960EAA16E708E4F9F /* CommentsStoreTests.swift in Sources */,
 				D7ED98C0BB0F1AA10D10D890 /* ContentActionsTests.swift in Sources */,
 				317BD5FBE300AA30B61FAE06 /* CreateChildViewBirthdayLabelTests.swift in Sources */,

@@ -13,6 +13,11 @@ enum CommentsOperationState: Equatable {
     var isSubmitting: Bool { self == .submitting }
 }
 
+struct CommentsSnapshot: Equatable {
+    let comments: [CommentRecord]
+    let hasEarlier: Bool
+}
+
 /// 留言 sheet（LS-218，依 LS-177 稿 `FiBvh` 等七板）的 `@Observable` 狀態管理——單一 target
 /// （一則日記／相簿／照片）的留言分頁、樂觀送出、Owner 移除／作者刪除後的本地同步。
 ///
@@ -26,6 +31,9 @@ enum CommentsOperationState: Equatable {
 /// 閱讀直覺，也讓「送出後捲到底」等於捲到最新一則。「載入更早的留言」（票文範圍 2）帶上目前
 /// `comments.first`（畫面上最舊那一則）的 `(createdAt, id)` 當游標，拿到的下一批同樣反轉後
 /// **插到最前面**。
+///
+/// **LS-725**：再次開啟時 `restore(_:)` 先放上次的最新一頁，`loadInitial()` 再換成最新的。清單在重抓期間就看得到，
+/// 使用者可能同時送出或刪除，所以換掉清單時要併入這些改動（`sendingIDs`／`sentIDs`／`removedIDs`）。
 @MainActor
 @Observable
 final class CommentsStore {
@@ -47,6 +55,14 @@ final class CommentsStore {
     /// `TimelineStore.hasMorePages` 既有慣例（`pointers.count == Self.pageSize`）。
     private(set) var hasEarlier = true
     private(set) var sendState: CommentsOperationState = .idle
+    /// 有清單可顯示（上次的，或已載入的；可能是空的）——畫面據此決定要不要畫骨架。
+    private(set) var hasContent = false
+    /// 這次開啟已成功載入過。
+    private(set) var hasLoaded = false
+    private var sendingIDs: Set<UUID> = []
+    /// 這一輪重抓開始之後送出成功的留言，伺服器回應可能還沒有它們。
+    private var sentIDs: Set<UUID> = []
+    private var removedIDs: Set<UUID> = []
 
     /// merge-review R1 m2：`loadEarlier()`（載入更早的留言）與 `loadInitial()`（封鎖成功／
     /// 重試按鈕觸發，見 `CommentsSheetView+Actions.swift`／`+States.swift`）沒有世代守門時，
@@ -98,19 +114,51 @@ final class CommentsStore {
     /// `true` 時這個值維持 `nil`，互動列既有數字（LS-243 起是 `get_family_timeline` 回傳的
     /// 真正 `comment_count`，不再是 LS-216 當時尚無總數來源時的預設 0）保持不動，不用這裡
     /// 「至少這麼多」的下界覆寫掉一個已經更精確的值。
-    var knownExactCount: Int? { hasEarlier ? nil : comments.count }
+    /// LS-725：只有上次的清單、還沒重抓成功時也不算確定。
+    var knownExactCount: Int? { hasEarlier || !hasLoaded ? nil : comments.count }
+
+    /// 給下次開啟用的最新一頁；還沒載入成功過就沒有。
+    var snapshot: CommentsSnapshot? {
+        guard hasLoaded else { return nil }
+        let confirmed = comments.filter { !sendingIDs.contains($0.id) }
+        return CommentsSnapshot(
+            comments: Array(confirmed.suffix(Self.pageSize)), hasEarlier: hasEarlier || confirmed.count > Self.pageSize
+        )
+    }
+
+    func restore(_ snapshot: CommentsSnapshot) {
+        guard initialLoadState == .idle, !hasContent else { return }
+        comments = snapshot.comments
+        hasEarlier = snapshot.hasEarlier
+        hasContent = true
+    }
+
+    /// 封鎖成員之後：舊清單可能有對方的留言，先清掉再重抓。
+    func reloadFromScratch() async {
+        comments.removeAll { !sendingIDs.contains($0.id) }
+        hasContent = false
+        hasLoaded = false
+        hasEarlier = true
+        await loadInitial()
+    }
 
     func loadInitial() async {
         generation += 1
         let myGeneration = generation
         initialLoadState = .submitting
+        sentIDs = []
         do {
             let page = try await apiClient.listComments(
                 familyID: familyID, targetType: targetType, targetID: targetID, cursor: nil, limit: Self.pageSize
             )
             guard myGeneration == generation else { return }
-            comments = page.reversed()
+            let pageIDs = Set(page.map(\.id))
+            let localIDs = sendingIDs.union(sentIDs).subtracting(pageIDs)
+            comments = page.reversed().filter { !removedIDs.contains($0.id) }
+                + comments.filter { localIDs.contains($0.id) }
             hasEarlier = page.count == Self.pageSize
+            hasContent = true
+            hasLoaded = true
             initialLoadState = .success
         } catch {
             guard myGeneration == generation else { return }
@@ -121,6 +169,8 @@ final class CommentsStore {
     /// 「載入更早的留言」——`comments.first` 是目前畫面上最舊的一則，拿它的 `(createdAt, id)`
     /// 當下一批的游標（同 `list_comments` 的 keyset 規則：兩個游標參數要嘛都給、要嘛都不給）。
     func loadEarlier() async {
+        // 重抓中不接受（LS-725：上次的清單還在畫面上，世代號比對擋不住這個順序，見 `generation`）。
+        guard !initialLoadState.isSubmitting else { return }
         guard hasEarlier, !loadEarlierState.isSubmitting, let oldest = comments.first else { return }
         let myGeneration = generation
         loadEarlierState = .submitting
@@ -178,11 +228,16 @@ final class CommentsStore {
             authorAvatarURL: authorAvatarURL, body: trimmed, createdAt: Date()
         )
         comments.append(optimistic)
+        sendingIDs.insert(optimisticID)
+        defer { sendingIDs.remove(optimisticID) }
         do {
             let newID = try await apiClient.createComment(
                 familyID: familyID, targetType: targetType, targetID: targetID, body: trimmed
             )
-            if let index = comments.firstIndex(where: { $0.id == optimisticID }) {
+            sentIDs.insert(newID)
+            if comments.contains(where: { $0.id == newID }) {
+                comments.removeAll { $0.id == optimisticID } // 重抓的回應已經帶到這一則
+            } else if let index = comments.firstIndex(where: { $0.id == optimisticID }) {
                 comments[index] = CommentRecord(
                     id: newID, authorID: authorID, authorDisplayName: authorDisplayName,
                     authorAvatarURL: authorAvatarURL, body: trimmed, createdAt: optimistic.createdAt
@@ -200,6 +255,8 @@ final class CommentsStore {
     /// Owner 移除／作者刪除成功後——本地立即移除（不等下一次 `loadInitial`），同
     /// `DiaryDetailView+ContentActions.contentRemoved()` 的既有分工。
     func removeLocally(commentID: UUID) {
+        removedIDs.insert(commentID)
+        sentIDs.remove(commentID)
         comments.removeAll { $0.id == commentID }
     }
 
@@ -210,6 +267,8 @@ final class CommentsStore {
         comments = seeded
         initialLoadState = .success
         hasEarlier = false
+        hasContent = true
+        hasLoaded = true
     }
     #endif
 }
