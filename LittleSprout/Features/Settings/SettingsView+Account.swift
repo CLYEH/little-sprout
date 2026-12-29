@@ -7,6 +7,7 @@ import SwiftUI
 extension SettingsView {
     var accountSection: some View {
         SettingsSectionBlock(title: "帳號") {
+            SignInMethodsEntryRow()
             // LS-17 QA1：`SettingsRowView` 的 `.frame(minHeight: 44)` 已經滿足長輩硬約束
             // ≥44pt 點擊目標，不需要再另外加不可見 padding（舊版占位頁的作法，見這支檔案的
             // git 歷史）。

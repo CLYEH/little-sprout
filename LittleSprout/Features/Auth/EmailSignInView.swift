@@ -6,21 +6,25 @@ import SwiftUI
 /// 裝飾、與登入功能無關，本票聚焦「Email OTP 完整流程可用」這條驗收條件，先不做——
 /// 詳見 handoff 未完成欄。
 struct EmailSignInView: View {
-    let authStore: AuthStore
+    private let flow: EmailCodeFlow
     let onCodeSent: (String) -> Void
 
     @State private var model: EmailSignInModel
 
     init(authStore: AuthStore, onCodeSent: @escaping (String) -> Void) {
-        self.authStore = authStore
+        self.init(flow: .signIn(authStore), onCodeSent: onCodeSent)
+    }
+
+    init(flow: EmailCodeFlow, onCodeSent: @escaping (String) -> Void) {
+        self.flow = flow
         self.onCodeSent = onCodeSent
-        _model = State(initialValue: EmailSignInModel(authStore: authStore))
+        _model = State(initialValue: EmailSignInModel(flow: flow))
     }
 
     var body: some View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
-                EntryHeader(title: "用 Email 登入", message: "我們會寄一組 6 位數字的驗證碼到你的信箱，不用記密碼。")
+                EntryHeader(title: flow.title, message: flow.message)
 
                 LabeledTextField(
                     label: "Email 地址",
@@ -37,10 +41,12 @@ struct EmailSignInView: View {
                 )
                 .padding(.top, AppSpacing.section)
 
-                Text("沒有 Apple 帳號，或不方便用 Apple 登入時，用 Email 一樣可以登入。")
-                    .appFont(.body)
-                    .foregroundStyle(Color.lsTextSecondary)
-                    .padding(.top, AppSpacing.block)
+                if let footnote = flow.footnote {
+                    Text(footnote)
+                        .appFont(.body)
+                        .foregroundStyle(Color.lsTextSecondary)
+                        .padding(.top, AppSpacing.block)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, AppSpacing.entryPad)

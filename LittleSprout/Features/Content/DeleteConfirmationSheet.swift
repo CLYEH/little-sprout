@@ -48,6 +48,8 @@ struct DeleteConfirmationSheet: View {
     /// `"trash"` 讓既有兩個呼叫端（`DiaryDeleteConfirmationSheet`／`CommentDeleteConfirmationSheet`）
     /// 完全不用改。
     var confirmIcon: String = "trash"
+    /// LS-729：非 nil 時，取消鈕改用這個字並畫成主要按鈕（解除綁定的「保留」）。
+    var keepLabel: String?
     /// 呼叫實際 RPC；不在這裡處理「成功之後」的畫面收尾（本地移除、pop 上一層…）——那些交給
     /// `onSuccess`，且保證在這個 sheet 自己的 `dismiss()` 之後才呼叫（LS-190 R2 m3，見下）。
     let confirmAction: () async throws -> Void
@@ -135,14 +137,20 @@ struct DeleteConfirmationSheet: View {
         .disabled(isSubmitting)
     }
 
+    @ViewBuilder
     private var cancelButton: some View {
-        Button(action: cancelTapped) {
-            Text("取消")
-                .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsAccent)
-                .frame(maxWidth: .infinity, minHeight: 48)
+        if let keepLabel {
+            PrimaryButton(title: keepLabel, action: cancelTapped)
+                .disabled(isSubmitting)
+        } else {
+            Button(action: cancelTapped) {
+                Text("取消")
+                    .appFont(.body, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .disabled(isSubmitting)
         }
-        .disabled(isSubmitting)
     }
 
     private func errorRow(_ error: AppError) -> some View {

@@ -34,6 +34,8 @@ struct LittleSproutApp: App {
     /// LS-381：記錄詳情的照片簽名／記錄者名稱——同 `foodAPIClient` 以 environment 注入，理由見
     /// `FoodRecordDetailAPIClient.swift`（刻意不併進 `FoodAPIClient`）。
     let foodRecordDetailAPIClient: FoodRecordDetailAPIClient
+    /// LS-729：設定頁「登入方式」——同 `foodAPIClient` 以 environment 注入，免得每一層都多一個參數。
+    let signInMethodsService: SignInMethodsService
     let mediaUploadService: MediaUploadService
     /// LS-193：`SettingsView`→`DeleteAccountFlowView` 用，同 `diaryAPIClient`／
     /// `mediaUploadService` 的既有角色分工（不隨 app 存活的無狀態 client）。
@@ -93,6 +95,7 @@ struct LittleSproutApp: App {
         growthAPIClient = SupabaseGrowthAPIClient(client: client)
         foodAPIClient = SupabaseFoodAPIClient(client: client)
         foodRecordDetailAPIClient = SupabaseFoodRecordDetailAPIClient(client: client)
+        signInMethodsService = SupabaseSignInMethodsService(client: client)
         mediaUploadService = SupabaseMediaUploadService(client: client)
         accountAPIClient = SupabaseAccountAPIClient(client: client)
         _resumer = State(initialValue: PendingAccountDeletionResumer(accountAPIClient: accountAPIClient))
@@ -154,5 +157,6 @@ struct LittleSproutApp: App {
         }
         .environment(\.foodAPIClient, foodAPIClient)
         .environment(\.foodRecordDetailAPIClient, foodRecordDetailAPIClient)
+        .environment(\.signInMethodsService, signInMethodsService)
     }
 }

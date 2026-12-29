@@ -61,6 +61,7 @@ extension TapTargetGateHarness {
                 safetyAPIClient: PreviewSafetyAPIClient(), pushNotificationStore: .preview()
             )
         }
+        .environment(\.signInMethodsService, PreviewSignInMethodsService(methods: .previewLinked))
         .environment(\.horizontalSizeClass, .compact)
     }
 
