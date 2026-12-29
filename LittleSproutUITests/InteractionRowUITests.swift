@@ -11,8 +11,12 @@ final class InteractionRowUITests: XCTestCase {
         for (kind, likeLabel) in [("diary", "喜歡"), ("album", "已喜歡"), ("media", "喜歡")] {
             let likeToggle = element(kind, "likeToggle", in: app)
             reveal(likeToggle, in: app)
+            XCTAssertTrue(likeToggle.waitForHittable(timeout: UITestTimeouts.standard))
             XCTAssertEqual(likeToggle.label, likeLabel, "\(kind) 卡的喜歡狀態")
-            XCTAssertTrue(element(kind, "commentButton", in: app).exists, "\(kind) 卡應該有留言按鈕")
+            XCTAssertTrue(
+                element(kind, "commentButton", in: app).waitForExistence(timeout: UITestTimeouts.standard),
+                "\(kind) 卡應該有留言按鈕"
+            )
         }
     }
 
@@ -39,6 +43,7 @@ final class InteractionRowUITests: XCTestCase {
         let app = launch()
         let albumCount = element("album", "countZone", in: app)
         reveal(albumCount, in: app)
+        XCTAssertTrue(albumCount.waitForHittable(timeout: UITestTimeouts.standard))
         XCTAssertEqual(albumCount.label, "5 位家人喜歡")
         let mediaToggle = element("media", "likeToggle", in: app)
         reveal(mediaToggle, in: app)
