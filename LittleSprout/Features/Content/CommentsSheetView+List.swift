@@ -66,6 +66,9 @@ extension CommentsSheetView {
                             .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier(QAAccessibilityID.commentLoadEarlierButton)
+                    // LS-725：重抓完成前按了也不會載入，畫成停用。
+                    .disabled(store.initialLoadState.isSubmitting)
+                    .opacity(store.initialLoadState.isSubmitting ? 0.5 : 1)
                 }
             }
             Spacer(minLength: 0)

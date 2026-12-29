@@ -126,7 +126,8 @@ final class MediaImageLoaderTests: XCTestCase {
         }
         let old = Task { try await loader.image(for: expired) }
         await gate.waitForWaiters(count: 1)
-        let fresh = Task { try await loader.image(for: Self.photoURL(token: "fresh")) }
+        let freshURL = Self.photoURL(token: "fresh")
+        let fresh = Task { try await loader.image(for: freshURL) }
         try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求先搭上第一個
         await gate.open()
 
@@ -134,6 +135,28 @@ final class MediaImageLoaderTests: XCTestCase {
         XCTAssertEqual(image.cgImage?.width, 8)
         let oldResult = await old.result
         XCTAssertThrowsError(try oldResult.get())
+    }
+
+    /// 搭著別人的下載時快取被清空（登出）：不能再用自己的網址重試、把照片寫回來。
+    func test_joinedDownload_clearedMeanwhile_doesNotRetry() async throws {
+        let gate = AsyncGate()
+        let server = Server(body: Self.png(side: 8), gate: gate)
+        let loader = makeLoader(server)
+        let firstURL = Self.photoURL(token: "1")
+        let secondURL = Self.photoURL(token: "2")
+        let first = Task { try await loader.image(for: firstURL) }
+        await gate.waitForWaiters(count: 1)
+        let second = Task { try await loader.image(for: secondURL) }
+        try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求先搭上第一個
+
+        await loader.claim(owner: "signed-out")
+        await gate.open()
+        _ = await first.result
+        _ = await second.result
+
+        let count = await server.requests.count
+        XCTAssertEqual(count, 1)
+        XCTAssertNil(loader.cachedImage(for: secondURL))
     }
 
     func test_largeImage_isDownscaled() async throws {
