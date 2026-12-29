@@ -33,10 +33,15 @@ final class DiaryDetailVideoUITests: XCTestCase {
 
     /// 影片還在準備時點留言，不會搶著開操作表：影片照樣打開，關掉後「⋯」與留言都還能用。
     func testVideoPreparing_commentTapIgnored_thenEverythingStillOpens() {
-        let app = TapTargetMeasurement.launch(.diaryDetailWithVideo)
+        // 簽名延遲拉到 8 秒（預設 3 秒）：慢機器上兩次點擊隔太久，影片會先打開、測不到東西（LS-268）。
+        // 清單縮圖的簽名也吃同一個延遲，所以等影片格的時間跟著加長。
+        let app = TapTargetMeasurement.launch(
+            .diaryDetailWithVideo, contentSizeCategory: "UICTContentSizeCategoryL",
+            extraLaunchArguments: ["-LSVideoSignDelaySeconds", "8"]
+        )
         TapTargetMeasurement.assertScreenRendered(.diaryDetailWithVideo, in: app)
         let videoTile = app.buttons["影片 0:05，點兩下播放"]
-        XCTAssertTrue(videoTile.waitForHittable(timeout: 10))
+        XCTAssertTrue(videoTile.waitForHittable(timeout: 20))
         let input = app.descendants(matching: .any)[QAAccessibilityID.commentInputField].firstMatch
         input.tap()
         input.typeText("LS-712 comment")
@@ -56,7 +61,7 @@ final class DiaryDetailVideoUITests: XCTestCase {
 
         videoTile.tap()
         commentPoint.tap()
-        XCTAssertFalse( // uitest-wait-ok: 反向斷言，影片準備的 3 秒內不得出現
+        XCTAssertFalse( // uitest-wait-ok: 反向斷言，影片準備的 8 秒內不得出現
             app.staticTexts["「LS-712 comment」"].waitForExistence(timeout: 2), "影片準備中不該開出留言的操作表"
         )
 

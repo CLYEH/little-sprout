@@ -33,7 +33,7 @@ extension DiaryDetailView {
             .frame(minWidth: 48, minHeight: 48)
             .contentShape(Rectangle())
         }
-        .disabled(!isContentActionsReady || isResolvingContentActions)
+        .disabled(!isContentActionsReady || isResolvingContentActions || !preparingVideoIDs.isEmpty)
         .accessibilityLabel("更多操作")
     }
 
@@ -167,10 +167,12 @@ extension DiaryDetailView {
 
 /// `ContentActionsSheet`（05）呈現用的 item——把算好的動作列跟目標綁在一起，`.sheet(item:)`
 /// 需要 `Identifiable`。
+///
+/// 每次開啟都是新的 id：上一次的呈現若被系統丟掉，再按「⋯」才會重新開。
 struct DiaryContentActionsContext: Identifiable {
+    let id = UUID()
     let target: ContentActionTarget
     let actions: [ContentAction]
-    var id: UUID { target.id }
 }
 
 /// `BlockConfirmSheet`（05d）呈現用的 item。
