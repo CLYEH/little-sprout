@@ -44,9 +44,12 @@ final class DiaryDetailVideoUITests: XCTestCase {
         let comment = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "LS-712 comment")).firstMatch
         XCTAssertTrue(comment.waitForExistence(timeout: 10), "送出的留言應該出現在頁面上")
-        app.swipeDown()
+        app.swipeDown() // 收鍵盤
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "鍵盤要先收起")
+        app.swipeUp() // 捲到底，影片和留言同時露出
         XCTAssertTrue(videoTile.waitForHittable(timeout: 10))
         XCTAssertTrue(comment.waitForExistence(timeout: 5))
+        XCTAssertLessThan(comment.frame.maxY, input.frame.minY, "留言要在頁尾留言欄上方，不然點到的是留言欄")
         let commentPoint = comment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
 
         videoTile.tap()

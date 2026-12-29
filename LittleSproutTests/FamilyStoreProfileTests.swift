@@ -238,6 +238,29 @@ final class FamilyStoreProfileTests: XCTestCase {
         XCTAssertEqual(store.avatarSignedURLs[path], second, "快到期要換新網址")
     }
 
+    /// 有人的頭像簽不出來時，只補那一個，其他人的網址不變。
+    func test_refreshAvatarSignedURLsIfStale_fresh_onlySignsMissingPaths() async throws {
+        let store = makeStore()
+        await syncOwner(store)
+        let mine = "\(familyID.uuidString.lowercased())/avatars/\(myID.uuidString.lowercased()).jpg"
+        let profile = makeProfile(avatarURL: mine)
+        let signed = try XCTUnwrap(URL(string: "https://example.com/new"))
+        store.stub.setFetchMyProfileHandler { profile }
+        await store.store.refreshProfile()
+        store.store.avatarURLsSignedAt = Date()
+        store.stub.setSignedAvatarURLsHandler { paths in
+            Dictionary(uniqueKeysWithValues: paths.map { ($0, signed) })
+        }
+
+        await store.store.refreshAvatarSignedURLsIfStale()
+        XCTAssertEqual(store.store.avatarSignedURLs, [mine: signed], "缺的要補上")
+
+        let other = try XCTUnwrap(URL(string: "https://example.com/other"))
+        store.stub.setSignedAvatarURLsHandler { _ in [mine: other] }
+        await store.store.refreshAvatarSignedURLsIfStale()
+        XCTAssertEqual(store.store.avatarSignedURLs[mine], signed, "已經有的不重簽")
+    }
+
     // MARK: - ProfileAvatarPath.isStoragePath
 
     func test_isStoragePath_httpsURL_false() {

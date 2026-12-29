@@ -161,8 +161,12 @@ struct TimelineView: View {
     private func refreshPeople(force: Bool = false) async {
         guard familyStore.myFamily != nil else { return }
         let isFresh = peopleRefreshedAt.map { Date().timeIntervalSince($0) < 45 * 60 } ?? false
-        guard force || !isFresh || familyStore.members.isEmpty else { return }
         await Task {
+            guard force || !isFresh || familyStore.members.isEmpty else {
+                // 名單還新：只補上次沒抓到的自己與頭像。
+                if familyStore.myProfile == nil { await familyStore.refreshProfile() }
+                return await familyStore.refreshAvatarSignedURLsIfStale()
+            }
             async let members = familyStore.refreshMembers()
             if familyStore.myProfile == nil { await familyStore.refreshProfile() }
             _ = await members

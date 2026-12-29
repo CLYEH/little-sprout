@@ -51,9 +51,12 @@ extension DiaryEditorView {
             showsPhotosPicker = true
             return
         }
-        // 按得到按鈕卻還是 true：剛才那次自動開啟被系統丟掉了，先收回再開。
+        // 按得到按鈕卻還是 true：剛才那次自動開啟被系統丟掉了，先收回、隔一輪更新再開。
         showsPhotosPicker = false
-        Task { showsPhotosPicker = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            showsPhotosPicker = true
+        }
     }
 
     private var photosFooter: some View {

@@ -133,10 +133,16 @@ extension FamilyStore {
             .filter(ProfileAvatarPath.isStoragePath)
     }
 
-    /// 網址快到期（45 分鐘以上）或還有人沒簽到才重簽。常進出的畫面用這個：每次都重簽的話，網址一變頭像就會重新下載。
+    /// 網址快到期（45 分鐘以上）才整批重簽；還新的時候只補還沒簽到的人。常進出的畫面用這個：每次都重簽的話，網址一變頭像就會重新下載。
     func refreshAvatarSignedURLsIfStale(now: Date = Date()) async {
         let isFresh = avatarURLsSignedAt.map { now.timeIntervalSince($0) < 45 * 60 } ?? false
-        if isFresh, avatarStoragePaths.allSatisfy({ avatarSignedURLs[$0] != nil }) { return }
-        await refreshAvatarSignedURLs()
+        guard isFresh else { return await refreshAvatarSignedURLs() }
+        let missing = avatarStoragePaths.filter { avatarSignedURLs[$0] == nil }
+        guard !missing.isEmpty else { return }
+        // 只補缺的，不推進世代：同時在跑的整批重簽才是最新的結果。
+        let generation = avatarSignedURLsGeneration
+        let signed = (try? await apiClient.signedAvatarURLs(forPaths: Array(missing))) ?? [:]
+        guard generation == avatarSignedURLsGeneration else { return }
+        avatarSignedURLs.merge(signed) { _, new in new }
     }
 }

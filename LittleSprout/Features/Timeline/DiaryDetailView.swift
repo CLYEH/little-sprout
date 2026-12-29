@@ -246,7 +246,8 @@ struct DiaryDetailView: View {
     /// 重則整個重開播放器（影片從頭播）。簽名失敗（`throw` 或回傳 `nil`）時寫
     /// `videoPrepareError`，讓使用者看得到「點了但沒反應」的原因，不再是純靜默失敗。
     private func playVideo(_ media: MediaContent) {
-        guard !preparingVideoIDs.contains(media.id) else { return }
+        // 左右兩欄時照片在留言頁外面，不受 `isContentPaused` 限制：正在準備別的影片或操作表時，這裡自己擋。
+        guard preparingVideoIDs.isEmpty, !isResolvingContentActions, activeSheet == nil else { return }
         preparingVideoIDs.insert(media.id)
         videoPrepareError = nil
         Task {
