@@ -90,7 +90,8 @@ extension DiaryDetailView {
     /// 被 `disabled` 擋住（同 `DeleteConfirmationSheet.confirmTapped` 的 `guard !isSubmitting`
     /// 既有慣例，這裡用 `disabled` modifier 表達同一件事）。
     func openContentActions() {
-        guard !isResolvingContentActions, let diaryContent, let familyID = familyStore.myFamily?.id,
+        guard !isResolvingContentActions, preparingVideoIDs.isEmpty, let diaryContent,
+              let familyID = familyStore.myFamily?.id,
               let viewerUserID = familyStore.ownerUserID, let viewerRole = childrenStore.myRole else { return }
         isResolvingContentActions = true
         Task {

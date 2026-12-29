@@ -208,7 +208,7 @@ final class FoodFirstTimelineTests: XCTestCase {
     func test_meta_ageAsOfFirstTriedDay() {
         let firstTriedOn = BirthdayFormat.date(fromWireString: "2025-10-20")!
         let text = FeedCardMeta.text(date: firstTriedOn, children: [child], ageAsOf: firstTriedOn, ageTimeZone: .gmt)
-        XCTAssertTrue(text.hasSuffix("・小安・6\u{00A0}個\u{2060}月\u{2060}大"), text)
+        XCTAssertTrue(text.hasSuffix("・小\u{2060}安・6\u{00A0}個\u{2060}月\u{2060}大"), text)
     }
 
     // MARK: - helpers

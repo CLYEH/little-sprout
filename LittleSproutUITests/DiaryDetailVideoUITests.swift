@@ -54,6 +54,9 @@ final class DiaryDetailVideoUITests: XCTestCase {
 
         videoTile.tap()
         commentPoint.tap()
+        XCTAssertFalse(
+            app.staticTexts["「LS-712 comment」"].waitForExistence(timeout: 2), "影片準備中不該開出留言的操作表"
+        )
 
         let closeButton = app.buttons["關閉"]
         XCTAssertTrue(waitForCloseButtonAppearing(closeButton, in: app), "影片應該照樣打開")

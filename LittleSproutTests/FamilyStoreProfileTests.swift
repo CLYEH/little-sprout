@@ -238,27 +238,30 @@ final class FamilyStoreProfileTests: XCTestCase {
         XCTAssertEqual(store.avatarSignedURLs[path], second, "快到期要換新網址")
     }
 
-    /// 有人的頭像簽不出來時，只補那一個，其他人的網址不變。
+    /// 有人的頭像還沒簽到時，只補那一個，其他人的網址不變。
     func test_refreshAvatarSignedURLsIfStale_fresh_onlySignsMissingPaths() async throws {
-        let store = makeStore()
-        await syncOwner(store)
-        let mine = "\(familyID.uuidString.lowercased())/avatars/\(myID.uuidString.lowercased()).jpg"
+        let context = makeStore()
+        let store = context.store
+        await syncOwner(context)
+        let folder = "\(familyID.uuidString.lowercased())/avatars"
+        let mine = "\(folder)/\(myID.uuidString.lowercased()).jpg"
+        let theirs = "\(folder)/\(UUID().uuidString.lowercased()).jpg"
         let profile = makeProfile(avatarURL: mine)
-        let signed = try XCTUnwrap(URL(string: "https://example.com/new"))
-        store.stub.setFetchMyProfileHandler { profile }
-        await store.store.refreshProfile()
-        store.store.avatarURLsSignedAt = Date()
-        store.stub.setSignedAvatarURLsHandler { paths in
-            Dictionary(uniqueKeysWithValues: paths.map { ($0, signed) })
+        let first = try XCTUnwrap(URL(string: "https://example.com/first"))
+        let second = try XCTUnwrap(URL(string: "https://example.com/second"))
+        context.stub.setFetchMyProfileHandler { profile }
+        context.stub.setSignedAvatarURLsHandler { _ in [mine: first] }
+        await store.refreshProfile()
+        store.seedMembersForPreview([
+            FamilyMember(userID: UUID(), role: .member, displayName: "陳志明", avatarURL: theirs)
+        ])
+        context.stub.setSignedAvatarURLsHandler { paths in
+            Dictionary(uniqueKeysWithValues: paths.map { ($0, second) })
         }
 
-        await store.store.refreshAvatarSignedURLsIfStale()
-        XCTAssertEqual(store.store.avatarSignedURLs, [mine: signed], "缺的要補上")
+        await store.refreshAvatarSignedURLsIfStale()
 
-        let other = try XCTUnwrap(URL(string: "https://example.com/other"))
-        store.stub.setSignedAvatarURLsHandler { _ in [mine: other] }
-        await store.store.refreshAvatarSignedURLsIfStale()
-        XCTAssertEqual(store.store.avatarSignedURLs[mine], signed, "已經有的不重簽")
+        XCTAssertEqual(store.avatarSignedURLs, [mine: first, theirs: second], "只補缺的，已有的網址不變")
     }
 
     // MARK: - ProfileAvatarPath.isStoragePath

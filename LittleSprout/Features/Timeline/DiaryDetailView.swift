@@ -41,7 +41,7 @@ struct DiaryDetailView: View {
     /// R2-m1（merge-review `b7ecfbf4`）：`playVideo` 現簽全尺寸 URL 前的 in-flight 去重旗標
     /// ——鍵是 `MediaContent.id`，同一支影片快速連點時第二次以後的 tap 直接忽略，不會對
     /// 同一支影片重複發 `POST /object/sign`（見 `playVideo` 文件註解）。
-    @State private var preparingVideoIDs: Set<UUID> = []
+    @State var preparingVideoIDs: Set<UUID> = []
     /// R2-m1：現簽全尺寸失敗時的行內錯誤——沿用 `photoWallSection` 既有的「附照載入失敗」
     /// 錯誤語彙（icon＋`Text(error.userFacingMessage)`），不是新設計；下次成功播放或再次
     /// 嘗試時清掉，不會一直卡在畫面上。
@@ -247,7 +247,9 @@ struct DiaryDetailView: View {
     /// `videoPrepareError`，讓使用者看得到「點了但沒反應」的原因，不再是純靜默失敗。
     private func playVideo(_ media: MediaContent) {
         // 左右兩欄時照片在留言頁外面，不受 `isContentPaused` 限制：正在準備別的影片或操作表時，這裡自己擋。
-        guard preparingVideoIDs.isEmpty, !isResolvingContentActions, activeSheet == nil else { return }
+        // 只擋操作表：影片的呈現萬一被系統丟掉，`activeSheet` 會停在 `.video`，再點一次要能重開。
+        if case .contentActions = activeSheet { return }
+        guard preparingVideoIDs.isEmpty, !isResolvingContentActions else { return }
         preparingVideoIDs.insert(media.id)
         videoPrepareError = nil
         Task {
