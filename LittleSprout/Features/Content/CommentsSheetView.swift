@@ -159,8 +159,14 @@ struct CommentsSheetView: View {
         // 3600 秒——app 開著超過一小時再開 sheet，快取裡是過期 URL、頭像全退回佔位且
         // `.failure` 重試救不了（重試的是同一個過期 URL）。同 `SettingsView+Profile.swift`
         // `profileSummaryRowWithAvatarRefresh` 的無條件重簽，開 sheet 跑一次。
-        // 整頁模式不重簽：動態頁剛簽過，網址一變頭像就會重新下載。
-        .task { if pageHeader == nil { await familyStore.refreshAvatarSignedURLs() } }
+        // 整頁模式（回憶詳情）常進出，快到期才重簽。
+        .task {
+            if pageHeader == nil {
+                await familyStore.refreshAvatarSignedURLs()
+            } else {
+                await familyStore.refreshAvatarSignedURLsIfStale()
+            }
+        }
         .onChange(of: store.knownExactCount) { _, newValue in
             guard let newValue else { return }
             timelineStore.setCommentCount(newValue, forKey: targetKey)

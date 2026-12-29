@@ -36,6 +36,7 @@ struct TimelineView: View {
     @State private var peopleRefreshedAt: Date?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.foodAPIClient) var foodAPIClient  // LS-383：食物卡目的地用，見 `TimelineView+Food.swift`
 
     /// 家庭與寶貝篩選任一改變都要重新整理時間軸——合成單一 Hashable key，避免家庭
@@ -99,6 +100,10 @@ struct TimelineView: View {
         }
         .overlay(commentsSheetHost)
         .task(id: familyStore.myFamily?.id) { await refreshPeople() }
+        // app 放在背景超過一小時再回來，畫面沒有重新進場，頭像網址卻已過期。
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await refreshPeople() } }
+        }
         .navigationDestination(item: $editorEntry) { entry in
             if let familyID = familyStore.myFamily?.id {
                 DiaryEditorView(

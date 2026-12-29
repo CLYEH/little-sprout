@@ -214,6 +214,30 @@ final class FamilyStoreProfileTests: XCTestCase {
         XCTAssertTrue(query.contains("lsv=1700000000.0"), "應疊加 lsv cache-bust 參數，實際：\(query)")
     }
 
+    // MARK: - refreshAvatarSignedURLsIfStale
+
+    /// 剛簽過不重簽（網址不變、頭像不重新下載）；快到期才換新網址。
+    func test_refreshAvatarSignedURLsIfStale_onlyResignsWhenNearExpiry() async throws {
+        let context = makeStore()
+        let store = context.store
+        await syncOwner(context)
+        let path = "\(familyID.uuidString.lowercased())/avatars/\(myID.uuidString.lowercased()).jpg"
+        let profile = makeProfile(avatarURL: path)
+        context.stub.setFetchMyProfileHandler { profile }
+        let first = try XCTUnwrap(URL(string: "https://example.com/first"))
+        let second = try XCTUnwrap(URL(string: "https://example.com/second"))
+        context.stub.setSignedAvatarURLsHandler { _ in [path: first] }
+        await store.refreshProfile()
+        XCTAssertEqual(store.avatarSignedURLs[path], first)
+        context.stub.setSignedAvatarURLsHandler { _ in [path: second] }
+
+        await store.refreshAvatarSignedURLsIfStale(now: Date().addingTimeInterval(30 * 60))
+        XCTAssertEqual(store.avatarSignedURLs[path], first, "30 分鐘內不重簽")
+
+        await store.refreshAvatarSignedURLsIfStale(now: Date().addingTimeInterval(50 * 60))
+        XCTAssertEqual(store.avatarSignedURLs[path], second, "快到期要換新網址")
+    }
+
     // MARK: - ProfileAvatarPath.isStoragePath
 
     func test_isStoragePath_httpsURL_false() {
