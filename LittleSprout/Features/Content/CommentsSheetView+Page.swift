@@ -87,7 +87,9 @@ extension CommentsSheetView {
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
         .background(Color.lsSurface.ignoresSafeArea(edges: [.bottom, .horizontal]))
-        .overlay(alignment: .top) { Rectangle().fill(Color.lsBorder).frame(height: 1) }
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.lsBorder).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+        }
     }
 
     /// 還沒打字時按「送出」把游標放進留言欄，不做成按不動的灰鈕。

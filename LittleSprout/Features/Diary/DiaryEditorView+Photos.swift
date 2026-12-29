@@ -8,7 +8,8 @@ extension DiaryEditorView {
     var photosSection: some View {
         if store.photos.isEmpty {
             VStack(alignment: .leading, spacing: AppSpacing.label) {
-                SecondaryButton(icon: "photo.badge.plus", title: "加入照片", action: openPhotosPicker)
+                Button(action: openPhotosPicker) { FeedActionLabel(icon: "photo.badge.plus", title: "加入照片") }
+                    .secondaryButtonSurface()
                     .disabled(isAddingDisabled)
                 photoReplies
             }

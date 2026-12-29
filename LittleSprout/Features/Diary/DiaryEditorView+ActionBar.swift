@@ -10,7 +10,9 @@ extension DiaryEditorView {
             .frame(maxWidth: FeedLayout.columnWidth)
             .frame(maxWidth: .infinity)
             .background(Color.lsSurface.ignoresSafeArea(edges: [.bottom, .horizontal]))
-            .overlay(alignment: .top) { Rectangle().fill(Color.lsBorder).frame(height: 1) }
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color.lsBorder).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+            }
     }
 
     var publishControls: some View {
