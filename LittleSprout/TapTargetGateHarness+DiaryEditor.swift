@@ -4,7 +4,7 @@ import UIKit
 
 /// 「加入照片／寫日記」編輯頁的 harness（LS-125；LS-712 起多了有照片的狀態）。
 ///
-/// `LS_DIARY_EDITOR_FIXTURE`：`write`（預設，寫日記、沒照片）／`one`（加入照片、一張）／
+/// `LS_DIARY_EDITOR_FIXTURE`：`write`（預設，寫日記、沒照片）／`photos`（加入照片、還沒選）／`one`（一張）／
 /// `many`（六張、選了一張、有字）。`LS_DIARY_EDITOR_SCHEME=dark` 釘深色。照片是程式畫的漸層，不含真實照片。
 extension TapTargetGateHarness {
     @MainActor

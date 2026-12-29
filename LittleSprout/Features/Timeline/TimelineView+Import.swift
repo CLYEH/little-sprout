@@ -40,7 +40,7 @@ extension TimelineView {
 
     /// LS-328：搬自 `TimelineView.swift`（同檔頭理由，`TimelineView.swift` 已頂 SwiftLint
     /// `file_length` 上限，抽這支騰出空間給批次匯入 `onAppear`／`onDisappear` 兩行）——內容
-    /// 本身未改動。不是 `private`：跨檔案 extension 存取層級，同 `importEntryButton`。
+    /// 本身未改動。不是 `private`：跨檔案 extension 存取層級。
     ///
     /// merge-review R1 m1：`refreshState == .failure` 之前跟「還沒有回憶」共用同一個空狀態
     /// 文案——離線或 RPC 500 會被呈現成「你家還沒有內容」，且沒有重試入口。失敗時改顯示

@@ -132,7 +132,11 @@ enum PickedItemLoader {
         let size = CGSize(width: 1600, height: 1600)
         switch draft.kind {
         case .photo(let data, _):
-            return await UIImage(data: data)?.byPreparingThumbnail(ofSize: size)
+            guard let image = UIImage(data: data) else { return nil }
+            let scale = min(1, size.width / max(image.size.width, image.size.height, 1))
+            return await image.byPreparingThumbnail(
+                ofSize: CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            )
         case .video(let fileURL, _, _):
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: fileURL))
             generator.appliesPreferredTrackTransform = true

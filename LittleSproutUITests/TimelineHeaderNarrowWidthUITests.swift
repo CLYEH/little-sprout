@@ -4,7 +4,7 @@ import XCTest
 /// 不能被壓成一字一行的直排橢圓（iPhone 12 Pro 實機回報過）。
 @MainActor
 final class TimelineHeaderNarrowWidthUITests: XCTestCase {
-    /// `ImportEntryButton`／`createMemoryButton` 的最小點擊區都是 `.frame(minHeight: 48)`
+    /// 三顆按鈕的最小點擊區都是 `.frame(minHeight: 48)`
     /// （見兩者文件註解），單行文字視覺高度落在 30–40pt 之間。上限抓 60pt：遠高於任何單行 pill
     /// 的實際高度，又遠低於文字被壓成多行字（重現的直排壓縮，S／XS 下量到 89–92pt）會撐到的
     /// 高度，中間留足夠餘裕不誤判。

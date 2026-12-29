@@ -23,7 +23,7 @@ struct TimelineView: View {
     @State var selectedChildID: UUID?
     /// 從哪一顆按鈕進編輯器：決定標題、欄位順序、要不要先開相簿選擇器。
     @State private var editorEntry: DiaryEditorEntry?
-    /// LS-315：Header「匯入」鈕觸發，見 `importEntryButton`（`TimelineView+Import.swift`）／
+    /// LS-315：Header「匯入」鈕觸發，見 `startImport()`（`TimelineView+Import.swift`）／
     /// `.importBatchFlow`。不是 `private`——`TimelineView+Import.swift` 需要讀寫，同
     /// `commentsSheetTarget` 既有跨檔案 extension 存取層級理由。
     @State var showsImportBatch = false
@@ -33,6 +33,7 @@ struct TimelineView: View {
     /// `private`：跨檔案 extension 需要 `$commentsSheetTarget`，同 `apiClient` 在
     /// `TimelineStore` 的既有存取層級理由。
     @State var commentsSheetTarget: CommentsSheetTarget?
+    @State private var peopleRefreshedAt: Date?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.foodAPIClient) var foodAPIClient  // LS-383：食物卡目的地用，見 `TimelineView+Food.swift`
@@ -97,13 +98,7 @@ struct TimelineView: View {
             }
         }
         .overlay(commentsSheetHost)
-        // LS-712：卡片與 composer 都要顯示成員的名字與頭像；頭像簽名會過期，每次進場重簽。
-        .task(id: familyStore.myFamily?.id) {
-            async let members = familyStore.refreshMembers()
-            if familyStore.myProfile == nil { await familyStore.refreshProfile() }
-            _ = await members
-            await familyStore.refreshAvatarSignedURLs()
-        }
+        .task(id: familyStore.myFamily?.id) { await refreshPeople() }
         .navigationDestination(item: $editorEntry) { entry in
             if let familyID = familyStore.myFamily?.id {
                 DiaryEditorView(
@@ -148,9 +143,26 @@ struct TimelineView: View {
             }
             .refreshable {
                 guard let familyID = familyStore.myFamily?.id else { return }
+                let people = Task { await refreshPeople(force: true) }
                 await timelineStore.refresh(familyID: familyID, childID: selectedChildID)
+                await people.value
             }
         }
+    }
+
+    /// 卡片與 composer 要顯示成員的名字與頭像。頭像網址一小時過期，快到期或下拉更新時才重抓；
+    /// 每次進場都重簽的話，網址一變頭像就會重新下載。
+    /// 包一層 `Task`：抓到一半離開這一頁不取消，不然詳情頁的作者會一直是「家人」。
+    private func refreshPeople(force: Bool = false) async {
+        guard familyStore.myFamily != nil else { return }
+        let isFresh = peopleRefreshedAt.map { Date().timeIntervalSince($0) < 45 * 60 } ?? false
+        guard force || !isFresh || familyStore.members.isEmpty else { return }
+        await Task {
+            async let members = familyStore.refreshMembers()
+            if familyStore.myProfile == nil { await familyStore.refreshProfile() }
+            _ = await members
+            if familyStore.membersState == .success { peopleRefreshedAt = Date() }
+        }.value
     }
 
     /// 標題固定在上方；輔助使用字級的「匯入舊照片」放不下，移到 composer 卡裡（見 `FeedComposerCard`）。

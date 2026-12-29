@@ -46,6 +46,8 @@ struct CommentsSheetView: View {
     /// （見 `CommentsSheetView+Page.swift`）。參數是「把游標放進留言欄」的動作。
     typealias PageHeader = (_ focusInput: @escaping () -> Void) -> AnyView
     let pageHeader: PageHeader?
+    /// 整頁模式：外面正在等資料開操作表或影片時，內容暫時不接點擊，免得兩張同時想開、其中一張被系統丟掉。
+    let isContentPaused: Bool
     @FocusState var isInputFocused: Bool
 
     @State var store: CommentsStore
@@ -74,7 +76,7 @@ struct CommentsSheetView: View {
     init(
         kind: FeedKind, refId: UUID, familyID: UUID, timelineStore: TimelineStore, familyStore: FamilyStore,
         childrenStore: ChildrenStore, commentAPIClient: CommentAPIClient, safetyAPIClient: SafetyAPIClient,
-        pageHeader: PageHeader? = nil
+        pageHeader: PageHeader? = nil, isContentPaused: Bool = false
     ) {
         self.kind = kind
         self.refId = refId
@@ -84,6 +86,7 @@ struct CommentsSheetView: View {
         self.commentAPIClient = commentAPIClient
         self.safetyAPIClient = safetyAPIClient
         self.pageHeader = pageHeader
+        self.isContentPaused = isContentPaused
         _store = State(initialValue: CommentsStore(
             apiClient: commentAPIClient, familyID: familyID, targetType: kind.rawValue, targetID: refId
         ))
@@ -156,7 +159,8 @@ struct CommentsSheetView: View {
         // 3600 秒——app 開著超過一小時再開 sheet，快取裡是過期 URL、頭像全退回佔位且
         // `.failure` 重試救不了（重試的是同一個過期 URL）。同 `SettingsView+Profile.swift`
         // `profileSummaryRowWithAvatarRefresh` 的無條件重簽，開 sheet 跑一次。
-        .task { await familyStore.refreshAvatarSignedURLs() }
+        // 整頁模式不重簽：動態頁剛簽過，網址一變頭像就會重新下載。
+        .task { if pageHeader == nil { await familyStore.refreshAvatarSignedURLs() } }
         .onChange(of: store.knownExactCount) { _, newValue in
             guard let newValue else { return }
             timelineStore.setCommentCount(newValue, forKey: targetKey)

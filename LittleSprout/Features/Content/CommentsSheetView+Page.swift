@@ -16,6 +16,7 @@ extension CommentsSheetView {
                         .padding(.bottom, AppSpacing.item)
                     Color.clear.frame(height: 1).id(Self.endAnchor).accessibilityHidden(true)
                 }
+                .allowsHitTesting(!isContentPaused)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {

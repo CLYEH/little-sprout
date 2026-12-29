@@ -577,6 +577,7 @@
 		CB19DDFC40D32A565D6E078B /* TapTargetGateScreenName+Sentinel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E1CA72F92999CE2AA46B51 /* TapTargetGateScreenName+Sentinel.swift */; };
 		CB8CF24ABEB5FA5604FB027C /* MasonryPhotoWallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E24DD1C9B8256B87B5B076C /* MasonryPhotoWallView.swift */; };
 		CBA9D2C85CD2AF5A690473F2 /* WelcomeView+Legal.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB03234039D326BAF0DA3B08 /* WelcomeView+Legal.swift */; };
+		CBB238ECAEBDC4B4EF014651 /* TapAndHoldDragLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA003E482BD2015C9F65CC01 /* TapAndHoldDragLayer.swift */; };
 		CC64619A176860EA247A36AE /* TimelineStoreRefreshDedupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211BD68F4C6453D2D071BDE3 /* TimelineStoreRefreshDedupTests.swift */; };
 		CCBD3BF36B2ADF0FDDF37424 /* ChildrenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCCD7822AD9EF5695A8FAFB /* ChildrenStore.swift */; };
 		CCBD8777C2CA27A78CAFA495 /* FamilyStoreJoinRequestsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 086B33CB190B330C4C1D8455 /* FamilyStoreJoinRequestsTests.swift */; };
@@ -1253,6 +1254,7 @@
 		B99EC50D8E436ECFB8234F53 /* DiaryDetailView+ContentActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiaryDetailView+ContentActions.swift"; sourceTree = "<group>"; };
 		B9AEBD63E7E59131E2B285E4 /* JoinWaitingPhaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinWaitingPhaseTests.swift; sourceTree = "<group>"; };
 		B9E315247A843CD5FA7D3F1F /* PreviewGrowthAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewGrowthAPIClient.swift; sourceTree = "<group>"; };
+		BA003E482BD2015C9F65CC01 /* TapAndHoldDragLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapAndHoldDragLayer.swift; sourceTree = "<group>"; };
 		BA735777F488630AE931D68B /* SettingsView+SignOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView+SignOut.swift"; sourceTree = "<group>"; };
 		BA9BCE3B67830009105F917D /* FamilyStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyStoreTests.swift; sourceTree = "<group>"; };
 		BAB640AAAE61BC9D1CAAF2EE /* PushNotificationStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationStoreTests.swift; sourceTree = "<group>"; };
@@ -1474,6 +1476,7 @@
 				C5EF32644DBA7C9FCFDD88B4 /* DiaryEditorView+ActionBar.swift */,
 				29C20EEF08C7F204261BE68D /* DiaryEditorView+Fields.swift */,
 				9EE645E81A3F0EF6450F481F /* DiaryEditorView+Photos.swift */,
+				BA003E482BD2015C9F65CC01 /* TapAndHoldDragLayer.swift */,
 			);
 			path = Diary;
 			sourceTree = "<group>";
@@ -2971,6 +2974,7 @@
 				91EC4EF4E465C7A6108DF232 /* SupabaseSafetyAPIClient.swift in Sources */,
 				AD156F65EB6EB5D595F89F71 /* SupabaseTimelineAPIClient.swift in Sources */,
 				1BDFAAA1E0BB59F5DCBB9B6A /* Surfaces.swift in Sources */,
+				CBB238ECAEBDC4B4EF014651 /* TapAndHoldDragLayer.swift in Sources */,
 				3C4525B513B5947A8F801211 /* TapTargetGateHarness+Albums.swift in Sources */,
 				C92A6EC814983124BCF00B37 /* TapTargetGateHarness+Children.swift in Sources */,
 				D9F9A28D9B37FAA2AFEE635B /* TapTargetGateHarness+Comments.swift in Sources */,

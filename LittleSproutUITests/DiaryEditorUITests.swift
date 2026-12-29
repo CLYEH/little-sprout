@@ -12,6 +12,15 @@ final class DiaryEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["還沒寫內容，加幾個字再分享吧。"].waitForExistence(timeout: 5))
     }
 
+    /// 從「加入照片」進來會自動開相片選擇器，蓋住編輯頁。
+    func testAddPhotosEntry_opensPickerAutomatically() {
+        let app = launch(fixture: "photos")
+        let share = app.buttons["分享給家人"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: share)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 15), .completed, "選擇器應該自動打開")
+    }
+
     /// 選了照片：計數、移除、日期與寶貝按鈕都在；移除後數字跟著變。
     func testManyPhotos_removeSelected() {
         let app = launch(fixture: "many")

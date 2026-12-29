@@ -164,7 +164,8 @@ struct DiaryDetailView: View {
                 commentAPIClient: commentAPIClient, safetyAPIClient: safetyAPIClient,
                 pageHeader: { focusInput in
                     AnyView(memory(content, showsPhotos: showsPhotos, width: width, onComment: focusInput))
-                }
+                },
+                isContentPaused: isResolvingContentActions || !preparingVideoIDs.isEmpty
             )
         } else {
             ScrollView { memory(content, showsPhotos: showsPhotos, width: width, onComment: {}) }

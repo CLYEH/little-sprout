@@ -31,6 +31,36 @@ final class DiaryDetailVideoUITests: XCTestCase {
         )
     }
 
+    /// 影片還在準備時點留言，不會搶著開操作表：影片照樣打開，關掉後「⋯」與留言都還能用。
+    func testVideoPreparing_commentTapIgnored_thenEverythingStillOpens() {
+        let app = TapTargetMeasurement.launch(.diaryDetailWithVideo)
+        TapTargetMeasurement.assertScreenRendered(.diaryDetailWithVideo, in: app)
+        let videoTile = app.buttons["影片 0:05，點兩下播放"]
+        XCTAssertTrue(videoTile.waitForHittable(timeout: 10))
+        let input = app.descendants(matching: .any)[QAAccessibilityID.commentInputField].firstMatch
+        input.tap()
+        input.typeText("LS-712 comment")
+        app.buttons[QAAccessibilityID.commentSendButton].tap()
+        let comment = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "LS-712 comment")).firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 10), "送出的留言應該出現在頁面上")
+        app.swipeDown()
+        XCTAssertTrue(videoTile.waitForHittable(timeout: 10))
+        XCTAssertTrue(comment.waitForExistence(timeout: 5))
+        let commentPoint = comment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+
+        videoTile.tap()
+        commentPoint.tap()
+
+        let closeButton = app.buttons["關閉"]
+        XCTAssertTrue(waitForCloseButtonAppearing(closeButton, in: app), "影片應該照樣打開")
+        closeButton.tap()
+        app.buttons["更多操作"].tapWhenHittable(timeout: 10)
+        XCTAssertTrue(
+            app.staticTexts["「今天在溜滑梯上玩得好開心。」"].waitForExistence(timeout: 5), "關掉影片後「⋯」應該還開得出來"
+        )
+    }
+
     /// AVKit 控制列（含系統原生「關閉」鈕）可能一開始就浮現、也可能需要先點一下內容區才浮現
     /// （且會在數秒後自動再收起）——有界重試：先直接等一下關閉鈕，等不到才點一次畫面中央
     /// 再重試，不預先假設是哪一種情況。點畫面中央用座標（不用元素參照）——控制列收起時沒有可穩定取到的
