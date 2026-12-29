@@ -179,7 +179,8 @@ enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
-enable_manual_linking = false
+# LS-729：設定頁「登入方式」綁定／解除 Apple、Google 需要開啟；正式站設定另外管理，見 docs/API.md §1。
+enable_manual_linking = true
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
 minimum_password_length = 6
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
@@ -228,7 +229,8 @@ web3 = 30
 enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
-double_confirm_changes = true
+# LS-729：「加上 Email」只驗新信箱。會用到的是 Apple 隱藏 Email 的人，舊信箱是轉寄地址，要求兩邊都確認等於加不成。
+double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
@@ -268,6 +270,11 @@ otp_expiry = 3600
 # signInWithOtp 的 email OTP／magic link 共用 magic_link 樣板；{{ .Token }} 即 otp_length 位數的驗證碼。
 # 正式站模板另由 Supabase dashboard 設定，不受此檔影響（LS-99）。
 [auth.email.template.magic_link]
+subject = "你的 Sprout Day 驗證碼"
+content_path = "./supabase/templates/otp.html"
+
+# LS-729：「加上 Email」的驗證碼（同一份樣板，寄到新信箱）。
+[auth.email.template.email_change]
 subject = "你的 Sprout Day 驗證碼"
 content_path = "./supabase/templates/otp.html"
 

@@ -26,7 +26,7 @@
 # 壓空白轉小寫，再對每句套規則；分級看的是「這句做了什麼」，不是「用了哪個字」。
 #
 # 規則（一個 PR 的要求＝所有命中的聯集）：
-#   DESTRUCTIVE（資料或物件消失／形狀改變 → PR body 須使用者本人蓋核可標記，見
+#   DESTRUCTIVE（資料或物件消失／形狀改變 → 須使用者本人在 PR 留 comment 蓋核可標記，見
 #   destructive-approval-check.sh）：
 #     D1 DROP <任何物件>（TABLE／COLUMN／POLICY／FUNCTION／TRIGGER／INDEX／SCHEMA／CONSTRAINT／VIEW／
 #        TYPE…，含 IF EXISTS；DROP NOT NULL／DROP DEFAULT 也算——寧可多要一次核可，不留白名單讓人換寫法）。
