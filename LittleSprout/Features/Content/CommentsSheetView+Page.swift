@@ -86,7 +86,7 @@ extension CommentsSheetView {
         .padding(.horizontal, AppSpacing.group)
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .background(Color.lsSurface.ignoresSafeArea(edges: .bottom))
+        .background(Color.lsSurface.ignoresSafeArea(edges: [.bottom, .horizontal]))
         .overlay(alignment: .top) { Rectangle().fill(Color.lsBorder).frame(height: 1) }
     }
 

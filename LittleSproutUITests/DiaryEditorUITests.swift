@@ -40,6 +40,33 @@ final class DiaryEditorUITests: XCTestCase {
         }
     }
 
+    /// 手指從照片上開始滑，整頁照樣要能捲動。
+    func testSwipeStartingOnPhotos_scrollsPage() {
+        let app = launch(fixture: "many", size: Self.ax5)
+        let photo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "照片，第 1 張")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        let before = photo.frame.minY
+        let start = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: .slow,
+            thenHoldForDuration: 0.1
+        )
+        XCTAssertLessThan(photo.frame.minY, before - 60, "從照片往上滑，整頁應該跟著捲動")
+    }
+
+    func testHoldAndDrag_reordersPhotos() {
+        let app = launch(fixture: "many")
+        let selected = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "已選取")).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 10))
+        XCTAssertTrue(selected.label.contains("第 2 張"), "種子選了第 2 張，實際：\(selected.label)")
+        let start = selected.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(
+            forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: -120, dy: 0)), withVelocity: .slow,
+            thenHoldForDuration: 0.2
+        )
+        XCTAssertTrue(selected.label.contains("第 1 張"), "按住往左拖一格應變成第 1 張，實際：\(selected.label)")
+    }
+
     private func launch(fixture: String, size: String = "UICTContentSizeCategoryL") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["LS_TAP_TARGET_GATE_SCREEN"] = TapTargetGateScreenName.diaryEditor.rawValue

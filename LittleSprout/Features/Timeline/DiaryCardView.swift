@@ -11,6 +11,8 @@ struct DiaryCardView: View {
     let refId: UUID
     var onOpenComments: () -> Void = {}
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -25,7 +27,9 @@ struct DiaryCardView: View {
                     .appFont(.body)
                     .foregroundStyle(Color.lsTextPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(4)
+                    // 大字級一行只有幾個字，多留幾行；全文在回憶詳情。
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 8 : 4)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, AppSpacing.cardPadding)
                     .padding(.bottom, AppSpacing.cardPadding)

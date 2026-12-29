@@ -47,7 +47,9 @@ final class InteractionRowUITests: XCTestCase {
         app.swipeDown()
         reveal(albumCount, in: app)
         albumCount.tap()
-        XCTAssertTrue(app.staticTexts["5 位家人喜歡"].waitForExistence(timeout: 10), "應開啟喜歡名單")
+        // 假 client 的名單是空的，載入完標題人數會變，只認標題的字。
+        let heading = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "位家人喜歡")).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 10), "應開啟喜歡名單")
     }
 
     /// AX3：同一張卡的按鈕都點得到、夠高、不重疊。

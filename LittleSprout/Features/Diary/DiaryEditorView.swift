@@ -66,6 +66,10 @@ struct DiaryEditorView: View {
                 columns(isSideBySide: isSideBySide(width: proxy.size.width))
             }
         }
+        // 頁首跟著捲走時，內容不能露在狀態列的時間與電池後面。
+        .overlay(alignment: .top) {
+            Color.clear.frame(height: 0).background(Color.lsBackground.ignoresSafeArea(edges: .top))
+        }
         .appBackground()
         // 頁首沒有系統導覽列，左緣滑動返回也跟著關閉：寫到一半不會被滑掉，只能按「取消」離開。
         .navigationBarBackButtonHidden(true)

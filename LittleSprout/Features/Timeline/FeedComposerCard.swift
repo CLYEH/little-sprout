@@ -77,13 +77,26 @@ struct FeedActionLabel: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.label) {
-            Image(systemName: icon).appIconFrame(.medium).accessibilityHidden(true)
+            FeedActionIcon(name: icon)
             Text(title).appFont(.body, weight: .semibold)
         }
         .padding(.vertical, 10)
         .padding(.horizontal, AppSpacing.cardPadding)
         .frame(maxWidth: .infinity, minHeight: 48)
         .contentShape(Rectangle())
+    }
+}
+
+/// 按鈕的圖示。大字級時縮小一級：「照片加號」比圖示框寬，字級越大越貼到旁邊的文字。
+struct FeedActionIcon: View {
+    let name: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Image(systemName: name)
+            .imageScale(dynamicTypeSize.isAccessibilitySize ? .small : .medium)
+            .appIconFrame(.medium)
+            .accessibilityHidden(true)
     }
 }
 

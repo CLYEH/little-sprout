@@ -61,7 +61,10 @@ final class LS712ShotsUITests: XCTestCase {
                 for screen in ["DiaryDetailView", "DiaryDetailViewWithVideo"] {
                     let app = launch(screen, size, landscape, [:])
                     sleep(2)
-                    shot("\(screen)-\(name)")
+                    for index in 0..<3 {
+                        shot("\(screen)-\(name)-\(index)")
+                        app.swipeUp(velocity: .slow)
+                    }
                     app.terminate()
                 }
             }
