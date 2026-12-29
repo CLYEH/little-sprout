@@ -170,6 +170,8 @@ struct InviteFamilyView: View {
                     imageName: "InviteGrandma",
                     accessibilityLabel: "家人在陽台上開心互動的合照"
                 )
+                // 直幅照片填滿裁切後，被裁掉的部分仍會接到點擊，蓋住正上方的「核准」「拒絕」。
+                .allowsHitTesting(false)
                 HStack(spacing: AppSpacing.label) {
                     Pill(icon: "eye", text: "範例")
                     Text("家人核准之後看到的就是這些")
