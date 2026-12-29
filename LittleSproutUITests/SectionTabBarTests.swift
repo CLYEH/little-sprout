@@ -28,7 +28,7 @@ import XCTest
 /// mutation（LS-344 票文範圍 3：機械斷言＋mutation 紅→綠）。
 @MainActor
 final class SectionTabBarTests: XCTestCase {
-    private let tabNames = ["時間軸", "相簿", "寶貝", "設定"]
+    private let tabNames = ["動態", "相簿", "寶貝", "設定"]
 
     // MARK: - VoiceOver label／selected trait
 
@@ -47,7 +47,7 @@ final class SectionTabBarTests: XCTestCase {
     func testDefaultSelectionIsTimelineOnly() {
         let app = TapTargetMeasurement.launch(.sectionTabView)
         TapTargetMeasurement.assertScreenRendered(.sectionTabView, in: app)
-        XCTAssertTrue(app.buttons["時間軸"].isSelected, "預設應選中時間軸")
+        XCTAssertTrue(app.buttons["動態"].isSelected, "預設應選中時間軸")
         for name in ["相簿", "寶貝", "設定"] {
             XCTAssertFalse(app.buttons[name].isSelected, "「\(name)」預設不應是選中狀態")
         }
@@ -59,7 +59,7 @@ final class SectionTabBarTests: XCTestCase {
         let app = TapTargetMeasurement.launch(.sectionTabView)
         TapTargetMeasurement.assertScreenRendered(.sectionTabView, in: app)
         let albumsTab = app.buttons["相簿"]
-        let timelineTab = app.buttons["時間軸"]
+        let timelineTab = app.buttons["動態"]
         albumsTab.tap()
         // LS-229（同 LS-230 決定性同步點修法）：`isSelected` 由點擊後的分頁切換狀態更新驅動，
         // tap 後立即查詢是一次性快照，CI runner 負載高時會誤判失敗。改用
@@ -71,14 +71,14 @@ final class SectionTabBarTests: XCTestCase {
             XCTWaiter().wait(for: [albumsSelectedExpectation], timeout: 5), .completed,
             "點擊後「相簿」應變成選中狀態"
         )
-        XCTAssertFalse(timelineTab.isSelected, "點擊「相簿」後「時間軸」應變回未選中")
+        XCTAssertFalse(timelineTab.isSelected, "點擊「相簿」後「動態」應變回未選中")
     }
 
     // MARK: - entry-conditions.md ⑬／LS-344：tab-root 首屏標題唯一存在
 
     /// 時間軸是預設分頁，不需要點擊即可驗證。
     func testTimelineRootShowsTimelineHeadingExactlyOnce() {
-        assertTabRootHeadingAppearsExactlyOnce(tabLabel: nil, expectedHeading: "時間軸")
+        assertTabRootHeadingAppearsExactlyOnce(tabLabel: nil, expectedHeading: "家庭動態")
     }
 
     func testAlbumsRootShowsAlbumsHeadingExactlyOnce() {

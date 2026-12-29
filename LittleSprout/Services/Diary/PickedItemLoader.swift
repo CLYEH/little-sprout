@@ -127,6 +127,21 @@ enum PickedItemLoader {
         return UIImage(cgImage: cgImage)
     }
 
+    /// 編輯頁只有一張時的大圖。縮圖預算不夠大，但也不解全解析度原圖。
+    static func largePreview(for draft: DiaryPhotoDraft) async -> UIImage? {
+        let size = CGSize(width: 1600, height: 1600)
+        switch draft.kind {
+        case .photo(let data, _):
+            return await UIImage(data: data)?.byPreparingThumbnail(ofSize: size)
+        case .video(let fileURL, _, _):
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: fileURL))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = size
+            guard let frame = try? await generator.image(at: .zero) else { return nil }
+            return UIImage(cgImage: frame.image)
+        }
+    }
+
     private static func fileExtension(for item: PhotosPickerItem, fallback: String) -> String {
         guard let type = item.supportedContentTypes.first, let ext = type.preferredFilenameExtension else {
             return fallback

@@ -27,15 +27,14 @@ extension TimelineView {
     /// 依 `entry.content` 畫出對應卡片——搬到這個檔案的理由同檔頭註解：三種卡片的
     /// `onOpenComments` 閉包都在這裡組裝，跟這條線密不可分。LS-383 食物卡沒有互動列（不接留言）。
     @ViewBuilder
-    func cardView(for entry: TimelineEntry, columns: Int) -> some View {
+    func cardView(for entry: TimelineEntry) -> some View {
         switch entry.content {
         case .diary(let content):
             NavigationLink(value: TimelineRoute.diaryDetail(entry.refId)) {
                 DiaryCardView(
                     content: content, taggedChildren: taggedChildren(for: entry), timelineStore: timelineStore,
                     familyStore: familyStore, refId: entry.refId,
-                    onOpenComments: { openComments(kind: .diary, refId: entry.refId) },
-                    previewRowWidth: max(0, cardOuterWidth(columns: columns) - 2 * AppSpacing.cardPadding)
+                    onOpenComments: { openComments(kind: .diary, refId: entry.refId) }
                 )
             }
             .buttonStyle(.plain)
@@ -43,7 +42,8 @@ extension TimelineView {
             .accessibilityIdentifier(QAAccessibilityID.timelineDiaryCard)
         case .album(let content):
             AlbumCardView(
-                content: content, timelineStore: timelineStore, familyStore: familyStore, refId: entry.refId,
+                content: content, occurredAt: entry.occurredAt, timelineStore: timelineStore,
+                familyStore: familyStore, refId: entry.refId,
                 onOpenComments: { openComments(kind: .album, refId: entry.refId) }
             )
         case .media(let content):
@@ -53,10 +53,12 @@ extension TimelineView {
                 onOpenComments: { openComments(kind: .media, refId: entry.refId) }
             )
         case .foodFirst(let content):
-            // LS-383：寶貝查不到（`childrenStore` 還沒載入）時先不畫——Book Row／署名／記錄詳情都需要 `Child`。
+            // LS-383：寶貝查不到（`childrenStore` 還沒載入）時先不畫——圖鑑列、作者列與記錄詳情都需要 `Child`。
             if let child = childrenStore.children.first(where: { $0.id == content.record.childID }) {
                 NavigationLink(value: TimelineRoute.foodRecordDetail(content.record, content.item)) {
-                    FoodFirstCardView(content: content, child: child)
+                    FoodFirstCardView(
+                        content: content, child: child, timelineStore: timelineStore, familyStore: familyStore
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(QAAccessibilityID.timelineFoodFirstCard)

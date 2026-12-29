@@ -38,8 +38,8 @@ enum TapTargetGateScreenName: String {
     // 五顆可點元件都不需要任何 seed 資料。
     case createChild = "CreateChildView"
     // LS-126 delta 復審 m2：`TimelineView` 整體仍在 `tap-target-exemptions.txt`（日分組卡片／
-    // 捲底載入需要多筆假資料與捲動狀態才有代表性）——但 Header 停靠的「新增回憶」建立鈕不看
-    // 任何 feed 資料，`.preview()` 空狀態就會渲染，是這個畫面唯一「不需要 seed 就有代表性」
+    // 捲底載入需要多筆假資料與捲動狀態才有代表性）——但 最上面的 composer 卡（加入照片／寫日記）與「匯入舊照片」不看
+    // 任何 feed 資料，`.preview()` 空狀態就會渲染，是這個畫面「不需要 seed 就有代表性」
     // 的可點元件，量測成本低，值得單獨拉一個 case 出來蓋。
     case timelineDefaultState = "TimelineViewDefaultState"
     // LS-343：390pt（iPhone 12 Pro 實機回報寬度）／375pt（iPhone SE／16e）窄寬度變體——不是
@@ -50,11 +50,6 @@ enum TapTargetGateScreenName: String {
     // 文件註解）。
     case timelineHeaderNarrow390 = "TimelineViewHeaderNarrow390"
     case timelineHeaderNarrow375 = "TimelineViewHeaderNarrow375"
-    // LS-343：`ViewThatFits` 決策無關的補強量測——把兩顆鈕各自塞進遠小於自然寬度的
-    // `.frame(width: 60)`，直接驗證 `lineLimit(1)`／`fixedSize(horizontal:)` 本身有沒有
-    // 生效（見 `TapTargetGateHarness+Timeline.swift` 的 `timelineButtonCompressionProxyHost`
-    // 文件註解，說明為什麼需要繞開 `headerRow` 另外測這個）。
-    case timelineButtonCompressionProxy = "TimelineViewButtonCompressionProxy"
     // LS-165：`AlbumsView` 從 `ContentUnavailableView` 佔位換成正式內容——原本
     // `tap-target-exemptions.txt` 的排除理由（「placeholder 畫面，無互動元件」）不再成立，
     // 改直接註冊。rawValue 逐字等於檔名（`AlbumsView`），`tap-target-registry-check.sh` 認得

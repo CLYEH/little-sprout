@@ -92,12 +92,12 @@ extension QADriver {
         // 照片牆是非同步簽名＋下載——有附照的日記等它畫出來再截（純文字日記本來就沒有，等 10 秒放行）。
         _ = app.images.firstMatch.waitForExistence(timeout: 10)
         snap("detail")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["返回"].firstMatch.tap()
         try require(timelineHeading, "返回時間軸", timeout: 15)
         try require(app.buttons["相簿"], "Tab Bar「相簿」").tap()
         try require(albumsHeading, "相簿頁", timeout: 15)
         snap("albums")
-        try require(app.buttons["時間軸"], "Tab Bar「時間軸」").tap()
+        try require(app.buttons["動態"], "Tab Bar「動態」").tap()
         try require(timelineHeading, "回到時間軸", timeout: 15)
         snap("timeline-again")
     }

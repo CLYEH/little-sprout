@@ -1,27 +1,19 @@
 import SwiftUI
 
-/// LS-315：Header「匯入」鈕——抽到獨立檔案（同 `TimelineView+Comments.swift` 既有先例：
-/// `TimelineView.swift` 本體已經有卡片流／篩選／分頁三段邏輯，疊上這顆會超過 SwiftLint
-/// `file_length`）。
+/// 「匯入舊照片」（LS-315）與空狀態——抽到獨立檔案，`TimelineView.swift` 才不會超過 SwiftLint `file_length`。
 extension TimelineView {
-    /// Header「匯入」鈕（`ImportEntryButton`，`cmp/Button Import` `o8zYlX`）——沿
-    /// `ImportEntrySource.timeline`（C3a：任何入口預設不放相簿）接上 LS-303 既有 PHPicker
-    /// 流程，見型別文件註解「LS-315」段。三處 timeline instance 統一
-    /// `accessibilityIdentifier`（Notes `MCbLu`：避免各自發明不同字串）。
-    var importEntryButton: some View {
-        ImportEntryButton(label: "匯入") {
-            showsImportBatch = true
-            // merge-review R2 M2：時間軸這條路徑上沒有任何人載過相簿清單（唯一填值來源
-            // `AlbumsStore.refresh`／`loadMore` 只有 `AlbumsView` 呼叫）——冷啟動直接停在
-            // 時間軸、沒逛過相簿 tab 就點「匯入」，整理頁每群的相簿選單只剩「不放相簿」。
-            // R3（merge-review R2 m1／m2）：守門邏輯下沉到 `AlbumsStore.refreshIfEmpty(familyID:)`
-            // （空且非 in-flight 才打）——`@Observable` 讓晚到的清單自動更新整理頁選單，不需要
-            // 額外訂閱。
-            if let familyID = familyStore.myFamily?.id {
-                Task { await albumsStore.refreshIfEmpty(familyID: familyID) }
-            }
+    /// 接上 LS-303 的 PHPicker 批次匯入流程（任何入口預設不放相簿）。
+    func startImport() {
+        showsImportBatch = true
+        // merge-review R2 M2：時間軸這條路徑上沒有任何人載過相簿清單（唯一填值來源
+        // `AlbumsStore.refresh`／`loadMore` 只有 `AlbumsView` 呼叫）——冷啟動直接停在
+        // 時間軸、沒逛過相簿 tab 就點「匯入」，整理頁每群的相簿選單只剩「不放相簿」。
+        // R3（merge-review R2 m1／m2）：守門邏輯下沉到 `AlbumsStore.refreshIfEmpty(familyID:)`
+        // （空且非 in-flight 才打）——`@Observable` 讓晚到的清單自動更新整理頁選單，不需要
+        // 額外訂閱。
+        if let familyID = familyStore.myFamily?.id {
+            Task { await albumsStore.refreshIfEmpty(familyID: familyID) }
         }
-        .accessibilityIdentifier(QAAccessibilityID.timelineImportPhotos)
     }
 
     /// R3（merge-review R2 M1）：`.importBatchFlow` 的 `uploadCoordinator` 引數解析——抽出成
@@ -60,6 +52,7 @@ extension TimelineView {
         case .submitting:
             ProgressView()
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, AppSpacing.section)
         case .failure(let error):
             VStack(spacing: AppSpacing.item) {
                 HStack(spacing: AppSpacing.tight) {
@@ -87,15 +80,33 @@ extension TimelineView {
             }
             .frame(maxWidth: .infinity)
         case .idle, .success:
-            // LS-315：文案改依 Notes `F77gCE`（00b 空狀態）逐字抄值，「匯入」領頭、不加按鈕
-            // （C1c 裁決：空狀態不另造 CTA，靠文案指路到 Header 既有兩顆入口鈕）——00b 板
-            // 完整的「Empty Print」卡面視覺（相框樣式、獨立標題／壓印小字）不在本票範圍，
-            // Body 幾何各依來源板不追齊（見票文範圍 5、Notes `MCbLu`），標題另依 `tZQNc` 抄值。
-            ContentUnavailableView(
-                "這裡還沒有任何回憶",
-                systemImage: "photo.stack",
-                description: Text("點上方的「匯入」把手機裡的舊照片搬進來，或點「新增回憶」寫下第一篇日記。")
-            )
+            FeedEmptyState()
         }
+    }
+}
+
+/// 還沒有任何回憶：不另外放按鈕，上方的 composer 卡就是入口。
+private struct FeedEmptyState: View {
+    var body: some View {
+        VStack(spacing: AppSpacing.group) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 36))
+                .foregroundStyle(Color.lsAccent)
+                .frame(width: 88, height: 88)
+                .background(Color.lsAccentSoft, in: Circle())
+                .accessibilityHidden(true)
+            Text("這裡還沒有任何回憶")
+                .appFont(.display, weight: .bold)
+                .foregroundStyle(Color.lsTextPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text("從一張照片、幾句話開始，\n家人都看得到。")
+                .appFont(.body)
+                .foregroundStyle(Color.lsTextSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, AppSpacing.group)
+        .padding(.vertical, AppSpacing.section)
     }
 }

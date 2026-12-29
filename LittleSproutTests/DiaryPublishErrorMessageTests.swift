@@ -58,7 +58,7 @@ final class DiaryPublishErrorMessageTests: XCTestCase {
 
         let text = DiaryPublishErrorMessage.displayText(for: error)
 
-        XCTAssertEqual(text, "發佈失敗，請檢查網路連線後再試一次。")
+        XCTAssertEqual(text, "分享失敗，請檢查網路連線後再試一次。")
     }
 
     /// 跟上一條互補：`.server`（後端 5xx／看不懂的回應）刻意不受這次修法影響，繼續走
@@ -70,6 +70,6 @@ final class DiaryPublishErrorMessageTests: XCTestCase {
         let text = DiaryPublishErrorMessage.displayText(for: error)
 
         XCTAssertEqual(text, error.userFacingMessage)
-        XCTAssertNotEqual(text, "發佈失敗，請檢查網路連線後再試一次。", "伺服器錯誤不該顯示網路文案")
+        XCTAssertNotEqual(text, "分享失敗，請檢查網路連線後再試一次。", "伺服器錯誤不該顯示網路文案")
     }
 }

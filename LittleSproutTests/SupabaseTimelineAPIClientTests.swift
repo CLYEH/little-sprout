@@ -213,8 +213,10 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
         let client = TestSupabaseClient.make { [refID] request in
             // LS-390：改讀 `album_summaries` view 以取 `visible_media_count`（相簿卡「N 張相片」）。
             XCTAssertEqual(request.url?.path, "/rest/v1/album_summaries")
+            XCTAssertEqual(request.url?.query?.contains("created_by"), true, "卡片要顯示誰新增的")
             return MockURLProtocol.StubResponse(statusCode: 200, body: Data("""
-            [{"id": "\(refID.uuidString)", "title": "生日派對", "cover_media_id": null, "visible_media_count": 8}]
+            [{"id": "\(refID.uuidString)", "title": "生日派對", "cover_media_id": null, "visible_media_count": 8,
+              "created_by": "\(refID.uuidString)"}]
             """.utf8))
         }
         let apiClient = SupabaseTimelineAPIClient(client: client)
@@ -225,6 +227,7 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
         XCTAssertEqual(albums[0].title, "生日派對")
         XCTAssertNil(albums[0].coverMediaId)
         XCTAssertEqual(albums[0].visibleMediaCount, 8)
+        XCTAssertEqual(albums[0].createdBy, refID)
     }
 
     func test_fetchMedia_decodesPhotoRow() async throws {

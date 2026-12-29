@@ -26,7 +26,7 @@ final class DiaryCardPaperScreenshotUITests: XCTestCase {
             app.swipeUp()
             attempts += 1
         }
-        let likedLabel = app.buttons.matching(NSPredicate(format: "label == %@", "已按愛心")).firstMatch
+        let likedLabel = app.buttons.matching(NSPredicate(format: "label == %@", "已喜歡")).firstMatch
         XCTAssertTrue(likedLabel.exists, "種子裡有一張已按讚日記卡")
         XCTAssertTrue(app.buttons["qa.interactionRow.media.likeToggle"].firstMatch.exists, "照片卡互動列仍在")
         XCTAssertTrue(liked.exists, "日記卡互動列仍在")

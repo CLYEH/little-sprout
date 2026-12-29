@@ -235,7 +235,7 @@ struct Import05SummaryView: View {
             Rectangle().fill(Color.lsBorder).frame(height: 1)
             VStack(spacing: AppSpacing.label) {
                 Button(action: onDone) {
-                    PrimaryButtonLabel(icon: "clock", title: "回到時間軸")
+                    PrimaryButtonLabel(icon: "clock", title: "回到家庭動態")
                 }
                 if retryableFailedCount > 0 {
                     // 票文範圍 3：「重試失敗項（只重跑失敗項）」——`retryRetryable(in:)` 只翻

@@ -117,7 +117,7 @@ private struct PhotoCardBabyCaptionHost: View {
                         photoCount: fixture == .timelineAlbumLong ? 1 : 8,
                         cover: fixture == .timelineAlbumCover ? Self.coverMedia : nil
                     ),
-                    timelineStore: timelineStore, familyStore: familyStore, refId: UUID()
+                    occurredAt: Self.occurredAt, timelineStore: timelineStore, familyStore: familyStore, refId: UUID()
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("harness.timelineAlbumCard")

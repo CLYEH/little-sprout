@@ -75,8 +75,7 @@ private struct ThumbnailCountStressHost: View {
                 },
                 totalPhotoCount: 3 + remaining
             ),
-            taggedChildren: [], timelineStore: timelineStore, familyStore: familyStore, refId: UUID(),
-            previewRowWidth: UIScreen.main.bounds.width - 2 * AppSpacing.screenPad - 2 * AppSpacing.cardPadding
+            taggedChildren: [], timelineStore: timelineStore, familyStore: familyStore, refId: UUID()
         )
     }
 }

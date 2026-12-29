@@ -29,11 +29,10 @@ extension TapTargetGateScreenName {
         case .familyLookupFailed: return .button("重試")
         case .diaryEditor: return .staticText("寫日記")
         case .createChild: return .staticText("幫寶貝建立檔案")
-        case .timelineDefaultState: return .button("新增回憶")
+        case .timelineDefaultState: return .button(QAAccessibilityID.composerWriteDiary)
         // LS-343：同 `.timelineDefaultState`——窄寬度變體不受 seed 資料影響，一定會渲染。
-        case .timelineHeaderNarrow390: return .button("新增回憶")
-        case .timelineHeaderNarrow375: return .button("新增回憶")
-        case .timelineButtonCompressionProxy: return .button(QAAccessibilityID.timelineImportPhotos)
+        case .timelineHeaderNarrow390: return .button(QAAccessibilityID.composerWriteDiary)
+        case .timelineHeaderNarrow375: return .button(QAAccessibilityID.composerWriteDiary)
         case .albumsDefaultState: return .button("新增相簿")
         // 不用相簿標題（`.staticText("上禮拜的動物園一日遊")`）：`AlbumSummaryCardView`
         // 整卡是 `.accessibilityElement(children: .combine)`，Caption／Signature 兩行文字
@@ -49,17 +48,17 @@ extension TapTargetGateScreenName {
         case .albumDetailPopulated: return .staticText("阿公阿嬤家過年")
         case .albumDetailStress: return .staticText("34 張全滿壓測")
         // 預設選中分頁＝時間軸（`AuthenticatedRootView` 的 `selection` 初值），headerRow
-        // 「時間軸」一定會渲染，不依賴任何 seed 資料。
-        case .sectionTabView: return .staticText("時間軸")
-        // sidebar 的「時間軸」row 與 detail 預設內容的自畫標題皆為「時間軸」，`.firstMatch` 隨便
+        // 「家庭動態」一定會渲染，不依賴任何 seed 資料。
+        case .sectionTabView: return .staticText("家庭動態")
+        // detail 預設內容的自畫標題「家庭動態」，`.firstMatch` 隨便
         // 取到一個即可確認渲染成功。
-        case .sectionSplitView: return .staticText("時間軸")
+        case .sectionSplitView: return .staticText("家庭動態")
         // 同 `.sectionSplitView`：預設選中分頁仍是時間軸，seed 的寶貝不影響首頁。
-        case .sectionSplitViewWithChildren: return .staticText("時間軸")
+        case .sectionSplitViewWithChildren: return .staticText("家庭動態")
         // 同 `.sectionSplitView`：預設選中分頁仍是時間軸，帶的相簿不影響首頁。
-        case .sectionSplitViewWithAlbum: return .staticText("時間軸")
-        // 同 `.sectionTabView`：headerRow「時間軸」不受 seed 資料影響，一定會渲染。
-        case .sectionTabViewWithDiary: return .staticText("時間軸")
+        case .sectionSplitViewWithAlbum: return .staticText("家庭動態")
+        // 同 `.sectionTabView`：標題「家庭動態」不受 seed 資料影響，一定會渲染。
+        case .sectionTabViewWithDiary: return .staticText("家庭動態")
         case .diaryCardVideoBadges: return .staticText("影片 12:34")
         // 樣本固定含至少一列失敗（見 `UploadQueueStore.previewSample`），群標題必定渲染。
         case .uploadQueueSheet: return .staticText("沒有成功")
@@ -124,7 +123,7 @@ extension TapTargetGateScreenName {
         case .diaryDetailOwnContent: return .button("更多操作")
         case .diaryDetailRoleNotReady: return .button("更多操作")
         case .diaryDetailWithVideo: return .button("更多操作")
-        case .timelineInteractionRow: return .staticText("時間軸")
+        case .timelineInteractionRow: return .staticText("家庭動態")
         case .pushPreprompt: return .button("開啟通知")
         // 同 `.settings`：「登出」列不受推播授權狀態影響，一定會渲染。
         case .settingsPushDenied: return .button("登出")

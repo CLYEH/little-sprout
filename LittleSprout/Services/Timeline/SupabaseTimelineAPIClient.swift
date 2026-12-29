@@ -67,7 +67,7 @@ final class SupabaseTimelineAPIClient: TimelineAPIClient {
         do {
             let response: PostgrestResponse<[AlbumRow]> = try await client
                 .from("album_summaries")
-                .select("id,title,cover_media_id,visible_media_count")
+                .select("id,title,cover_media_id,visible_media_count,created_by")
                 .in("id", values: ids)
                 .execute()
             return response.value

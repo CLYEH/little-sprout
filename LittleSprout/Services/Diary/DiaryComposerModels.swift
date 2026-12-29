@@ -13,8 +13,8 @@ struct PixelSize: Equatable {
 /// （縮圖產生時的目標像素預算）、`DiaryPhotoReorderMath`（拖曳落點換算的格距）三處共用同一個
 /// 值，避免各自硬寫字面值、改一處忘了改另一處時安靜地量錯（merge-review R1 m12）。
 enum DiaryPhotoQueueLayout {
-    /// 縮圖顯示尺寸（pt），佇列裡的照片／影片格與「新增照片」cell 共用。
-    static let thumbnailSize: CGFloat = 96
+    /// 縮圖顯示尺寸（pt），佇列裡的照片／影片格用。
+    static let thumbnailSize: CGFloat = 112
     /// 縮圖產生時的目標像素邊長——3× 顯示尺寸，涵蓋 3x Retina 螢幕不失真，遠低於原圖解析度
     /// （merge-review R1 M4：`previewImage` 不該是全解析度原圖）。
     static let thumbnailPixelBudget: CGFloat = thumbnailSize * 3
@@ -70,7 +70,7 @@ enum MediaUploadLimits {
 /// 測試只驗到 `message.contains("50MB")`，但那是 log 用的 `message` 欄位，從未出現在畫面上）。
 ///
 /// QA 視覺對稿 FAIL（LS-125 comment `ed017e85`）：`peiRC` 稿面文案是「發佈失敗，請檢查網路
-/// 連線後再試一次。」，但 `.network`（`AppError.map` 對 `URLError`——連線失敗／逾時等——的
+/// 連線後再試一次。」（LS-712 起改成「分享失敗」），但 `.network`（`AppError.map` 對 `URLError`——連線失敗／逾時等——的
 /// 映射結果）先前沒有專屬分支，落到這裡最後的通用 fallback，顯示的是 `AppError.network` 自己
 /// 那句更通用的「網路連線有問題，請檢查網路連線後再試一次。」，兩句不是逐字對稿。這裡補上
 /// `.network` 專屬分支，改回稿面逐字文案。`.server`（後端 5xx／格式看不懂的回應）刻意**不**
@@ -89,7 +89,7 @@ enum DiaryPublishErrorMessage {
             return "影片太長，壓縮後仍超過 50MB 上限，請裁到 \(seconds) 秒內再試一次。"
         }
         if case .network = error {
-            return "發佈失敗，請檢查網路連線後再試一次。"
+            return "分享失敗，請檢查網路連線後再試一次。"
         }
         return error.userFacingMessage
     }
@@ -129,7 +129,7 @@ struct DiaryPhotoDraft: Identifiable, Equatable {
     }
 
     /// R6 補的第④前提（`v0tLp`）：影片超過 60 秒只提示、不阻擋——這支旗標驅動 12g 那行
-    /// 「這支影片 M:SS，發佈時會保留前 60 秒」回話列。
+    /// 「這支影片 M:SS，分享時會保留前 60 秒」回話列。
     var exceedsPublishDuration: Bool {
         guard let videoDuration else { return false }
         return DiaryDurationFormat.exceedsMaxPublishDuration(videoDuration)

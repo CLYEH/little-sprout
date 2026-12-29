@@ -26,7 +26,7 @@ final class FoodFirstCardUITests: XCTestCase {
         let app = launch(fixture: "dairy", size: Self.standard)
         let bookRow = app.buttons[Self.bookRowID]
         XCTAssertTrue(bookRow.waitForHittable(timeout: 5), "Book Row 應是可點的獨立按鈕")
-        XCTAssertEqual(bookRow.label, "收進小安的飲食圖鑑 · 乳製品")
+        XCTAssertEqual(bookRow.label, "收進小安的飲食圖鑑・乳製品")
 
         bookRow.tap()
 
@@ -135,7 +135,7 @@ final class FoodFirstCardUITests: XCTestCase {
 
     func testFourStates_spokenContent() {
         let app = launch(fixture: "spec", size: Self.standard)
-        // 同日並列：芋頭卡與日記卡在同一個 Day Divider 底下，芋頭排第一張。
+        // 芋頭卡與同一天的日記卡並列，芋頭排第一張。
         assertCard(in: app, containing: "第一次吃到芋頭", includes: ["普通", "有點黏"], excludes: [])
         assertCard(in: app, containing: "第一次吃到吐司麵包", includes: ["喜歡", "滿臉都是麵包屑", "照片"], excludes: [])
         assertCard(in: app, containing: "第一次吃到玉米", includes: [], excludes: ["喜歡", "普通", "不愛吃", "照片"])

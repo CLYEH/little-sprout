@@ -63,7 +63,7 @@ final class TimelineViewIPadTests: XCTestCase {
 
         app.cells.staticTexts["相簿"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["還沒有相簿"].waitForExistence(timeout: 5), "切去相簿後 detail 欄應該是相簿空狀態")
-        app.cells.staticTexts["時間軸"].firstMatch.tap()
+        app.cells.staticTexts["動態"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts[Self.emptyStateTitle].waitForExistence(timeout: 5),
             "切回時間軸後 detail 欄應該回到時間軸空狀態"
@@ -98,7 +98,7 @@ final class TimelineViewIPadTests: XCTestCase {
     private func assertTimelineTitleAppearsExactlyOnce(
         in app: XCUIApplication, context: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let titlePredicate = NSPredicate(format: "label == %@", "時間軸")
+        let titlePredicate = NSPredicate(format: "label == %@", "家庭動態")
         let navBarTitleCount = app.navigationBars.staticTexts.matching(titlePredicate).count
         // 畫面上所有「時間軸」StaticText 扣掉側欄 `Cell` 內那顆與 nav bar 內的，剩下的就是 detail 欄
         // 頁內自畫的 heading——必須恰好一顆，否則代表修法把自畫標題也一起拿掉了。
@@ -106,12 +106,12 @@ final class TimelineViewIPadTests: XCTestCase {
             - app.cells.staticTexts.matching(titlePredicate).count - navBarTitleCount
         XCTAssertEqual(
             inPageTitleCount, 1,
-            "［\(context)］detail 欄應該恰好有一顆 headerRow 自畫的「時間軸」（稿面 go7f9 Header Row Title D67gr）",
+            "［\(context)］detail 欄應該恰好有一顆 headerRow 自畫的「家庭動態」",
             file: file, line: line
         )
         XCTAssertEqual(
             navBarTitleCount, 0,
-            "［\(context)］系統 nav bar 裡不應該有「時間軸」——iPad 時間軸根頁的標題只該是 headerRow 自畫的那一顆" +
+            "［\(context)］系統 nav bar 裡不應該有「家庭動態」——iPad 時間軸根頁的標題只該是 headerRow 自畫的那一顆" +
             "（稿面 go7f9 Header Row Title D67gr），系統 large／inline title 不得同時可見（LS-369）",
             file: file, line: line
         )

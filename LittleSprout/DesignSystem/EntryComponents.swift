@@ -219,7 +219,7 @@ private struct EntryBackHeader: ViewModifier {
 ///
 /// 已知取捨（LS-685）：iOS 26 的「內容區任意處右滑」不接回。SDK 不讓接手它的 delegate，自掛 pan 會搶走
 /// 輸入框裡的右拖（移游標、捲長字串、拖選取區），整頁跳回上一頁、打好的字不見。
-private struct SwipeBackEnabler: UIViewControllerRepresentable {
+struct SwipeBackEnabler: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ controller: Controller, context: Context) {}
 

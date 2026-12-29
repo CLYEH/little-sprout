@@ -31,11 +31,11 @@ extension CommentsSheetView {
     // 釘住的 iOS 26.2 量到剛好 44.0pt、還沒有真的踩到，這是防禦性一致化，不是修一個已知失敗。
     private var sendButtonSize: CGFloat { isAX3 ? 56 : 48 }
     private var sendIconSize: CGFloat { isAX3 ? 26 : 20 }
-    private var isDraftBlank: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var isDraftBlank: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// merge-review R1 m4：送出鈕是否可以按——`sendTapped()` guard 條件的鏡像（同
     /// `isRowActionsReady`／`DiaryDetailView+ContentActions.isContentActionsReady` 既有先例）：
     /// 冷啟動 `familyStore.ownerUserID` 還沒填好時，原本按下送出鈕完全沒反應。
-    private var isSendReady: Bool { familyStore.ownerUserID != nil }
+    var isSendReady: Bool { familyStore.ownerUserID != nil }
 
     private var sendButton: some View {
         Button(action: sendTapped) {
@@ -55,7 +55,7 @@ extension CommentsSheetView {
         .accessibilityLabel("送出留言")
     }
 
-    private func sendTapped() {
+    func sendTapped() {
         guard !isDraftBlank, let viewerUserID = familyStore.ownerUserID else { return }
         let body = draft
         let viewerMember = familyStore.members.first { $0.userID == viewerUserID }

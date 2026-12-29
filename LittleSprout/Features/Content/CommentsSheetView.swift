@@ -40,7 +40,13 @@ struct CommentsSheetView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.pageCache) var pageCache
     @State var cacheGeneration: Int?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+
+    /// LS-712：有值時不是 sheet，而是回憶詳情的整頁內容——這段畫面在上、留言接在下面、留言欄固定在頁尾
+    /// （見 `CommentsSheetView+Page.swift`）。參數是「把游標放進留言欄」的動作。
+    typealias PageHeader = (_ focusInput: @escaping () -> Void) -> AnyView
+    let pageHeader: PageHeader?
+    @FocusState var isInputFocused: Bool
 
     @State var store: CommentsStore
     @State var draft = ""
@@ -67,7 +73,8 @@ struct CommentsSheetView: View {
 
     init(
         kind: FeedKind, refId: UUID, familyID: UUID, timelineStore: TimelineStore, familyStore: FamilyStore,
-        childrenStore: ChildrenStore, commentAPIClient: CommentAPIClient, safetyAPIClient: SafetyAPIClient
+        childrenStore: ChildrenStore, commentAPIClient: CommentAPIClient, safetyAPIClient: SafetyAPIClient,
+        pageHeader: PageHeader? = nil
     ) {
         self.kind = kind
         self.refId = refId
@@ -76,6 +83,7 @@ struct CommentsSheetView: View {
         self.childrenStore = childrenStore
         self.commentAPIClient = commentAPIClient
         self.safetyAPIClient = safetyAPIClient
+        self.pageHeader = pageHeader
         _store = State(initialValue: CommentsStore(
             apiClient: commentAPIClient, familyID: familyID, targetType: kind.rawValue, targetID: refId
         ))
@@ -108,7 +116,9 @@ struct CommentsSheetView: View {
 
     var body: some View {
         Group {
-            if isPadIdiom {
+            if let pageHeader {
+                pageBody(header: pageHeader)
+            } else if isPadIdiom {
                 content(horizontalPadding: iPadHorizontalPadding, showsGrabber: false)
                     .frame(maxWidth: Self.iPadCardWidth)
                     .background(

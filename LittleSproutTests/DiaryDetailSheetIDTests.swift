@@ -33,16 +33,6 @@ import XCTest
 /// 三個來源共用 `activeSheet` 後，只有 id 命名空間互不相撞才能保證晚到的觸發被視為「新的
 /// 呈現」而不是被誤判成同一個 item。
 final class DiaryDetailSheetIDTests: XCTestCase {
-    func test_commentsCase_and_contentActionsCase_neverCollideEvenWithSameUnderlyingID() {
-        let diaryID = UUID()
-        let context = DiaryContentActionsContext(
-            target: ContentActionTarget(type: .diary, id: diaryID, familyID: UUID(), headline: "測試日記內容"),
-            actions: [.report]
-        )
-
-        XCTAssertNotEqual(DiaryDetailSheet.comments.id, DiaryDetailSheet.contentActions(context).id)
-    }
-
     /// mutation 對照：若 `.contentActions` 的 `id` 改回直接用 `context.id`（不加命名空間前綴），
     /// 且剛好同一顆 `DiaryDetailView` 的 diaryID 被拿來組出一個 `.comments` 用的假想 id
     /// （這裡直接構造 `DiaryDetailSheet.contentActions` 用同一個 `diaryID` 當 `target.id`，
@@ -68,7 +58,7 @@ final class DiaryDetailSheetIDTests: XCTestCase {
     /// LS-246：`.video` 與另外兩個 case 的 id 命名空間不相撞——同
     /// `test_commentsCase_and_contentActionsCase_neverCollideEvenWithSameUnderlyingID` 的
     /// 理由，這裡多驗一組配對。
-    func test_videoCase_neverCollidesWithCommentsOrContentActions() {
+    func test_videoCase_neverCollidesWithContentActions() {
         let diaryID = UUID()
         let context = DiaryContentActionsContext(
             target: ContentActionTarget(type: .diary, id: diaryID, familyID: UUID(), headline: "測試日記內容"),
@@ -76,7 +66,6 @@ final class DiaryDetailSheetIDTests: XCTestCase {
         )
         let video = DiaryDetailSheet.video(PlayingVideo(url: URL(string: "https://example.com/video.mp4")!))
 
-        XCTAssertNotEqual(video.id, DiaryDetailSheet.comments.id)
         XCTAssertNotEqual(video.id, DiaryDetailSheet.contentActions(context).id)
     }
 

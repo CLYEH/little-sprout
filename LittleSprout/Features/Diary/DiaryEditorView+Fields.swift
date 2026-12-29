@@ -1,85 +1,141 @@
 import SwiftUI
 
-/// 記錄日期／寶貝歸屬兩個推入式欄位（`design/littlesprout.pen` `LS-21 / 12` Date Field／
-/// Child Field）：整個欄位方塊是唯一 tap target，點下去分別開系統日期選擇器 `.sheet` 與
-/// `AttributionSheet`——實際的雙向 binding 只活在各自 `.sheet` 內容建構那一刻（`DiaryEditorView.
-/// body` 已經在那裡做過 `@Bindable var store = store`），這裡只需要唯讀 `store` 顯示目前值。
+/// 分享對象、文字、寶貝與日期（LS-712）。
 extension DiaryEditorView {
-    var dateFieldSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("記錄日期").appFont(.body, weight: .bold).foregroundStyle(Color.lsTextPrimary)
-            dateFieldBox
-            fieldHelp(text: "預設是今天，也可以往前選，補寫之前忘記寫的日子。")
+    // MARK: - 分享對象
+
+    var recipientRow: some View {
+        let author = familyStore.feedAuthor(id: familyStore.ownerUserID)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: AppSpacing.label))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            ProfilePrintChip(size: 44, avatarURL: author.avatarURL)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(author.name)
+                    .appFont(.body, weight: .semibold)
+                    .foregroundStyle(Color.lsTextPrimary)
+                Text(familyStore.myFamily.map { "分享給・\($0.name)" } ?? "分享給家人")
+                    .appFont(.note)
+                    .foregroundStyle(Color.lsTextSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
     }
 
-    private var dateFieldBox: some View {
-        Button {
-            showsDatePicker = true
-        } label: {
-            HStack {
-                HStack(spacing: AppSpacing.label) {
-                    Image(systemName: "calendar").appIconFrame(.medium).foregroundStyle(Color.lsTextSecondary)
-                    Text(DiaryDateFormat.displayString(for: store.entryDate))
-                        .appFont(.body, weight: .semibold)
+    // MARK: - 文字
+
+    private static let wordsPrompt = "這一刻，想記下什麼？"
+    private static let wordsPlaceholder = "寫幾個字給家人看"
+    /// 系統輸入框自己的內距；用來把字對齊卡片的 16 內距。
+    private static let editorInset = CGSize(width: 5, height: 8)
+
+    func wordsCard(minHeight: CGFloat) -> some View {
+        @Bindable var store = store
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(Self.wordsPrompt)
+                .appFont(.body, weight: .semibold)
+                .foregroundStyle(Color.lsTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            // 隱形的同一段文字撐出高度，輸入框跟著長高；超過上限才在框內捲動。
+            Text(store.body.isEmpty ? Self.wordsPlaceholder : store.body + " ")
+                .appFont(.body)
+                .padding(.vertical, Self.editorInset.height)
+                .frame(
+                    maxWidth: .infinity, minHeight: minHeight, maxHeight: max(320, minHeight), alignment: .topLeading
+                )
+                .hidden()
+                .overlay(alignment: .topLeading) {
+                    TextEditor(text: $store.body)
+                        .appFont(.body)
                         .foregroundStyle(Color.lsTextPrimary)
+                        .scrollContentBackground(.hidden)
+                        .padding(.horizontal, -Self.editorInset.width)
+                        .focused($isBodyFocused)
+                        .disabled(store.publishState.isInFlight)
+                        .accessibilityLabel(Self.wordsPrompt)
+                        .accessibilityHint(Self.wordsPlaceholder)
+                        .accessibilityIdentifier(QAAccessibilityID.diaryBodyEditor)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appIconFrame(.medium).foregroundStyle(Color.lsTextSecondary)
+                .overlay(alignment: .topLeading) {
+                    if store.body.isEmpty {
+                        Text(Self.wordsPlaceholder)
+                            .appFont(.body)
+                            .foregroundStyle(Color.lsTextSecondary)
+                            .padding(.vertical, Self.editorInset.height)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+            if store.showsEmptyBodyMessage {
+                replyRow(text: "還沒寫內容，加幾個字再分享吧。")
             }
-            .padding(.horizontal, AppSpacing.insetCard)
-            .frame(minHeight: 60)
-            .background(fieldBackground, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
         }
-        .buttonStyle(.plain)
-        .disabled(store.publishState.isInFlight)
+        .padding(AppSpacing.item)
+        .contentShape(Rectangle())
+        .onTapGesture { isBodyFocused = true }
+        .lsCardShell()
     }
 
-    private func fieldHelp(text: String) -> some View {
-        HStack(alignment: .top, spacing: AppSpacing.label) {
-            Image(systemName: "info").appIconFrame(.small).foregroundStyle(Color.lsTextSecondary)
-            Text(text).appFont(.note).foregroundStyle(Color.lsTextSecondary)
-        }
-    }
+    // MARK: - 寶貝與日期
 
-    // MARK: - 寶貝歸屬
-
-    var childFieldSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            Text("這篇日記是哪個寶貝的？").appFont(.body, weight: .bold).foregroundStyle(Color.lsTextPrimary)
-            childFieldBox
+    /// 放得下就並排，放不下（多個寶貝、大字級）改上下排。
+    @ViewBuilder
+    var detailChips: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: AppSpacing.label) { childChip; dateChip }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.label) { childChip; dateChip }
+                VStack(alignment: .leading, spacing: AppSpacing.label) { childChip; dateChip }
+            }
         }
     }
 
-    private var childFieldBox: some View {
-        Button {
+    private var childChip: some View {
+        chip(label: "寶貝：\(selectedChildrenSummaryText)", title: selectedChildrenSummaryText) {
             showsAttributionSheet = true
-        } label: {
-            HStack {
-                HStack(spacing: AppSpacing.label) {
-                    selectedChildrenAvatarStack
-                    Text(selectedChildrenSummaryText)
-                        .appFont(.body, weight: .semibold)
-                        .foregroundStyle(store.isUnspecifiedChild ? Color.lsTextSecondary : Color.lsTextPrimary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appIconFrame(.medium).foregroundStyle(Color.lsTextSecondary)
+        } leading: {
+            selectedChildrenAvatars
+        }
+        .accessibilityIdentifier(QAAccessibilityID.diaryChildChip)
+    }
+
+    private var dateChip: some View {
+        let title = FeedCardMeta.dayText(store.entryDate)
+        return chip(label: "日期：\(title)", title: title) {
+            showsDatePicker = true
+        } leading: {
+            Image(systemName: "calendar").appIconFrame(.medium)
+        }
+        .accessibilityIdentifier(QAAccessibilityID.diaryDateChip)
+    }
+
+    private func chip(
+        label: String, title: String, action: @escaping () -> Void, @ViewBuilder leading: () -> some View
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24)
+        return Button(action: action) {
+            HStack(spacing: AppSpacing.label) {
+                leading()
+                Text(title).appFont(.body, weight: .semibold).multilineTextAlignment(.leading)
+                Image(systemName: "chevron.down").appIconFrame(.small)
             }
-            .padding(.horizontal, AppSpacing.insetCard)
-            .padding(.vertical, AppSpacing.group)
-            .frame(minHeight: 56)
-            .background(fieldBackground, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
+            .foregroundStyle(Color.lsAccent)
+            .padding(.vertical, AppSpacing.label)
+            .padding(.horizontal, AppSpacing.cardPadding)
+            .frame(minHeight: 48)
+            .background(Color.lsSurface, in: shape)
+            .overlay(shape.strokeBorder(Color.lsControlLine, lineWidth: 1))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .disabled(store.publishState.isInFlight)
+        .accessibilityLabel(label)
     }
 
     private var selectedChildren: [Child] {
@@ -87,35 +143,33 @@ extension DiaryEditorView {
     }
 
     private var selectedChildrenSummaryText: String {
-        // 頓號「、」列出多個獨立的人——刻意跟年齡標籤用的「·」不同字（`design/littlesprout.pen`
-        // Handoff Notes `B5Tahj`）。
-        store.isUnspecifiedChild ? "不指定" : selectedChildren.map(\.name).joined(separator: "、")
+        store.isUnspecifiedChild ? "不指定寶貝" : selectedChildren.map(\.name).joined(separator: "、")
     }
 
-    /// R3 既有修正：AX3 下固定尺寸頭像＋姓名縮寫文字會被壓縮撐爆容器，覆寫到 64×64（重疊
-    /// 24pt）；一般字級維持 32×32（重疊 20pt）——兩檔離散值，不是連續縮放（同 `ChildAvatarView`
-    /// 文件註解：縮寫本身是裝飾性識別符號，不吃 Dynamic Type，這裡改的是「用哪個固定尺寸」）。
-    private var avatarSize: CGFloat { dynamicTypeSize.isAccessibilitySize ? 64 : 32 }
-    private var avatarOverlap: CGFloat { dynamicTypeSize.isAccessibilitySize ? 24 : 20 }
-
     @ViewBuilder
-    private var selectedChildrenAvatarStack: some View {
+    private var selectedChildrenAvatars: some View {
+        let size: CGFloat = dynamicTypeSize.isAccessibilitySize ? 48 : 28
         if selectedChildren.isEmpty {
-            Image(systemName: "person.2")
-                .appIconFrame(.medium)
-                .foregroundStyle(Color.lsTextSecondary)
+            Image(systemName: "person.2").appIconFrame(.medium)
         } else {
-            ZStack(alignment: .leading) {
-                ForEach(Array(selectedChildren.prefix(2).enumerated()), id: \.element.id) { index, child in
-                    ChildAvatarView(name: child.name, size: avatarSize)
-                        .overlay(Circle().strokeBorder(Color.lsSurface, lineWidth: 2))
-                        .offset(x: CGFloat(index) * avatarOverlap)
+            HStack(spacing: -size / 3) {
+                ForEach(selectedChildren.prefix(2)) { child in
+                    ChildAvatarView(name: child.name, size: size, avatarURL: childrenStore.avatarURL(for: child))
                 }
             }
-            .frame(
-                width: selectedChildren.count > 1 ? avatarSize + avatarOverlap : avatarSize,
-                height: avatarSize
-            )
         }
+    }
+
+    // MARK: - 私密說明
+
+    var privacyNote: some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.label) {
+            Image(systemName: "lock").appIconFrame(.small).accessibilityHidden(true)
+            Text("只有家人看得到這則回憶")
+                .appFont(.note)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Color.lsTextSecondary)
+        .padding(.horizontal, 4)
     }
 }

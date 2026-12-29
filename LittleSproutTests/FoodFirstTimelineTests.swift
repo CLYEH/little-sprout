@@ -4,7 +4,7 @@ import XCTest
 
 /// LS-383：時間軸「第一次吃到〇〇」卡片（`food_first`）的資料層與卡片規則——
 /// - 驗收②「feed item 解碼四態」：`food_first` 解成已知 kind；組裝後無照片／有照片／只有日期三態的內容與
-///   卡片區塊組合；與同日日記落在同一個 Day Divider（同日並列）。
+///   反應、一句話；與同日日記並列。
 /// - 驗收②「Book Row 導向該類別」：`TimelineRoute.foodBook(for:)` 帶的是那項食物的類別，不是圖鑑預設第一類。
 /// - 驗收②「無互動列」：`food_first` 不能互動、`TimelineStore` 不替它查愛心計數（`get_reaction_counts` 不收
 ///   `food_first`，送了必撞 enum 轉型錯誤）。
@@ -84,7 +84,6 @@ final class FoodFirstTimelineTests: XCTestCase {
 
         XCTAssertNil(content.photo)
         XCTAssertEqual(content.item, pumpkin)
-        XCTAssertEqual(FoodFirstCardCopy.sections(for: content), [.head, .note, .bookRow, .signature])
         XCTAssertEqual(FoodFirstCardCopy.reaction(record)?.label, "喜歡")
         XCTAssertTrue(stub.fetchMediaCalls.isEmpty, "沒有 media_id 的食物卡不該查 media")
         XCTAssertTrue(stub.signedURLsCalls.isEmpty, "沒有照片就不簽名")
@@ -111,7 +110,6 @@ final class FoodFirstTimelineTests: XCTestCase {
         XCTAssertEqual(content.photo?.signedURL, thumbURL)
         XCTAssertEqual(stub.fetchMediaCalls, [[mediaID]])
         XCTAssertEqual(stub.signedURLsCalls, [["f/thumb.jpg"]], "簽縮圖、不簽原圖")
-        XCTAssertEqual(FoodFirstCardCopy.sections(for: content), [.head, .note, .photo, .bookRow, .signature])
     }
 
     /// ③ 只記了日期（沒選反應、沒寫一句話）：反應列與 Note 都隱藏（稿 `A5xBK` `OZHA9`／`MR5Yu` 關閉）。
@@ -124,12 +122,10 @@ final class FoodFirstTimelineTests: XCTestCase {
 
         XCTAssertNil(FoodFirstCardCopy.reaction(content.record))
         XCTAssertNil(FoodFirstCardCopy.note(content.record))
-        XCTAssertEqual(FoodFirstCardCopy.sections(for: content), [.head, .bookRow, .signature])
     }
 
-    /// ④ 與同日日記並列：`food_first` 的 `occurred_at` 是 `first_tried_on` 的 UTC 午夜、日記是 `entry_date` 的 UTC
-    /// 午夜——同一天就落在同一個 Day Divider 底下（稿 Feed Excerpt `owgBO`），不各自開一天。
-    func test_sameDayWithDiary_groupedUnderOneDayDivider() async throws {
+    /// ④ 與同日日記並列：兩張卡都有內容、照後端給的順序。
+    func test_sameDayWithDiary_keepsServerOrder() async throws {
         let day = BirthdayFormat.date(fromWireString: "2026-08-20")!
         let record = makeRecord(foodID: "pumpkin", day: "2026-08-20", mediaID: nil, note: nil)
         let diaryID = UUID()
@@ -141,12 +137,8 @@ final class FoodFirstTimelineTests: XCTestCase {
         ]
 
         let entries = try await TimelineContentAssembler.assemble(pointers: pointers, apiClient: stub)
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        let groups = TimelineDayGrouping.group(entries, calendar: utc)
 
-        XCTAssertEqual(groups.count, 1, "同一天的食物卡與日記卡應共用一個 Day Divider")
-        XCTAssertEqual(groups.first?.entries.map(\.kind), [.foodFirst, .diary])
+        XCTAssertEqual(entries.map(\.kind), [.foodFirst, .diary])
         XCTAssertTrue(entries.allSatisfy { $0.content != nil })
     }
 
@@ -178,7 +170,7 @@ final class FoodFirstTimelineTests: XCTestCase {
         XCTAssertEqual(TimelineRoute.foodBook(for: content), .foodBook(childID: childID, category: .dairy))
         XCTAssertEqual(
             FoodFirstCardCopy.bookRowLabel(childName: child.name, category: content.item.category),
-            "收進小安的飲食圖鑑 · 乳製品"
+            "收進小安的飲食圖鑑・乳製品"
         )
     }
 
@@ -206,24 +198,17 @@ final class FoodFirstTimelineTests: XCTestCase {
         XCTAssertEqual(stub.reactionCountsCalls.map(\.targetType), ["diary"], "不替 food_first 查愛心計數")
     }
 
-    // MARK: - 文案與署名
+    // MARK: - 文案
 
-    func test_copy_headlineAndSignatureAgeAsOfFirstTriedDay() {
+    func test_copy_headline() {
         XCTAssertEqual(FoodFirstCardCopy.headline(foodName: "南瓜"), "第一次吃到南瓜")
-        let firstTriedOn = BirthdayFormat.date(fromWireString: "2025-10-20")!
-        let parts = FoodFirstCardCopy.signature(child: child, firstTriedOn: firstTriedOn)
-        XCTAssertEqual(parts.name, "小安")
-        // 年齡＝第一次吃那天（6 個月大），不是今天；「·」後與年齡內 U+00A0、「個⁠月⁠大」U+2060（LS-367 規則同源）。
-        XCTAssertEqual(parts.age, "6\u{00A0}個\u{2060}月\u{2060}大")
     }
 
-    /// LS-424：稿 `Wqlnp` Sep 節點 `c1erNo` 內容＝U+0020 · U+00A0，且「·」與年齡之間不再有字元級空白（那段 gap 改由
-    /// View 的 `$sp-tight` 負責），否則兩處疊加。
-    func test_signature_separatorCodepoints_spaceDotNBSP_andAgeHasNoLeadingGap() {
+    /// 署名的年齡＝第一次吃那天（6 個月大），不是今天。
+    func test_meta_ageAsOfFirstTriedDay() {
         let firstTriedOn = BirthdayFormat.date(fromWireString: "2025-10-20")!
-        let parts = FoodFirstCardCopy.signature(child: child, firstTriedOn: firstTriedOn)
-        XCTAssertEqual(parts.separator.unicodeScalars.map(\.value), [0x20, 0xB7, 0xA0], "Sep 逐字：U+0020 · U+00A0")
-        XCTAssertEqual(parts.age.unicodeScalars.first?.value, 0x36, "年齡以數字 6 開頭，沒有殘留的前導空白或 U+00A0")
+        let text = FeedCardMeta.text(date: firstTriedOn, children: [child], ageAsOf: firstTriedOn, ageTimeZone: .gmt)
+        XCTAssertTrue(text.hasSuffix("・小安・6\u{00A0}個\u{2060}月\u{2060}大"), text)
     }
 
     // MARK: - helpers

@@ -22,7 +22,7 @@ struct AlbumDeleteConfirmationSheet: View {
     var body: some View {
         DeleteConfirmationSheet(
             headTitle: "要刪除「\(albumTitle)」相簿嗎？",
-            bodyText: "這本相簿會從相簿列表移除；裡面的照片不會被刪除，之後還能在時間軸看到。這個動作目前無法在 App 內復原。",
+            bodyText: "這本相簿會從相簿列表移除；裡面的照片不會被刪除，之後還能在動態看到。這個動作目前無法在 App 內復原。",
             confirmLabel: "刪除相簿",
             confirmAction: { try await apiClient.setAlbumDeleted(albumID: albumID, deleted: true) },
             onSuccess: onDeleted

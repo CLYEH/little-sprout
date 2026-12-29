@@ -22,16 +22,15 @@ extension DiaryDetailView {
                 if isResolvingContentActions {
                     ProgressView()
                 } else {
-                    Image(systemName: "ellipsis.circle").appIconFrame(.medium)
+                    HStack(spacing: AppSpacing.label) {
+                        Image(systemName: "ellipsis").appIconFrame(.medium)
+                        if dynamicTypeSize.isAccessibilitySize { Text("更多").appFont(.body, weight: .semibold) }
+                    }
                 }
             }
-            // 一開始用 `.toolbar { ToolbarItem(placement: .topBarTrailing) { ... } }`＋padding
-            // 撐大內容——模擬器實測熱區只有 57×36pt，跟 `DiaryEditorView` 文件註解描述的
-            // 「padding 直接加高內容本身」現象不同：nav bar bar button item 的高度似乎被系統
-            // 夾在導覽列本身的高度內，padding 對高度不生效（對寬度有效，57pt 已經比純 icon 寬）。
-            // 改成一般內容區塊裡的按鈕（同 `FamilyMembersView.actionMenu` 既有手法）——明確
-            // `.frame(width:height:)` 而不是 padding，`tap-target-check.sh` 實測穩定 ≥44×44pt。
-            .frame(width: 48, height: 48)
+            .foregroundStyle(Color.lsAccent)
+            // 用 `.frame` 而不是 padding 撐熱區：放在一般內容裡實測穩定 ≥44×44pt。
+            .frame(minWidth: 48, minHeight: 48)
             .contentShape(Rectangle())
         }
         .disabled(!isContentActionsReady || isResolvingContentActions)

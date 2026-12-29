@@ -17,10 +17,10 @@ final class EULAConsentUITests: XCTestCase {
         XCTAssertTrue(agreeButton.waitForExistence(timeout: 5), "EULA 同意頁應顯示「我已閱讀並同意」實心主鈕")
         agreeButton.tap()
 
-        let timelineHeader = app.staticTexts["時間軸"]
+        let timelineHeader = app.staticTexts["家庭動態"]
         XCTAssertTrue(
             timelineHeader.waitForExistence(timeout: 5),
-            "同意後應換到主畫面，時間軸分頁的自訂 Header 文字「時間軸」應出現"
+            "同意後應換到主畫面，時間軸分頁的自訂 標題「家庭動態」應出現"
         )
         XCTAssertFalse(
             app.staticTexts["使用條款更新"].exists,
