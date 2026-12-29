@@ -5,7 +5,7 @@ import SwiftUI
 extension CommentsSheetView {
     private static var endAnchor: String { "comments.end" }
 
-    func pageBody(header: PageHeader) -> some View {
+    func pageBody(header: @escaping PageHeader) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
