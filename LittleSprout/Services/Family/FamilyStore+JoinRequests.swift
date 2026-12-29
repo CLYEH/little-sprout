@@ -66,13 +66,36 @@ extension FamilyStore {
     func refreshPendingJoinRequests() async -> [PendingJoinRequest] {
         guard !listJoinRequestsState.isSubmitting else { return pendingJoinRequests }
         listJoinRequestsState = .submitting
+        let generation = pendingJoinRequestsGeneration
         do {
-            pendingJoinRequests = try await apiClient.listJoinRequests()
+            let fetched = try await apiClient.listJoinRequests()
+            guard generation == pendingJoinRequestsGeneration else { return pendingJoinRequests }
+            pendingJoinRequests = fetched.filter { !resolvedJoinRequestIDs.contains($0.requestID) }
             listJoinRequestsState = .success
         } catch {
+            guard generation == pendingJoinRequestsGeneration else { return pendingJoinRequests }
             listJoinRequestsState = .failure(AppError.map(error))
         }
         return pendingJoinRequests
+    }
+
+    /// 待審提示的文字（設定頁「邀請家人」列副標、分頁列的 VoiceOver 值）；沒有待審就是 nil。
+    var pendingJoinRequestsSummary: String? {
+        Self.pendingJoinRequestsSummary(count: pendingJoinRequests.count)
+    }
+
+    nonisolated static func pendingJoinRequestsSummary(count: Int) -> String? {
+        count > 0 ? "\(count) 位家人等你核准" : nil
+    }
+
+    /// 換使用者、登出或離開家庭時清掉待審清單；進行中的查詢結果也作廢。
+    func clearPendingJoinRequests() {
+        pendingJoinRequestsGeneration += 1
+        listJoinRequestsState = .idle
+        pendingJoinRequests = []
+        joinRequestActionError = nil
+        processingJoinRequestIDs = []
+        resolvedJoinRequestIDs = []
     }
 
     /// 這筆申請目前是否有核准／拒絕動作正在進行中——每筆申請各自的旗標，核准 A 不擋拒絕 B
@@ -108,10 +131,7 @@ extension FamilyStore {
         requestJoinState = .idle
         myJoinRequest = nil
         withdrawJoinState = .idle
-        listJoinRequestsState = .idle
-        pendingJoinRequests = []
-        joinRequestActionError = nil
-        processingJoinRequestIDs = []
+        clearPendingJoinRequests()
     }
 
     /// 核准／拒絕共用的骨架：per-request-id 旗標擋同一筆的重複點擊、成功後從本地清單移除、
@@ -123,6 +143,7 @@ extension FamilyStore {
         defer { processingJoinRequestIDs.remove(requestID) }
         do {
             try await action()
+            resolvedJoinRequestIDs.insert(requestID)
             pendingJoinRequests.removeAll { $0.requestID == requestID }
             return true
         } catch {

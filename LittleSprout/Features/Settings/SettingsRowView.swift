@@ -31,6 +31,8 @@ struct SettingsRowView: View {
     var leading: AnyView?
     /// LS-404（同上）：第三行失敗文字（`$danger` 600、`$fs-note`），接在副標之後；nil 不畫。
     var failureLine: String?
+    /// LS-727：等待處理的件數，畫在 chevron 之前；0 不畫。說明文字由 `value` 給。
+    var badgeCount: Int = 0
 
     private var textStack: some View {
         VStack(alignment: .leading, spacing: AppSpacing.tight) {
@@ -67,6 +69,7 @@ struct SettingsRowView: View {
                 textStack
                 Spacer(minLength: AppSpacing.group)
             }
+            CountBadge(count: badgeCount, size: .large)
             if let toggleIsOn {
                 PushToggleVisual(isOn: toggleIsOn)
             } else if showsChevron {

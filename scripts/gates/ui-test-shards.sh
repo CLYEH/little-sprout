@@ -63,6 +63,7 @@ TimelineHeaderNarrowWidthUITests 87
 UploadQueueSheetUITests 87
 AlbumDetailViewTests 82
 SectionTabBarTests 81
+PendingJoinRequestUITests 60
 DiaryDetailVideoUITests 72
 AlbumsViewTests 62
 DeleteConfirmationAX3UITests 61

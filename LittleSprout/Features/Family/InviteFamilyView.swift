@@ -3,9 +3,9 @@ import UIKit
 
 /// LS-18 / 07 邀請家人（空／載入／已產生三態，含 07a／07c）。版式依
 /// `design/littlesprout.pen` frame `z6DOE`（07a）／`CHLio`（07c）／`kcGJa`（07）：Header →
+/// 審核清單（owner 有待審申請才有，LS-108，見 `InviteFamilyView+PendingApprovals.swift`）→
 /// 狀態相關的視覺卡 → 角色列（互動選擇／唯讀狀態，見 LS-111）→（已產生／載入才有）
-/// `ApprovalStatusRow` → 次要動作（複製碼／名額文案）→（owner 有待審申請才有）審核清單
-/// （LS-108，見 `InviteFamilyView+PendingApprovals.swift`）→ 破壞性重新產生區 → 釘底 Action Bar
+/// `ApprovalStatusRow` → 次要動作（複製碼／名額文案）→ 破壞性重新產生區 → 釘底 Action Bar
 /// （LS-111 R6 起「畫面有且僅有一顆貫穿全狀態主 CTA」的釘底動作帶慣例：hairline ＋ 依狀態變化
 /// 的主要動作，`.safeAreaInset(edge: .bottom)`，內容區維持可捲動）。
 ///
@@ -49,6 +49,12 @@ struct InviteFamilyView: View {
         ScrollableFillView {
             VStack(alignment: .leading, spacing: 0) {
                 headerSection
+                // LS-727：不看邀請碼狀態、排在最前面——碼過期或名額用完後申請仍在等，而從設定頁的提示點進來的人
+                // 就是要處理這件事。
+                if !familyStore.pendingJoinRequests.isEmpty {
+                    pendingApprovalsSection
+                        .padding(.top, AppSpacing.item)
+                }
                 visualCard
                     .padding(.top, AppSpacing.item)
                 if let error = currentError {
@@ -66,10 +72,6 @@ struct InviteFamilyView: View {
                         .padding(.top, AppSpacing.section)
                     secondaryActionsSection
                         .padding(.top, AppSpacing.section)
-                    if !familyStore.pendingJoinRequests.isEmpty {
-                        pendingApprovalsSection
-                            .padding(.top, AppSpacing.section)
-                    }
                     destructiveSection
                         .padding(.top, AppSpacing.section)
                 }
@@ -263,7 +265,11 @@ extension InviteFamilyView {
     // MARK: - Helpers
 
     func generate() {
-        Task { await familyStore.createInvite(role: selectedRole) }
+        Task {
+            await familyStore.createInvite(role: selectedRole)
+            // 重新產生會撤銷舊碼，掛在舊碼下的待審申請在後端一併消失——重查才不會留著處理不了的列。
+            await familyStore.refreshPendingJoinRequests()
+        }
     }
 
     /// R2 N1：查詢失敗態的重試——呼叫跟 `onAppear` 相同的方法，成功會把 `lookupInviteState`

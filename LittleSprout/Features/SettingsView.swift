@@ -272,7 +272,10 @@ struct SettingsView: View {
             NavigationLink {
                 InviteFamilyView(familyStore: familyStore)
             } label: {
-                SettingsRowView(icon: "person.badge.plus", label: "邀請家人")
+                SettingsRowView(
+                    icon: "person.badge.plus", label: "邀請家人", value: familyStore.pendingJoinRequestsSummary,
+                    badgeCount: familyStore.pendingJoinRequests.count
+                )
             }
             // LS-188：垂直置中 UITest 用（單行列樣本）。
             .accessibilityIdentifier(QAAccessibilityID.settingsInviteRow)
