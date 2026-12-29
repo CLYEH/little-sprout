@@ -21,15 +21,18 @@ final class GrowthInitialLoadingStateRegressionTests: XCTestCase {
             .joined(separator: "\n")
     }
 
+    /// LS-725：`hasLoaded` 只在成功載入過一次之後才是 `true`（`PageCacheTests` 有測），首次載入仍顯示轉圈。
+    ///
     /// mutation：把 `content(_:)` 的 `if case .submitting = growthStore.loadState,
-    /// growthStore.isEmpty { ProgressView() } else { ... }` 拿掉，直接進 `regularLayout`／
+    /// growthStore.isEmpty, !growthStore.hasLoaded { ProgressView() } else { ... }` 拿掉，直接進 `regularLayout`／
     /// `compactLayout`（R1／R2 的舊行為），這支測試轉紅——首次載入會誤呈現成 04 空狀態。
     func test_content_showsProgressViewDuringInitialLoad_notEmptyStateSkeleton() throws {
         let source = try sourceText(relativePath: "LittleSprout/Features/Growth/ChildGrowthDetailView.swift")
 
         XCTAssertTrue(
             source.contains(
-                "if case .submitting = growthStore.loadState, growthStore.isEmpty {\n"
+                "if case .submitting = growthStore.loadState, growthStore.isEmpty, "
+                    + "!growthStore.hasLoaded {\n"
                     + "            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)"
             ),
             "content(_:) 應該在首次載入（.submitting 且還沒有資料）時顯示 ProgressView，不能直接落到"

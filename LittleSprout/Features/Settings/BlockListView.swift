@@ -17,7 +17,10 @@ struct BlockListView: View {
 
     @State private var loadState: TimelineOperationState = .idle
     @State private var blockedUsers: [BlockedUserRecord] = []
+    /// 重抓期間解除的人——較早查到的回應不能把他們帶回來（LS-725）。
+    @State private var unblockedIDs: Set<UUID> = []
     @State private var unblockTarget: BlockedUserRecord?
+    @Environment(\.pageCache) private var pageCache
 
     var body: some View {
         ScrollView {
@@ -31,6 +34,7 @@ struct BlockListView: View {
         }
         .appBackground()
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if loadState == .idle { blockedUsers = pageCache?.blockedUsers ?? [] } }
         .task(id: familyStore.myFamily?.id) {
             await load()
         }
@@ -39,7 +43,9 @@ struct BlockListView: View {
                 familyID: familyStore.myFamily?.id ?? UUID(), memberName: displayName(for: target.blockedID),
                 blockedID: target.blockedID, safetyAPIClient: safetyAPIClient,
                 onUnblocked: {
+                    unblockedIDs.insert(target.blockedID)
                     blockedUsers.removeAll { $0.blockedID == target.blockedID }
+                    pageCache?.forgetSharedContent()
                     Task { await timelineStore.refreshWithCurrentFilter() }
                 }
             )
@@ -61,8 +67,10 @@ struct BlockListView: View {
     private var content: some View {
         switch loadState {
         case .idle, .submitting:
-            if blockedUsers.isEmpty {
+            if blockedUsers.isEmpty, pageCache?.blockedUsers == nil {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if blockedUsers.isEmpty {
+                emptyState
             } else {
                 card
             }
@@ -146,8 +154,12 @@ struct BlockListView: View {
     private func load() async {
         guard let familyID = familyStore.myFamily?.id else { return }
         loadState = .submitting
+        unblockedIDs = []
         do {
-            blockedUsers = try await safetyAPIClient.listBlockedUsers(familyID: familyID)
+            let generation = pageCache?.generation
+            let fetched = try await safetyAPIClient.listBlockedUsers(familyID: familyID)
+            blockedUsers = fetched.filter { !unblockedIDs.contains($0.blockedID) }
+            pageCache?.write(ifCurrent: generation) { $0.blockedUsers = fetched }
             loadState = .success
         } catch {
             loadState = .failure(AppError.map(error))

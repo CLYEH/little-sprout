@@ -75,7 +75,7 @@ struct PrintPhotoCard: View {
                 .resizable()
                 .scaledToFill()
         } else if let remoteURL {
-            AsyncImage(url: remoteURL) { phase in
+            CachedAsyncImage(url: remoteURL) { phase in
                 if case .success(let image) = phase {
                     image.resizable().scaledToFill()
                 }

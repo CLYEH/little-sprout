@@ -59,8 +59,11 @@ struct ProfileEditView: View {
         .task {
             familyStore.resetUpdateDisplayNameState()
             familyStore.resetUpdateAvatarState()
+            // LS-725：先填已知的名字，不等網路；重抓期間使用者已經動手改就不覆蓋。
+            let knownName = familyStore.myProfile?.displayName ?? displayName
+            displayName = knownName
             await familyStore.refreshProfile()
-            if let name = familyStore.myProfile?.displayName {
+            if let name = familyStore.myProfile?.displayName, displayName == knownName {
                 displayName = name
             }
         }

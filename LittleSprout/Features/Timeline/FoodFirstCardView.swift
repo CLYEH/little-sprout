@@ -98,7 +98,7 @@ struct FoodFirstCardView: View {
             .frame(maxWidth: .infinity)
             .overlay {
                 if let url = photo.signedURL {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         if case .success(let image) = phase {
                             image.resizable().scaledToFill()
                         }

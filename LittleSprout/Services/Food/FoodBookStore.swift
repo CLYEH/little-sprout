@@ -27,6 +27,8 @@ final class FoodBookStore {
     private(set) var catalog: [FoodCatalogItem] = []
     private(set) var records: [ChildFoodRecord] = []
     private(set) var loadState: FoodBookLoadState = .idle
+    /// LS-725：同 `GrowthStore.localEdits`——重抓期間有儲存／刪除就再抓一次，不讓舊清單蓋掉。
+    private var localEdits = 0
 
     /// `food_id` → 那一筆記錄。partial unique index 保證同一寶貝同一食物最多一筆未刪記錄，
     /// `uniquingKeysWith` 只是防禦（取第一筆，不崩潰）。
@@ -48,9 +50,15 @@ final class FoodBookStore {
         guard !loadState.isLoading else { return false }
         loadState = .loading
         do {
+            var editsAtStart = localEdits
             async let catalogResult = apiClient.listFoodCatalog()
             async let recordsResult = apiClient.listChildFoodRecords(childID: childID)
-            let (newCatalog, newRecords) = try await (catalogResult, recordsResult)
+            let newCatalog = try await catalogResult
+            var newRecords = try await recordsResult
+            while editsAtStart != localEdits {
+                editsAtStart = localEdits
+                newRecords = try await apiClient.listChildFoodRecords(childID: childID)
+            }
             apply(catalog: newCatalog, records: newRecords)
             loadState = .loaded
             return true
@@ -65,12 +73,14 @@ final class FoodBookStore {
     /// 寶貝、store 已重建成別的孩子）直接忽略，不把 A 孩子的記錄塞進 B 孩子的圖鑑。
     func applySaved(_ record: ChildFoodRecord) {
         guard record.childID == childID else { return }
+        localEdits += 1
         apply(catalog: catalog, records: records.filter { $0.foodID != record.foodID } + [record])
     }
 
     /// LS-380：刪除（`delete_child_food_record` 成功）後就地移除——格子退回「還沒吃」（灰階），計數同步
     /// 減一（API.md §3：UI 語意是「這格圖鑑退回未嘗試」）。
     func removeRecord(id: UUID) {
+        localEdits += 1
         apply(catalog: catalog, records: records.filter { $0.id != id })
     }
 

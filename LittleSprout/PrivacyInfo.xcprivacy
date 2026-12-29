@@ -7,7 +7,8 @@
   required-reason API（LS-145 handoff 附 grep 證據）。目前只有一類：
     File Timestamp APIs（`FileManager.attributesOfItem(atPath:)`）——
       app 側：LittleSprout/Services/Diary/MediaUploadService.swift `fileByteSize(at:)`
-        （上傳前讀本機暫存媒體檔大小，`.size` 鍵）。
+        （上傳前讀本機暫存媒體檔大小，`.size` 鍵）；LittleSprout/Services/Media/MediaDiskCache.swift
+        （照片快取檔的大小與修改時間，決定先清哪些，LS-725）。
       依賴側：supabase-swift `Sources/Storage/MultipartFormData.swift`（同一支 API，
         `Storage` module 沒有自帶 PrivacyInfo.xcprivacy——grep
         DerivedData/…/SourcePackages/checkouts/supabase-swift 全 Sources 確認）。

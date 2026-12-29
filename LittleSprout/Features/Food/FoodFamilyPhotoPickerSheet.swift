@@ -24,6 +24,7 @@ struct FoodFamilyPhotoPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.pageCache) private var pageCache
     @State private var photos: [FamilyPhoto]?
     @State private var loadError: AppError?
     @State private var urls: [String: URL] = [:]
@@ -43,7 +44,7 @@ struct FoodFamilyPhotoPickerSheet: View {
     }
 
     private var isAccessibilityLayout: Bool { dynamicTypeSize.isAccessibilitySize }
-    private var isAlbumEmpty: Bool { photos?.isEmpty == true }
+    private var isAlbumEmpty: Bool { photos?.isEmpty == true && loadError == nil }
 
     var body: some View {
         VStack(spacing: AppSpacing.block) {
@@ -58,6 +59,10 @@ struct FoodFamilyPhotoPickerSheet: View {
         .background(Color.lsSurface)
         .presentationDetents([.large])
         .presentationDragIndicator(.hidden)
+        .onAppear {
+            guard photos == nil, let cached = pageCache?.familyPhotos[childID] else { return }
+            (photos, urls) = (cached.photos, cached.urls)
+        }
         .task { await load() }
     }
 
@@ -84,7 +89,7 @@ struct FoodFamilyPhotoPickerSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if let photos {
+        if let photos, !photos.isEmpty || loadError == nil {
             if photos.isEmpty {
                 // 03g：Empty Print（同留言空狀態 `K1yE6j`）＋一句話，不畫灰色格子骨架（那是載入中的慣例）。
                 VStack(spacing: AppSpacing.item) {
@@ -97,22 +102,36 @@ struct FoodFamilyPhotoPickerSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                grid(FamilyPhotoSections.make(photos: photos, recordDate: recordDate))
+                VStack(spacing: AppSpacing.item) {
+                    // LS-725：畫面上是上次的照片，重抓失敗要說。
+                    if let loadError {
+                        HStack(spacing: AppSpacing.group) {
+                            Text(loadError.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            reloadButton
+                        }
+                    }
+                    grid(FamilyPhotoSections.make(photos: photos, recordDate: recordDate))
+                }
             }
         } else if let loadError {
             VStack(spacing: AppSpacing.item) {
                 Text(loadError.userFacingMessage).appFont(.body).multilineTextAlignment(.center)
-                Button {
-                    Task { await load() }
-                } label: {
-                    Text("重新載入").appFont(.body, weight: .semibold).frame(minHeight: 48)
-                        .foregroundStyle(Color.lsAccent)
-                }
+                reloadButton
             }
             .foregroundStyle(Color.lsTextPrimary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var reloadButton: some View {
+        Button {
+            Task { await load() }
+        } label: {
+            Text("重新載入").appFont(.body, weight: .semibold).frame(minHeight: 48)
+                .foregroundStyle(Color.lsAccent)
         }
     }
 
@@ -152,7 +171,7 @@ struct FoodFamilyPhotoPickerSheet: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: isAccessibilityLayout ? 130 : 104)
                 .overlay {
-                    AsyncImage(url: urls[photo.displayPath]) { phase in
+                    CachedAsyncImage(url: urls[photo.displayPath]) { phase in
                         if case .success(let image) = phase {
                             image.resizable().scaledToFill()
                         }
@@ -222,11 +241,15 @@ struct FoodFamilyPhotoPickerSheet: View {
     /// 清單一次讀、簽名 URL 一次批次取（不逐張 await）。
     private func load() async {
         loadError = nil
+        let generation = pageCache?.generation
         do {
             let loaded = try await apiClient.listFamilyPhotos(childID: childID)
             let signed = try await apiClient.signedURLs(forStoragePaths: loaded.map(\.displayPath))
             urls = signed
             photos = loaded
+            pageCache?.write(ifCurrent: generation) {
+                $0.familyPhotos[childID] = FamilyPhotosSnapshot(photos: loaded, urls: signed)
+            }
         } catch {
             loadError = AppError.map(error)
         }

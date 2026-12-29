@@ -95,17 +95,33 @@ extension AlbumDetailView {
     /// 方法：`.task(id:)` 第一次出現時呼叫一次，guard 落空時的「重新載入」按鈕
     /// （`seedLoadFailureState`）需要能再呼叫同一段邏輯（`.task(id:)` 只在 `albumID` 變化時
     /// 重跑，使用者手動重試不會改變 `albumID`，不能只靠它）。
+    ///
+    /// LS-725：拆成「建 store」（`.onAppear`，同步，第一幀就有上次的照片）與「重抓」（`.task`）。
     @MainActor
     func loadDetailStoreIfNeeded() async {
+        prepareDetailStoreIfNeeded()
+        guard let store = detailStore, store.loadState == .idle else { return }
+        // 獨立的 `Task`：使用者提早離開也讓它跑完，下次進來就有內容。
+        let cache = pageCache
+        let generation = cacheGeneration
+        await Task {
+            guard await store.refresh() else { return }
+            cache?.rememberAlbumPhotos(store.photos, albumID: store.albumID, generation: generation)
+        }.value
+    }
+
+    @MainActor
+    func prepareDetailStoreIfNeeded() {
         guard detailStore == nil else { return }
         guard let familyID = familyStore.myFamily?.id, let seed = albumSeed else {
             seedLoadFailed = true
             return
         }
         seedLoadFailed = false
+        cacheGeneration = pageCache?.generation
         let store = AlbumDetailStore(
             albumID: albumID, familyID: familyID, title: seed.title, childIDs: seed.childIds,
-            apiClient: albumsStore.apiClient
+            apiClient: albumsStore.apiClient, cachedPhotos: pageCache?.albumPhotos[albumID] ?? []
         )
         detailStore = store
         // LS-304：與 `detailStore` 同一刻建立，同壽命——見 `AlbumImportUploadCoordinator`
@@ -114,7 +130,12 @@ extension AlbumDetailView {
             familyID: familyID, mediaUploadService: mediaUploadService, albumsStore: albumsStore
         )
         albumsStore.subscribeDetailStore(albumID: albumID, store)
-        await store.refresh()
+    }
+
+    /// 離開時記下目前的照片——重抓之後才加入的照片（`reflectUploadedMedia`）也要算進去。
+    func rememberPhotos() {
+        guard let detailStore, detailStore.loadState == .success else { return }
+        pageCache?.rememberAlbumPhotos(detailStore.photos, albumID: albumID, generation: cacheGeneration)
     }
 
     var seedLoadFailureState: some View {

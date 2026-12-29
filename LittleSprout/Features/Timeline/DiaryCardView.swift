@@ -270,7 +270,7 @@ struct DiaryCardView: View {
     private func thumbnailImage(_ photo: MediaContent) -> some View {
         Group {
             if let url = photo.signedURL {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
                         image.resizable().scaledToFill()
