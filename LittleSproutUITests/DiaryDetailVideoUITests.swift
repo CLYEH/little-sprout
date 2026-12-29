@@ -44,7 +44,9 @@ final class DiaryDetailVideoUITests: XCTestCase {
         let comment = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "LS-712 comment")).firstMatch
         XCTAssertTrue(comment.waitForExistence(timeout: 10), "送出的留言應該出現在頁面上")
-        app.swipeDown() // 收鍵盤
+        // 這一頁要把手指拖到鍵盤上才會收鍵盤，`swipeDown()` 拖得不夠遠。
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "鍵盤要先收起")
         app.swipeUp() // 捲到底，影片和留言同時露出
         XCTAssertTrue(videoTile.waitForHittable(timeout: 10))
@@ -61,6 +63,8 @@ final class DiaryDetailVideoUITests: XCTestCase {
         let closeButton = app.buttons["關閉"]
         XCTAssertTrue(waitForCloseButtonAppearing(closeButton, in: app), "影片應該照樣打開")
         closeButton.tap()
+        XCTAssertTrue(closeButton.waitForNonExistence(timeout: 10), "影片要先關掉")
+        app.swipeDown() // 剛才捲到底，「⋯」在畫面上方外面
         app.buttons["更多操作"].tapWhenHittable(timeout: 10)
         XCTAssertTrue(
             app.staticTexts["「今天在溜滑梯上玩得好開心。」"].waitForExistence(timeout: 5), "關掉影片後「⋯」應該還開得出來"
