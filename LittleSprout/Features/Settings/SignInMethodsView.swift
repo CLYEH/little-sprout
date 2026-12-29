@@ -289,6 +289,7 @@ private struct SignInMethodConflictSheet: View {
     let provider: LinkableProvider
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let name = provider.displayName
@@ -323,7 +324,7 @@ private struct SignInMethodConflictSheet: View {
                 .padding(.bottom, AppSpacing.block)
         }
         .background(Color.lsSurface)
-        .presentationDetents([.medium, .large])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.hidden)
         .presentationContentInteraction(.scrolls)
     }

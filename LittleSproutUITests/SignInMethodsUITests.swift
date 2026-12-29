@@ -80,6 +80,17 @@ final class SignInMethodsUITests: XCTestCase {
         }
     }
 
+    /// 大字級時確認畫面要直接看得到「解除後會失去什麼」，不必先捲動。
+    func testAX3_unlinkSheetShowsConsequenceAboveButtons() {
+        let app = launch(.signInMethods, category: Self.ax3)
+        app.buttons["解除 Apple 綁定"].tap()
+        let confirm = app.buttons["解除綁定"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        let body = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "解除後，就不能再用")).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(confirm.frame.minY - body.frame.minY, 150)
+    }
+
     private func launch(
         _ screen: TapTargetGateScreenName, category: String = "UICTContentSizeCategoryL"
     ) -> XCUIApplication {

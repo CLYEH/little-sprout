@@ -69,6 +69,7 @@ struct DeleteConfirmationSheet: View {
     var errorCopy: ((AppError) -> String)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isSubmitting = false
     @State private var error: AppError?
 
@@ -103,7 +104,8 @@ struct DeleteConfirmationSheet: View {
             .padding(.bottom, AppSpacing.section)
         }
         .background(Color.lsSurface)
-        .presentationDetents([.medium, .large])
+        // LS-729：解除綁定的後果不能藏在捲動之後，AX 字級直接開滿版。
+        .presentationDetents(keepLabel != nil && dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.hidden)
         .presentationContentInteraction(.scrolls)
     }
