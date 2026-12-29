@@ -43,6 +43,9 @@ struct FeedPageHeader: View {
         }
         .padding(.horizontal, AppSpacing.entryPad)
         .frame(minHeight: 52)
+        // 上下排時靠左，iPad 要對齊下面置中的內容欄，不是螢幕邊緣。
+        .frame(maxWidth: isStacked ? FeedLayout.columnWidth : .infinity)
+        .frame(maxWidth: .infinity)
         .background(Color.lsBackground)
     }
 
