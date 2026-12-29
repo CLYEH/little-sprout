@@ -39,7 +39,7 @@ done
 
 ios_re='^(LittleSprout(Tests|UITests)?/|LittleSprout\.xcodeproj/|project\.yml$|Config/|\.(xcode-version|ios-runtime|xcodegen-version|swiftlint\.yml)$|supabase/|\.github/workflows/|docs/legal/|design/food-stickers/|.*\.swift$|scripts/gates/(ci-cache-check|ci-path-scope|detect-simulator|stale-xcodebuild-check|ui-test-trigger|ui-test-shards|tap-target-check|list-ipad-tests|pick-ipad-runtime)\.sh$|scripts/gates/tap-target-exemptions\.txt$|scripts/ops/release-version\.sh$)'   # CI-PATH-IOS
 android_re='^(android/|\.(jdk-version|android-api|gradle-version)$|supabase/|\.github/workflows/|scripts/gates/ci-path-scope\.sh$)'   # CI-PATH-ANDROID
-known_re='^((LittleSprout|LittleSproutTests|LittleSproutUITests|LittleSprout\.xcodeproj|Config|android|supabase|docs|design|design-canvas|design-canvas-d|scripts|\.claude|\.codex|\.githooks|\.github)/|(project\.yml|CLAUDE\.md|AGENTS\.md|README\.md|\.mcp\.json|\.xcode-version|\.ios-runtime|\.xcodegen-version|\.swiftlint\.yml|\.jdk-version|\.android-api|\.gradle-version)$)'   # CI-PATH-KNOWN
+known_re='^((LittleSprout|LittleSproutTests|LittleSproutUITests|LittleSprout\.xcodeproj|Config|android|supabase|docs|site|design|design-canvas|design-canvas-d|scripts|\.claude|\.codex|\.githooks|\.github)/|(project\.yml|CLAUDE\.md|AGENTS\.md|README\.md|\.mcp\.json|\.xcode-version|\.ios-runtime|\.xcodegen-version|\.swiftlint\.yml|\.jdk-version|\.android-api|\.gradle-version)$)'   # CI-PATH-KNOWN
 
 case "$platform" in
   ios) relevant=$ios_re ;;

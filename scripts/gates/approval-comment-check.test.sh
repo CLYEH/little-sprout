@@ -60,11 +60,11 @@ no_gh() {
 }
 
 # 真實形狀：PR #218 comment 5503728612（2026-09-02T03:08:35Z，user CLYEH，body 恰為 DESTRUCTIVE-APPROVED）
-OWNER_EXACT='{"id":5503728612,"created_at":"2026-09-02T03:08:35Z","user":{"login":"CLYEH","type":"User"},"body":"DESTRUCTIVE-APPROVED"}'
-OTHER_EXACT='{"id":1,"created_at":"2026-09-02T03:00:00Z","user":{"login":"someone-else","type":"User"},"body":"DESTRUCTIVE-APPROVED"}'
-OWNER_PROSE='{"id":2,"created_at":"2026-09-02T03:01:00Z","user":{"login":"CLYEH","type":"User"},"body":"等待我蓋 DESTRUCTIVE-APPROVED 後再合併"}'
-OWNER_TICK='{"id":4,"created_at":"2026-09-02T03:02:00Z","user":{"login":"CLYEH","type":"User"},"body":"`DESTRUCTIVE-APPROVED`"}'
-OWNER_CHAT='{"id":5,"created_at":"2026-09-02T03:03:00Z","user":{"login":"CLYEH","type":"User"},"body":"看起來沒問題"}'
+OWNER_EXACT='{"id":5503728612,"created_at":"2026-09-02T03:08:35Z","updated_at":"2026-09-02T03:08:35Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"DESTRUCTIVE-APPROVED"}'
+OTHER_EXACT='{"id":1,"created_at":"2026-09-02T03:00:00Z","updated_at":"2026-09-02T03:00:00Z","performed_via_github_app":null,"user":{"login":"someone-else","type":"User"},"body":"DESTRUCTIVE-APPROVED"}'
+OWNER_PROSE='{"id":2,"created_at":"2026-09-02T03:01:00Z","updated_at":"2026-09-02T03:01:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"等待我蓋 DESTRUCTIVE-APPROVED 後再合併"}'
+OWNER_TICK='{"id":4,"created_at":"2026-09-02T03:02:00Z","updated_at":"2026-09-02T03:02:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"`DESTRUCTIVE-APPROVED`"}'
+OWNER_CHAT='{"id":5,"created_at":"2026-09-02T03:03:00Z","updated_at":"2026-09-02T03:03:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"看起來沒問題"}'
 
 # ① owner 留言獨佔行 → 綠，並印出命中的 comment id 供對照
 fixture "[${OWNER_EXACT}]"
@@ -86,7 +86,7 @@ fixture "[${OTHER_EXACT},${OWNER_PROSE},${OWNER_EXACT},${OWNER_CHAT}]"
 expect 0 '④ 多則其中一則 owner 獨佔行 → exit 0' 'comment 5503728612 @' 218 bash "$gate"
 
 # ⑤ CRLF＋前後空白（web UI 貼上）→ 綠
-fixture '[{"id":6,"created_at":"2026-09-02T03:04:00Z","user":{"login":"CLYEH","type":"User"},"body":"看過了\r\n  DESTRUCTIVE-APPROVED  \r\n謝謝"}]'
+fixture '[{"id":6,"created_at":"2026-09-02T03:04:00Z","updated_at":"2026-09-02T03:04:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"看過了\r\n  DESTRUCTIVE-APPROVED  \r\n謝謝"}]'
 expect 0 '⑤ owner 留言 CRLF＋前後空白 → exit 0' 'comment 6 @' 218 bash "$gate"
 
 # ⑥ gh 失敗 → exit 2（fail closed）
@@ -110,7 +110,7 @@ fixture '[]'
 expect 1 '⑧ 零則 comment → exit 1' '共 0 則' 218 bash "$gate"
 
 # ⑨ 分頁：gh --paginate 逐頁串接（[…][…]），命中在第二頁 → 綠；--slurp 形狀（[[…],[…]]）也認得
-fixture "[${OTHER_EXACT},${OWNER_PROSE}]"$'\n'"[{\"id\":9,\"created_at\":\"2026-09-02T03:05:00Z\",\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"DESTRUCTIVE-APPROVED\"}]"
+fixture "[${OTHER_EXACT},${OWNER_PROSE}]"$'\n'"[{\"id\":9,\"created_at\":\"2026-09-02T03:05:00Z\",\"updated_at\":\"2026-09-02T03:05:00Z\",\"performed_via_github_app\":null,\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"DESTRUCTIVE-APPROVED\"}]"
 expect 0 '⑨ 分頁串接、命中在第二頁 → exit 0' 'comment 9 @' 218 bash "$gate"
 fixture "[[${OTHER_EXACT}],[${OWNER_EXACT}]]"
 expect 0 '⑨ --slurp 形狀（巢狀陣列）→ exit 0' 'comment 5503728612 @' 218 bash "$gate"
@@ -126,11 +126,11 @@ unset GH_STUB_REPO_VIEW
 export GITHUB_REPOSITORY=CLYEH/little-sprout GITHUB_REPOSITORY_OWNER=CLYEH
 
 # ⑪ login 精確比對（大小寫不同不算；GitHub 回的是正典大小寫）；user 為 null（帳號已刪）不炸、不算
-fixture '[{"id":10,"created_at":"2026-09-02T03:06:00Z","user":{"login":"clyeh","type":"User"},"body":"DESTRUCTIVE-APPROVED"}]'
+fixture '[{"id":10,"created_at":"2026-09-02T03:06:00Z","updated_at":"2026-09-02T03:06:00Z","performed_via_github_app":null,"user":{"login":"clyeh","type":"User"},"body":"DESTRUCTIVE-APPROVED"}]'
 expect 1 '⑪ login 大小寫不同 → exit 1' '無一則命中' 218 bash "$gate"
-fixture '[{"id":11,"created_at":"2026-09-02T03:07:00Z","user":null,"body":"DESTRUCTIVE-APPROVED"}]'
+fixture '[{"id":11,"created_at":"2026-09-02T03:07:00Z","updated_at":"2026-09-02T03:07:00Z","performed_via_github_app":null,"user":null,"body":"DESTRUCTIVE-APPROVED"}]'
 expect 1 '⑪ user 為 null → exit 1（不炸）' '共 0 則' 218 bash "$gate"
-fixture '[{"id":12,"created_at":"2026-09-02T03:08:00Z","user":{"login":"CLYEH","type":"User"},"body":null}]'
+fixture '[{"id":12,"created_at":"2026-09-02T03:08:00Z","updated_at":"2026-09-02T03:08:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":null}]'
 expect 1 '⑪ owner body 為 null → exit 1（不炸）' '共 1 則' 218 bash "$gate"
 
 # ⑪b 大 body（merge-review R1 minor）：使用者「首行蓋章＋貼一大段 log」——body 超過 pipe 容量（64 KiB）時，
@@ -138,22 +138,34 @@ expect 1 '⑪ owner body 為 null → exit 1（不炸）' '共 1 則' 218 bash "
 #     （reviewer 實跑：首行標記＋202 KB → exit 1；GitHub comment 上限 65,536 字元、CJK 3 bytes 可達 ~190 KB）。
 #     修法是 body 先落檔再 `"$@" < 檔`，這兩組防退化。
 big=$(head -c 200000 /dev/zero | tr '\0' 'x')
-fixture "[{\"id\":15,\"created_at\":\"2026-09-02T03:11:00Z\",\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"DESTRUCTIVE-APPROVED\\n${big}\"}]"
+fixture "[{\"id\":15,\"created_at\":\"2026-09-02T03:11:00Z\",\"updated_at\":\"2026-09-02T03:11:00Z\",\"performed_via_github_app\":null,\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"DESTRUCTIVE-APPROVED\\n${big}\"}]"
 expect 0 '⑪b 首行標記＋200 KB 內文（超過 pipe 容量）→ exit 0' 'comment 15 @' 218 bash "$gate"
-fixture "[{\"id\":16,\"created_at\":\"2026-09-02T03:12:00Z\",\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"log:\\n${big}\"}]"
+fixture "[{\"id\":16,\"created_at\":\"2026-09-02T03:12:00Z\",\"updated_at\":\"2026-09-02T03:12:00Z\",\"performed_via_github_app\":null,\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"body\":\"log:\\n${big}\"}]"
 expect 1 '⑪b 200 KB 內文無標記 → exit 1' '無一則命中' 218 bash "$gate"
 unset big
 
 # ⑪c body 內的 NUL 不得偽造記錄邊界（R1 i-1）：`AAA\0DESTRUCTIVE-APPROVED` 原本會被切成兩筆、第二筆誤判命中；
 #     剝掉 NUL 後是 `AAADESTRUCTIVE-APPROVED`，非獨佔一行 → 紅
-fixture '[{"id":17,"created_at":"2026-09-02T03:13:00Z","user":{"login":"CLYEH","type":"User"},"body":"AAA\u0000DESTRUCTIVE-APPROVED"}]'
+fixture '[{"id":17,"created_at":"2026-09-02T03:13:00Z","updated_at":"2026-09-02T03:13:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"AAA\u0000DESTRUCTIVE-APPROVED"}]'
 expect 1 '⑪c body 含 NUL 不切成兩筆 → exit 1' '共 1 則' 218 bash "$gate"
+
+# ⑪d LS-708：同帳號但經 GitHub App 發的留言不算（欄位形狀照雲端 Claude 的真實留言）；欄位明寫 null 的照算
+VIA_APP='{"id":18,"created_at":"2026-12-28T05:00:00Z","updated_at":"2026-12-28T05:00:00Z","user":{"login":"CLYEH","type":"User"},"performed_via_github_app":{"id":1,"slug":"claude","name":"Claude"},"body":"DESTRUCTIVE-APPROVED"}'
+fixture "[${VIA_APP}]"
+expect 1 '⑪d 經 App 發的 owner 留言獨佔行 → exit 1' '略過 1 則' 218 bash "$gate"
+fixture "[${VIA_APP},{\"id\":19,\"created_at\":\"2026-12-28T05:01:00Z\",\"updated_at\":\"2026-12-28T05:01:00Z\",\"user\":{\"login\":\"CLYEH\",\"type\":\"User\"},\"performed_via_github_app\":null,\"body\":\"DESTRUCTIVE-APPROVED\"}]"
+expect 0 '⑪d 之後使用者自己再留一則 → exit 0，命中的是本人那則' 'comment 19 @' 218 bash "$gate"
+
+fixture '[{"id":20,"created_at":"2026-12-28T05:02:00Z","updated_at":"2026-12-28T06:00:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"DESTRUCTIVE-APPROVED"}]'
+expect 1 '⑪e 留了之後又編輯過 → exit 1（看不出是誰改的）' '編輯過的 comment' 218 bash "$gate"
+fixture '[{"id":21,"created_at":"2026-12-28T05:02:00Z","updated_at":"2026-12-28T05:02:00Z","user":{"login":"CLYEH","type":"User"},"body":"DESTRUCTIVE-APPROVED"}]'
+expect 1 '⑪e 回應缺 App 欄位 → exit 1（分不出來就不放行）' '共 0 則' 218 bash "$gate"
 
 # ⑫ gate 命令是通用 stdin 契約：migration-immutable-check 的逃生口 regex 也能直接傳
 MIG_RE='^[[:space:]]*MIGRATION-REWRITE-APPROVED:[[:space:]]*LS-[1-9][0-9]*[[:space:]]*$'
-fixture '[{"id":13,"created_at":"2026-09-02T03:09:00Z","user":{"login":"CLYEH","type":"User"},"body":"MIGRATION-REWRITE-APPROVED: LS-8\n理由：尚未部署"}]'
+fixture '[{"id":13,"created_at":"2026-09-02T03:09:00Z","updated_at":"2026-09-02T03:09:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"MIGRATION-REWRITE-APPROVED: LS-8\n理由：尚未部署"}]'
 expect 0 '⑫ 通用 gate：MIGRATION-REWRITE-APPROVED 獨佔行 → exit 0' 'comment 13 @' 218 grep -qE "$MIG_RE"
-fixture '[{"id":14,"created_at":"2026-09-02T03:10:00Z","user":{"login":"CLYEH","type":"User"},"body":"這次不需要 MIGRATION-REWRITE-APPROVED: LS-8"}]'
+fixture '[{"id":14,"created_at":"2026-09-02T03:10:00Z","updated_at":"2026-09-02T03:10:00Z","performed_via_github_app":null,"user":{"login":"CLYEH","type":"User"},"body":"這次不需要 MIGRATION-REWRITE-APPROVED: LS-8"}]'
 expect 1 '⑫ 通用 gate：散文提及 → exit 1' '無一則命中' 218 grep -qE "$MIG_RE"
 
 # ⑬ mutation 負控：gate 真的被逐則呼叫（gate 永遠失敗 → 即使 owner 獨佔行也紅）；作者過濾在 gate 之前

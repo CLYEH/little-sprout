@@ -245,6 +245,12 @@ final class TapTargetGateTests: XCTestCase {
         assertAllTappablesMeetMinimum(.blockList)
     }
 
+    /// LS-729：登入方式——「解除」「綁定」「加上」。
+    func testSignInMethodsView() {
+        assertAllTappablesMeetMinimum(.signInMethods)
+        assertAllTappablesMeetMinimum(.signInMethodsHiddenEmail)
+    }
+
     /// LS-189：檢舉收件匣（07）——每張卡「查看內容」／「這則沒問題」／「移除內容」三顆按鈕。
     func testReportInboxView() {
         assertAllTappablesMeetMinimum(.reportInbox)

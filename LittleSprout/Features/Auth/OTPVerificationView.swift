@@ -3,7 +3,7 @@ import SwiftUI
 /// LS-17 / 03 Email 登入 · 輸入驗證碼（含 03b 驗證碼錯誤）。
 struct OTPVerificationView: View {
     let email: String
-    let authStore: AuthStore
+    private let flow: EmailCodeFlow
     let onVerified: () -> Void
 
     @State private var model: OTPVerificationModel
@@ -19,11 +19,15 @@ struct OTPVerificationView: View {
     /// 能直接生成「一開畫面 `canResend` 就是 true」的狀態，不必真的等 60 秒冷卻。所有正式呼叫
     /// 端（`WelcomeView`／`#Preview`）都省略這個參數，沿用預設 60 秒、行為不變。
     init(email: String, authStore: AuthStore, cooldownSeconds: Int = 60, onVerified: @escaping () -> Void) {
+        self.init(email: email, flow: .signIn(authStore), cooldownSeconds: cooldownSeconds, onVerified: onVerified)
+    }
+
+    init(email: String, flow: EmailCodeFlow, cooldownSeconds: Int = 60, onVerified: @escaping () -> Void) {
         self.email = email
-        self.authStore = authStore
+        self.flow = flow
         self.onVerified = onVerified
         _model = State(initialValue: OTPVerificationModel(
-            email: email, authStore: authStore, cooldownSeconds: cooldownSeconds
+            email: email, flow: flow, cooldownSeconds: cooldownSeconds
         ))
     }
 
@@ -37,7 +41,7 @@ struct OTPVerificationView: View {
         // 字級主要使用者，可見優先於可捲動；EmailSignInView 同型同法）。LS-109：ScrollView 已自帶
         // 鍵盤 inset，不要再手動補鍵盤高度。
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "確認登入", isLoading: model.isVerifying, action: verify)
+            PrimaryButton(title: flow.confirmTitle, isLoading: model.isVerifying, action: verify)
                 .entryBottomBar()
         }
         .entryBackHeader()

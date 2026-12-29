@@ -22,9 +22,12 @@
 # exit 1＝沒有任何 owner comment 命中（含零則 comment）；
 # exit 2＝gh 失敗／回應非 JSON／缺 repo 或 owner／參數錯（fail closed——呼叫端把非 0 一律當未核可）。
 #
-# 盲區（同 body 標記，COLLABORATION §7）：本 gate 只驗「誰留的、形式對不對」——agent 拿使用者的 gh token 技術上
-# 仍留得了 comment，核可真實性靠規約禁止（不得代寫、不得刪／改使用者留言）＋orchestrator 把關；只看現存 comment，
-# 被刪掉的 comment 等於沒核可；user.login 整字精確比對（GitHub 回的是正典大小寫）。
+# LS-708：經 GitHub App 發的留言（performed_via_github_app 有值）不算。雲端 Claude 用使用者的帳號留言，login 一樣，但帶這個欄位；
+# 使用者在 GitHub 網頁留的是 null（手機 app 沒有樣本可確認；若被誤擋，改用網頁留）。回應沒有這個欄位也不算（分不出來就不放行）。
+# 編輯過的留言（updated_at ≠ created_at）也不算：這個欄位記的是誰建立，看不出後來是誰改的；重留一則即可。
+#
+# 盲區：沒帶那個欄位的代寫分不出來——Mac 上的 agent 用使用者的 gh 登入留言（靠 gh-marker-guard hook 擋）、瀏覽器自動化。
+# 只看現存 comment，被刪掉的 comment 等於沒核可；user.login 整字精確比對（GitHub 回的是正典大小寫）。
 set -uo pipefail
 
 pr=${1:-}
@@ -104,13 +107,24 @@ except ValueError as e:
     sys.exit(2)
 
 out = sys.stdout
+via_app = edited = 0
 for c in items:
     user = c.get("user") or {}
     if user.get("login") != owner:
         continue
+    if c.get("performed_via_github_app", "缺欄位") is not None:
+        via_app += 1
+        continue
+    if not c.get("created_at") or c.get("updated_at") != c.get("created_at"):
+        edited += 1
+        continue
     # NUL 是記錄分隔符，body 內的 NUL 一律剝掉，免得一則被切成兩筆（merge-review R1 i-1；真實 API 不會回 NUL）
     body = (c.get("body") or "").replace("\0", "")
     out.write("%s %s\n%s\0" % (c.get("id"), c.get("created_at"), body))
+if via_app:
+    sys.stderr.write("→ approval-comment-check：略過 %d 則以使用者帳號、但經 GitHub App（例如雲端 Claude）發的 comment，不算本人核可\n" % via_app)
+if edited:
+    sys.stderr.write("→ approval-comment-check：略過 %d 則留了之後又編輯過的 comment（看不出是誰改的），請使用者重留一則\n" % edited)
 PY
 rc=$?
 [ "$rc" -eq 0 ] || exit 2

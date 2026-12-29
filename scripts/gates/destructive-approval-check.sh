@@ -1,5 +1,5 @@
 #!/bin/bash
-# 破壞性 migration 核可標記偵測：讀 stdin（PR body），標記獨佔一行才算核可。
+# 破壞性 migration 核可標記偵測：讀 stdin（一則 PR comment），標記獨佔一行才算核可。
 # exit 0＝有效核可；其餘＝未核可（grep 讀取錯誤也算未核可，fail closed）。
 # 供 CI rules job 使用；負向測試在 destructive-approval-check.test.sh（docs/COLLABORATION.md §6、§7）。
 #
