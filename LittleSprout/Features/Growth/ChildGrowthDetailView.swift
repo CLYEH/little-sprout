@@ -71,7 +71,8 @@ struct ChildGrowthDetailView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var growthStore: GrowthStore?
+    @State var growthStore: GrowthStore?
+    @Environment(\.pageCache) var pageCache
     @State private var selectedMetric: GrowthMetric = .height
     @State private var showsAddMeasurement = false
     /// LS-382：飲食圖鑑入口區塊（見 `ChildGrowthDetailView+FoodBook.swift`）；不標 `private`，跨檔 extension
@@ -134,13 +135,14 @@ struct ChildGrowthDetailView: View {
 
     var body: some View {
         Group {
-            if let growthStore, growthStore.childID == child.id {
+            if let growthStore = currentGrowthStore {
                 content(growthStore)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .appBackground()
         .navigationTitle(horizontalSizeClass == .regular ? "" : child.name)
         .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
         .task(id: child.id) {
@@ -154,18 +156,10 @@ struct ChildGrowthDetailView: View {
             // 底下已解開 `growthStore` 的分支）才會被設成 `true`，這裡的 `growthStore` 理論上
             // 一定非 nil；`if let` 純粹是為了在極端時序（sheet 呈現動畫期間 `child.id` 剛好變
             // 而觸發 `.task(id:)` 重建 store）下不 force-unwrap 崩潰，不是期待常態走到 else。
-            if let growthStore {
+            if let growthStore = currentGrowthStore {
                 GrowthMeasurementFormView(growthStore: growthStore)
             }
         }
-    }
-
-    @MainActor
-    private func loadIfNeeded() async {
-        guard GrowthStore.needsRebuild(current: growthStore, forChildID: child.id) else { return }
-        let store = GrowthStore(childID: child.id, apiClient: apiClient)
-        growthStore = store
-        await store.refresh()
     }
 
     /// m1（merge-review R2，orchestrator 裁決）：首次載入（`.submitting`＋還沒有任何資料）不能
@@ -175,7 +169,7 @@ struct ChildGrowthDetailView: View {
     /// 但 `!isEmpty`）仍照常渲染舊資料，不切回骨架版。
     @ViewBuilder
     private func content(_ growthStore: GrowthStore) -> some View {
-        if case .submitting = growthStore.loadState, growthStore.isEmpty {
+        if case .submitting = growthStore.loadState, growthStore.isEmpty, !growthStore.hasLoaded {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if horizontalSizeClass == .regular {
             regularLayout(growthStore)

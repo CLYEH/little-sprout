@@ -121,7 +121,7 @@ extension InviteFamilyView {
         ZStack {
             Circle().fill(Color.lsAccent.opacity(0.15))
             if let avatarURLString = request.avatarURL, let url = URL(string: avatarURLString) {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {

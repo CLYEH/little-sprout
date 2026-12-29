@@ -50,6 +50,7 @@ struct FoodBookView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store: FoodBookStore?
+    @Environment(\.pageCache) private var pageCache
     @State private var selectedCategory: FoodCategory
     @State private var firstRecordItem: FoodCatalogItem?
     @State private var detailRecord: ChildFoodRecord?
@@ -103,7 +104,7 @@ struct FoodBookView: View {
 
     var body: some View {
         Group {
-            if let store, store.childID == child.id {
+            if let store = currentStore {
                 content(store)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -128,14 +129,6 @@ struct FoodBookView: View {
                     ?? recordDetailContext.map { AnyView(recordDetail(item, record, context: $0)) }
             }
         }
-    }
-
-    @MainActor
-    private func loadIfNeeded() async {
-        guard FoodBookStore.needsRebuild(current: store, forChildID: child.id) else { return }
-        let newStore = FoodBookStore(childID: child.id, apiClient: apiClient)
-        store = newStore
-        await newStore.refresh()
     }
 
     private var isAccessibilityLayout: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -310,5 +303,22 @@ struct FoodBookView: View {
         .foregroundStyle(Color.lsTextSecondary)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("foodBook.disclaimer")
+    }
+}
+
+extension FoodBookView {
+    /// LS-725：第一幀先用上次看過的內容，`.task` 再重抓（見 `PageCache`）。
+    private var currentStore: FoodBookStore? {
+        if let store, store.childID == child.id { return store }
+        return pageCache?.existingFoodBookStore(childID: child.id)
+    }
+
+    @MainActor
+    private func loadIfNeeded() async {
+        guard FoodBookStore.needsRebuild(current: store, forChildID: child.id) else { return }
+        let newStore = pageCache?.foodBookStore(childID: child.id, apiClient: apiClient)
+            ?? FoodBookStore(childID: child.id, apiClient: apiClient)
+        store = newStore
+        await Task { _ = await newStore.refresh() }.value
     }
 }

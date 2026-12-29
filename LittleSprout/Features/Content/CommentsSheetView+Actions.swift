@@ -109,13 +109,29 @@ extension CommentsSheetView {
     /// merge-review R1 m1）。
     func commentRemoved(_ commentID: UUID) {
         store.removeLocally(commentID: commentID)
+        // LS-725：重抓完成前就關閉時不會寫新的快照，這裡直接從上次的清單拿掉。
+        pageCache?.comments[targetKey]?.comments.removeAll { $0.id == commentID }
     }
 
     /// 封鎖成功後收尾（票文範圍 6）：被封鎖者的留言伺服器端已經濾掉，重新整理一次讓這個 sheet
     /// 的清單跟上——不像 `DiaryDetailView.memberBlocked()` 那樣 `dismiss()`，封鎖的是留言的
     /// 作者，不是這個 sheet 掛的內容本身，留在原地繼續看其他留言才合理。
     func memberBlocked() {
-        Task { await store.loadInitial() }
+        pageCache?.forgetSharedContent()
+        cacheGeneration = pageCache?.generation
+        Task { await store.reloadFromScratch() }
+    }
+
+    // MARK: - LS-725：再次開啟先顯示上次的留言
+
+    func restoreFromCache() {
+        cacheGeneration = pageCache?.generation
+        if let snapshot = pageCache?.comments[targetKey] { store.restore(snapshot) }
+    }
+
+    func rememberComments() {
+        guard let snapshot = store.snapshot else { return }
+        pageCache?.write(ifCurrent: cacheGeneration) { $0.comments[targetKey] = snapshot }
     }
 }
 

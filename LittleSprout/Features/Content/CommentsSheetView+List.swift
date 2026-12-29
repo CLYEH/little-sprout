@@ -15,13 +15,31 @@ extension CommentsSheetView {
                     }
                 }
             }
-            .task(id: store.initialLoadState) {
-                guard store.initialLoadState == .success else { return }
+            // 首次出現與最後一則換人時（LS-725：重抓沒有新留言就不動使用者的捲動位置）。
+            .task(id: store.comments.last?.id) {
                 scrollToBottom(proxy)
             }
             .onChange(of: draftSendSucceededTick) {
                 scrollToBottom(proxy)
             }
+        }
+    }
+
+    /// LS-725：畫面上是上次的留言，重抓失敗要說。放在清單外——清單打開時會捲到最底，放裡面看不到。
+    func refreshFailureRow(_ error: AppError) -> some View {
+        HStack(spacing: AppSpacing.group) {
+            Text(error.userFacingMessage).appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                Task { await store.loadInitial() }
+            } label: {
+                Text("重試")
+                    .appFont(.note, weight: .semibold)
+                    .foregroundStyle(Color.lsAccent)
+                    .frame(minWidth: 48, minHeight: 48)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier(QAAccessibilityID.commentRetryButton)
         }
     }
 
@@ -48,6 +66,9 @@ extension CommentsSheetView {
                             .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier(QAAccessibilityID.commentLoadEarlierButton)
+                    // LS-725：重抓完成前按了也不會載入，畫成停用。
+                    .disabled(store.initialLoadState.isSubmitting)
+                    .opacity(store.initialLoadState.isSubmitting ? 0.5 : 1)
                 }
             }
             Spacer(minLength: 0)

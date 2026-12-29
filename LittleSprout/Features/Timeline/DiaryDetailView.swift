@@ -72,7 +72,8 @@ struct DiaryDetailView: View {
     /// 既有理由。
     let commentAPIClient: CommentAPIClient
 
-    @State private var photos: [MediaContent] = []
+    @State var loadedPhotos: [MediaContent]?
+    @Environment(\.pageCache) var pageCache
     @State private var loadState: TimelineOperationState = .idle
     @State private var photoWallWidth: CGFloat = UIScreen.main.bounds.width - 2 * AppSpacing.screenPad
     /// R2-m1（merge-review `b7ecfbf4`）：`playVideo` 現簽全尺寸 URL 前的 in-flight 去重旗標
@@ -147,8 +148,11 @@ struct DiaryDetailView: View {
         .overlay(activeSheetHost)
         .task(id: diaryID) {
             loadState = .submitting
+            let generation = pageCache?.generation
             do {
-                photos = try await timelineStore.loadDiaryPhotos(diaryID: diaryID)
+                let fetched = try await timelineStore.loadDiaryPhotos(diaryID: diaryID)
+                loadedPhotos = fetched
+                pageCache?.rememberDiaryPhotos(fetched, diaryID: diaryID, generation: generation)
                 loadState = .success
             } catch {
                 loadState = .failure(AppError.map(error))
@@ -301,6 +305,8 @@ struct DiaryDetailView: View {
                 // 沒反應時使用者至少看得到原因，不再是純靜默失敗。
                 if let videoPrepareError {
                     inlineErrorRow(videoPrepareError)
+                } else if case .failure(let error) = loadState {
+                    inlineErrorRow(error) // 先顯示的照片可能不齊，載入失敗要說。
                 }
             }
         } else if case .failure(let error) = loadState {

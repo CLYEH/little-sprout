@@ -4,7 +4,7 @@ import SwiftUI
 /// 點擊互動列的 `Count Zone`（計數 >0 時）開啟，純資訊性列表：顯示按讚者姓名＋
 /// `ProfilePrintChip`（`size: 40`，同 Notes `d5RNKR` 定案 scale），不含任何動作（不能移除／
 /// 封鎖）。資料直接 SELECT `reactions` join `profiles`（RLS 隔離即可，無需新 RPC，見
-/// `TimelineAPIClient.reactors`），不快取——每次開啟重查一次。
+/// `TimelineAPIClient.reactors`）；每次開啟都重查，重查期間先顯示上次的名單（LS-725）。
 ///
 /// **LS-345 R2**：頭像從「一律沖印佔位」改成真的顯示——見 `ReactorRow`／`CommentAPIClient`
 /// 文件註解的 MJ-1 查證訂正。新增 `familyStore` 依賴只為了這件事：`avatarDisplayURL
@@ -24,9 +24,13 @@ struct LikersListSheet: View {
     /// 極罕見的同時按讚／收回才會有一瞬間落差，不特別處理）。
     let likeCount: Int
 
-    @State private var reactors: [ReactorRow] = []
+    @Environment(\.pageCache) private var pageCache
+    @State private var loadedReactors: [ReactorRow]?
     @State private var isLoading = true
     @State private var loadError: AppError?
+
+    private var cacheKey: String { TimelineEntry.id(kind: kind, refId: refId) }
+    private var reactors: [ReactorRow] { loadedReactors ?? pageCache?.reactors[cacheKey] ?? [] }
 
     /// LS-216 R2（merge-review R1 minor m2）：載入失敗時不能再顯示「N 人按了愛心」（`reactors`
     /// 在失敗路徑維持初始空陣列，會誤讀成「查到 0 個按讚者」，跟「根本沒查到」是完全不同的
@@ -71,7 +75,7 @@ struct LikersListSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if isLoading {
+        if isLoading, reactors.isEmpty {
             ProgressView()
                 .frame(maxWidth: .infinity)
         } else if let loadError {
@@ -128,7 +132,10 @@ struct LikersListSheet: View {
             return
         }
         do {
-            reactors = try await timelineStore.reactors(kind: kind, refId: refId, familyID: familyID)
+            let generation = pageCache?.generation
+            let fetched = try await timelineStore.reactors(kind: kind, refId: refId, familyID: familyID)
+            loadedReactors = fetched
+            pageCache?.write(ifCurrent: generation) { $0.reactors[cacheKey] = fetched }
         } catch {
             loadError = AppError.map(error)
         }

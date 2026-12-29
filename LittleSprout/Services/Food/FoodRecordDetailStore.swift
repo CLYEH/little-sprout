@@ -46,11 +46,22 @@ final class FoodRecordDetailStore {
     /// 每次 `refresh()` 遞增；await 回來時不是最新那輪就丟掉結果（見型別文件「併發」）。
     private var refreshGeneration = 0
 
-    init(record: ChildFoodRecord, foodAPIClient: FoodAPIClient, detailAPIClient: (any FoodRecordDetailAPIClient)?) {
+    /// `cachedPhotoURL`／`cachedAuthorName`（LS-725）：上次看這筆時的照片與記錄者，先顯示、`refresh()` 再更新。
+    init(
+        record: ChildFoodRecord, foodAPIClient: FoodAPIClient, detailAPIClient: (any FoodRecordDetailAPIClient)?,
+        cachedPhotoURL: URL? = nil, cachedAuthorName: String? = nil
+    ) {
         self.record = record
         self.foodAPIClient = foodAPIClient
         self.detailAPIClient = detailAPIClient
-        photo = record.mediaID == nil ? .none : .loading
+        photo = if record.mediaID == nil {
+            .none
+        } else if let cachedPhotoURL {
+            .loaded(cachedPhotoURL)
+        } else {
+            .loading
+        }
+        authorName = cachedAuthorName
     }
 
     /// 呼叫端手上有比這裡更新的同一筆（03b 儲存後圖鑑已套用 upsert 回傳列，LS-380 接縫⑦）——先換上，照片
