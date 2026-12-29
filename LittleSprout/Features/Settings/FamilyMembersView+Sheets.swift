@@ -95,50 +95,113 @@ struct RemoveMemberSheet: View {
 
 /// 03c：轉移家庭管理者確認——不是刪除性動作（不丟資料），主鈕維持 accent 而非 danger，但仍
 /// 明講後果（自己降為一般成員）。
+///
+/// LS-699：說明可以捲、兩顆鈕釘在底部；最大字級或長名字時說明以前會被截成「…」。先寫自己會變成一般成員，
+/// 名字不特別長時不用捲就看得到。卡片高度＝內容高度，超過螢幕由系統限在整頁高。量的是捲動區「內容」與按鈕區各自的理想高度，
+/// 不受目前卡片高度影響，沒有 `DeleteConfirmationSheet` 記的循環相依。
 struct TransferOwnershipSheet: View {
     let familyStore: FamilyStore
     let member: FamilyMember
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var contentHeight: CGFloat = 0
+    @State private var viewportHeight: CGFloat = 0
+    @State private var actionsHeight: CGFloat = 0
+
+    private static let errorID = "transferOwnership.error"
+    private static let grabberHeight = AppSpacing.block + 5 + AppSpacing.tight
 
     var body: some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(Color.lsBorder)
+                .frame(width: 36, height: 5)
+                .padding(.top, AppSpacing.block)
+                .padding(.bottom, AppSpacing.tight)
+                .accessibilityHidden(true)
+            ScrollViewReader { scroller in
+                ScrollView {
+                    explanation
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .clipped()
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicatorsFlash(onAppear: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+                .onChange(of: errorMessage) { _, message in
+                    guard message != nil else { return }
+                    withAnimation { scroller.scrollTo(Self.errorID, anchor: .bottom) }
+                }
+            }
+            actions
+                .overlay(alignment: .top) {
+                    if contentHeight > viewportHeight + 1 {
+                        Rectangle().fill(Color.lsBorder).frame(height: 1)
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
+        }
+        .presentationDetents(detents)
+        .presentationContentInteraction(.scrolls)
+        .onAppear { familyStore.resetMemberActionState() }
+    }
+
+    private var detents: Set<PresentationDetent> {
+        guard contentHeight > 0, actionsHeight > 0 else { return [.medium] }
+        return [.height((Self.grabberHeight + contentHeight + actionsHeight).rounded(.up))]
+    }
+
+    private var errorMessage: String? {
+        guard case .failure(let error) = familyStore.memberActionState else { return nil }
+        return error.familyMemberActionMessage ?? error.userFacingMessage
+    }
+
+    private var explanation: some View {
         VStack(spacing: AppSpacing.block) {
-            Capsule().fill(Color.lsBorder).frame(width: 36, height: 5)
             Text("要把家庭管理者身分交給「\(member.displayName)」嗎？")
                 .appFont(.lead, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-                .multilineTextAlignment(.center)
-            Text(
-                "轉移後，\(member.displayName)可以管理家庭成員與內容、處理檢舉；你會變成一般成員，" +
-                "仍能繼續使用這個家庭、看到所有照片與日記。"
-            )
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: AppSpacing.group) {
+                Text("轉移後，你會變成一般成員，仍能繼續使用這個家庭、看到所有照片與日記。")
+                Text("\(member.displayName)可以管理家庭成員與內容、處理檢舉。")
+            }
             .appFont(.note)
-            .foregroundStyle(Color.lsTextPrimary)
-            .multilineTextAlignment(.center)
-            if case .failure(let error) = familyStore.memberActionState {
-                Text(error.familyMemberActionMessage ?? error.userFacingMessage)
+            if let errorMessage {
+                Text(errorMessage)
                     .appFont(.note, weight: .semibold)
                     .foregroundStyle(Color.lsDanger)
-            }
-            VStack(spacing: AppSpacing.group) {
-                PrimaryButton(
-                    icon: "crown",
-                    title: "轉移家庭管理者",
-                    isLoading: familyStore.memberActionState.isSubmitting,
-                    loadingTitle: "正在轉移…",
-                    action: confirm
-                )
-                // LS-697：不要在外層再套 `minHeight`——高度被壓時它回報的比按鈕實際矮，主鈕會蓋住上下。
-                cancelButton
+                    .id(Self.errorID)
             }
         }
+        .foregroundStyle(Color.lsTextPrimary)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, AppSpacing.screenPad)
-        .padding(.top, AppSpacing.block)
-        .padding(.bottom, AppSpacing.section)
-        // LS-697：主鈕在大字級換兩行，半屏放不下（SE 的「取消」會掉到畫面外）。
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium])
-        .onAppear { familyStore.resetMemberActionState() }
+        .padding(.top, AppSpacing.tight)
+        .padding(.bottom, AppSpacing.block)
+    }
+
+    /// iPhone 橫向高度不夠，兩顆鈕並排。
+    private var actions: some View {
+        let layout = verticalSizeClass == .compact
+            ? AnyLayout(HStackLayout(spacing: AppSpacing.group))
+            : AnyLayout(VStackLayout(spacing: AppSpacing.group))
+        return layout {
+            if verticalSizeClass == .compact { cancelButton }
+            PrimaryButton(
+                icon: "crown",
+                title: "確認轉移",
+                isLoading: familyStore.memberActionState.isSubmitting,
+                loadingTitle: "正在轉移…",
+                action: confirm
+            )
+            if verticalSizeClass != .compact { cancelButton }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, AppSpacing.screenPad)
+        .padding(.vertical, AppSpacing.group)
     }
 
     private var cancelButton: some View {

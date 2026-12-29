@@ -34,3 +34,60 @@ func assertNoOverlap(_ elements: [XCUIElement], file: StaticString = #filePath, 
         }
     }
 }
+
+/// LS-699 邀請碼頁：貼上鈕與主鈕整顆在畫面內、在鍵盤上方，彼此與欄位、返回鈕都不重疊。
+@MainActor
+func assertJoinCodeActionsVisible(
+    in app: XCUIApplication, _ name: String,
+    file: StaticString = #filePath, line: UInt = #line
+) {
+    keepScreenshot(of: app, name)
+    let window = app.windows.firstMatch.frame
+    let keyboard = app.keyboards.firstMatch
+    let bottom = keyboard.exists ? keyboard.frame.minY : window.maxY
+    let paste = app.buttons["貼上邀請連結"].frame
+    let submit = app.buttons["送出加入申請"].frame
+    for (label, frame) in [("貼上鈕", paste), ("主鈕", submit)] {
+        XCTAssertGreaterThanOrEqual(frame.height, 44, "\(name)：\(label) 太矮 \(frame)", file: file, line: line)
+        XCTAssertTrue(
+            frame.minY >= -1 && frame.maxY <= bottom + 1 && frame.minX >= 0 && frame.maxX <= window.maxX,
+            "\(name)：\(label) 沒有整顆露出 \(frame)，下界 \(bottom)", file: file, line: line
+        )
+    }
+    let parts = [paste, submit, app.otherElements["邀請碼輸入，共 6 位英數字"].frame, app.buttons["返回"].frame]
+        .map { $0.insetBy(dx: 1, dy: 1) }
+    for (index, first) in parts.enumerated() {
+        for second in parts.dropFirst(index + 1) {
+            XCTAssertFalse(first.intersects(second), "\(name)：重疊 \(first) 與 \(second)", file: file, line: line)
+        }
+    }
+}
+
+/// LS-699：鍵盤開著時，欄位下方那行字要嘛整行露出、要嘛收起來，不能只剩半截。
+@MainActor
+func assertNoteNotCutOff(
+    in app: XCUIApplication, barTop: CGFloat, _ name: String,
+    file: StaticString = #filePath, line: UInt = #line
+) {
+    guard app.keyboards.firstMatch.exists else { return }
+    let notes = app.staticTexts.matching(
+        NSPredicate(format: "label BEGINSWITH '還要再填' OR label ENDSWITH '不分大小寫'")
+    )
+    let settled = XCTNSPredicateExpectation(
+        predicate: NSPredicate { _, _ in notes.allElementsBoundByIndex.allSatisfy { $0.frame.maxY <= barTop + 1 } },
+        object: nil
+    )
+    XCTAssertEqual(
+        XCTWaiter.wait(for: [settled], timeout: UITestTimeouts.standard), .completed,
+        "\(name)：欄位下方的字被切掉，下界 \(barTop)", file: file, line: line
+    )
+}
+
+/// 把目前畫面留在 xcresult，QA 用 `xcrun xcresulttool export attachments` 取出來看。
+@MainActor
+func keepScreenshot(of app: XCUIApplication, _ name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    XCTContext.runActivity(named: "截圖 \(name)") { $0.add(attachment) }
+}

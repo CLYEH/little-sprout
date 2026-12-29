@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// `JoinCodeView`（06／06b／06c）依 `FamilyStore.requestJoinState` 決定顯示哪一態——過期
 /// （`LS011`）與次數用盡（`LS012`）各自有專屬文案與預寫訊息（票文 Scope 第 1 點「過期與次數
 /// 用盡兩種文案分開」），其餘錯誤（碼不存在、已是成員、已有待審申請…）落回一般錯誤列，不需要
@@ -49,4 +51,50 @@ enum JoinCodeFormPhase: Equatable {
             return nil
         }
     }
+}
+
+// MARK: - 文案
+
+extension JoinCodeFormPhase {
+    /// 過期／用完：這支碼打不通了，要換新的，不必留著鍵盤遮住原因。
+    var needsNewCode: Bool { self == .expired || self == .exhausted }
+
+    var headline: String {
+        switch self {
+        case .expired: "這組邀請碼已經過期了。"
+        case .exhausted: "這組邀請碼的次數用完了。"
+        case .genericError(let error): error.userFacingMessage
+        case .idle, .submitting: ""
+        }
+    }
+
+    var policyNote: String {
+        switch self {
+        case .expired: "邀請碼從產生那天算 7 天。"
+        case .exhausted: "一組邀請碼最多 5 位家人可以用，避免被轉傳出去。"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    var prewrittenMessage: String {
+        switch self {
+        case .expired: "我的邀請碼過期了，可以再產生一組新的給我嗎？"
+        case .exhausted: "邀請碼的名額用完了，可以再產生一組新的給我嗎？"
+        case .idle, .submitting, .genericError: ""
+        }
+    }
+
+    var prewrittenNote: String {
+        "按下後會開啟訊息，內容先幫你寫好：「\(prewrittenMessage)」"
+    }
+}
+
+/// 邀請碼頁量到的高度，決定鍵盤開著時露出整段還是只露輸入框。
+struct JoinCodeLayoutMetrics: Equatable {
+    var visibleHeight: CGFloat = 0
+    var sectionHeight: CGFloat = 0
+    var fieldHeight: CGFloat = 0
+    var inputHeight: CGFloat = 0
+
+    var fitsSection: Bool { sectionHeight <= visibleHeight }
 }

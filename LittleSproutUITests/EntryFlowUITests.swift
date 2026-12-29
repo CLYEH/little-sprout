@@ -144,14 +144,14 @@ final class EntryFlowUITests: XCTestCase {
     func testJoinCode_layoutAndContrast() {
         let app = launch(.joinCode)
         assertReadable(joinCodeTexts(app), dark: false, screen: .joinCode, in: app)
-        let paste = app.buttons["改用貼上邀請連結"]
+        let paste = app.buttons["貼上邀請連結"]
         let submit = app.buttons["送出加入申請"]
         let code = app.otherElements["邀請碼輸入，共 6 位英數字"]
         assertTopToBottom([
             app.buttons["返回"], app.staticTexts["輸入邀請碼"], code, app.staticTexts["英文字母不分大小寫"],
             app.staticTexts["送出後家人會收到通知，他核准你就進得來。"], paste, submit
         ])
-        assertPinnedBottom(submit, above: paste, in: app)
+        assertPinnedBottom(paste, above: app.staticTexts["送出後家人會收到通知，他核准你就進得來。"], in: app)
         let reply = app.staticTexts["還要再填 6 個字"]
         XCTAssertFalse(reply.exists, "還沒輸入也沒按送出時不催字數（稿面預設態）")
         submit.tap()
@@ -284,7 +284,7 @@ private extension EntryFlowUITests {
         [
             app.buttons["返回"], app.staticTexts["輸入邀請碼"],
             app.otherElements["邀請碼輸入，共 6 位英數字"], app.staticTexts["英文字母不分大小寫"],
-            app.buttons["改用貼上邀請連結"], app.buttons["送出加入申請"]
+            app.buttons["貼上邀請連結"], app.buttons["送出加入申請"]
         ]
     }
 }
