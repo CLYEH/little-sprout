@@ -14,7 +14,7 @@ enum CommentsOperationState: Equatable {
 }
 
 struct CommentsSnapshot: Equatable {
-    let comments: [CommentRecord]
+    var comments: [CommentRecord]
     let hasEarlier: Bool
 }
 
@@ -78,7 +78,7 @@ final class CommentsStore {
     /// `loadMore()` 捕捉到的世代號其實已經跟 `refresh()` 完成後的世代號相同（見
     /// `TimelineStoreTests.test_loadMore_startedDuringInFlightRefresh_discardsStaleResultsEvenWithSameGeneration`），
     /// 純世代號比對抓不到，需要另外核對 `entries` 的基底身分。這裡不會發生對應的反向順序：
-    /// 重抓中 `loadEarlier()` 直接返回、「載入更早的留言」鈕也不顯示（LS-725 起上次的清單在重抓期間仍看得到，
+    /// 重抓中 `loadEarlier()` 直接返回（LS-725 起上次的清單在重抓期間仍看得到，
     /// 不能再靠骨架畫面擋住）；反過來「`loadEarlier()` 先開始、`loadInitial()` 後開始」（m2 描述的封鎖／重試
     /// 情境）則是 `loadInitial()` 遞增世代號在後，`loadEarlier()` 捕捉到的仍是舊世代號，單純比對即可抓到。
     private var generation = 0

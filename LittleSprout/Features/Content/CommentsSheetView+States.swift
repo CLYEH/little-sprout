@@ -22,7 +22,10 @@ extension CommentsSheetView {
     @ViewBuilder
     private var contentArea: some View {
         if store.hasContent, !store.comments.isEmpty {
-            commentsList
+            VStack(alignment: .leading, spacing: AppSpacing.tight) {
+                if case .failure(let error) = store.initialLoadState { refreshFailureRow(error) }
+                commentsList
+            }
         } else if case .failure(let error) = store.initialLoadState {
             // `targetGoneError` 已經在 `content(horizontalPadding:showsGrabber:)` 攔截過，
             // 這裡只會是網路／其他可重試錯誤。

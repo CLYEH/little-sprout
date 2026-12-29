@@ -114,6 +114,28 @@ final class MediaImageLoaderTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    /// 搭到同一張照片的舊網址下載、而那個網址已過期：要用自己的網址再試，不能跟著失敗。
+    func test_joinedDownloadFails_retriesWithOwnURL() async throws {
+        let gate = AsyncGate()
+        let expired = Self.photoURL(token: "expired")
+        let body = Self.png(side: 8)
+        let loader = MediaImageLoader(disk: MediaDiskCache(directory: directory)) { url in
+            guard url == expired else { return body }
+            await gate.wait()
+            throw URLError(.badServerResponse)
+        }
+        let old = Task { try await loader.image(for: expired) }
+        await gate.waitForWaiters(count: 1)
+        let fresh = Task { try await loader.image(for: Self.photoURL(token: "fresh")) }
+        try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求先搭上第一個
+        await gate.open()
+
+        let image = try await fresh.value
+        XCTAssertEqual(image.cgImage?.width, 8)
+        let oldResult = await old.result
+        XCTAssertThrowsError(try oldResult.get())
+    }
+
     func test_largeImage_isDownscaled() async throws {
         let loader = makeLoader(Server(body: Self.png(side: CGFloat(MediaImageLoader.maxPixelSize + 200))))
         let image = try await loader.image(for: Self.photoURL(token: "1"))
