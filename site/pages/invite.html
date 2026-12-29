@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>家人邀請你加入 Sprout Day 萌芽日記</title>
+<meta name="description" content="給家人的私密相簿，只有受邀的家人看得到。">
+<meta property="og:title" content="家人邀請你加入 Sprout Day 萌芽日記">
+<meta property="og:description" content="給家人的私密相簿，只有受邀的家人看得到。">
+<meta property="og:image" content="https://sproutday.app/assets/family.jpg">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/assets/icon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<style>
+:root{--bg:#faf3f5;--surface:#fff;--soft:#f6dde2;--accent:#8e2447;--ink:#362b2f;--ink2:#715c65;--line:#8a6470;--border:#e7d7de}
+@media(prefers-color-scheme:dark){:root{--bg:#191215;--surface:#261d21;--soft:#3d2a32;--accent:#f3c8d4;--ink:#f7ecef;--ink2:#cdb8c0;--line:#9b7580;--border:#43343a}.wordmark{filter:invert(1)}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+/* iOS：跟著系統的「較大文字」放大。其他瀏覽器不認得這個值，會用下一條的字體。 */
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.55;overflow-wrap:anywhere}
+@supports(font:-apple-system-body){html{font:-apple-system-body}}
+.stack{display:grid;gap:.75rem}
+#steps{margin-top:.5rem}
+main{max-width:1040px;margin:0 auto}
+.photo{display:block;width:100%;height:min(46vh,420px);object-fit:cover;object-position:50% 22%}
+/* 內距用 px：用 rem 會跟著字級放大，最大字級時把內容擠到一行一字。 */
+.content{padding:20px 16px 40px;display:grid;gap:1.5rem}
+.wordmark{display:block;width:150px;height:auto;margin:0 0 .5rem -4px}
+h1{font-size:min(1.6rem,13vw);line-height:1.3;margin:0 0 .5rem}
+h2{font-size:1.15rem;line-height:1.4;margin:0 0 .5rem}
+p{margin:0}
+.lead,.quiet{color:var(--ink2)}
+.card{container-type:inline-size;background:var(--surface);border-radius:16px;padding:20px 16px;display:grid;gap:12px}
+.code{font-size:min(2.1rem,11vw);font-size:min(2.1rem,14cqi);white-space:nowrap;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:52px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.primary{background:#f3c8d4;color:#8e2447}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.note{background:var(--soft);border-radius:12px;padding:12px}
+ul,ol{margin:0;padding-left:1.3em;display:grid;gap:.5rem}
+footer{color:var(--ink2);display:flex;flex-wrap:wrap;gap:0 1.25rem}
+a{color:var(--accent)}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(min-width:820px){
+  main{display:grid;grid-template-columns:5fr 6fr;min-height:100vh}
+  .photo{height:100vh;position:sticky;top:0}
+  .content{padding:48px 40px;align-content:center}
+}
+</style>
+</head>
+<body>
+<main id="invite">
+  <img class="photo" src="/assets/family.jpg" width="682" height="1024" alt="阿嬤抱著寶寶">
+  <div class="content">
+    <header>
+      <img class="wordmark" src="/assets/wordmark.png" width="380" height="181" alt="萌芽日記 Sprout Day">
+      <h1>家人邀請你一起看寶寶長大</h1>
+      <p class="lead">Sprout Day 是給家人的私密相簿，只有受邀的家人看得到。</p>
+    </header>
+
+    <section class="card" id="with-code" hidden>
+      <div>
+        <p class="quiet">你的邀請碼</p>
+        <p class="code" id="code"></p>
+      </div>
+      <a class="btn primary" id="open" href="sproutday://invite" hidden>用 App 打開邀請</a>
+      <p class="note" id="not-opened" role="status" hidden>沒有打開 App 嗎？這支手機可能還沒安裝，請看下面的說明。</p>
+      <button class="btn" id="copy" type="button">複製邀請連結</button>
+    </section>
+
+    <noscript><p class="note">請複製家人傳給你的整個連結，在 Sprout Day 的「輸入邀請碼」畫面按「貼上邀請連結」。</p></noscript>
+
+    <section class="card" id="without-code" hidden>
+      <h2>這個網址裡沒有邀請碼</h2>
+      <p>請回到家人傳給你的訊息，重新點一次邀請連結。</p>
+    </section>
+
+    <section class="card" id="download">
+      <h2>還沒安裝 App？</h2>
+      <!--DOWNLOAD-->
+      <p id="android-text" hidden>Android 版還在準備中，目前需要用 iPhone 或 iPad 加入。</p>
+      <p id="desktop-text" hidden>請用 iPhone 或 iPad 打開這個連結。</p>
+      <div id="steps">
+        <h2>安裝好之後</h2>
+        <ol>
+          <li>回到家人的訊息，再點一次邀請連結。</li>
+          <li>登入後送出加入申請。</li>
+          <li>等家庭管理者核准，就能看到照片了。</li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <h2>家人在這裡一起做的事</h2>
+      <ul>
+        <li>看寶寶的照片、影片和日記</li>
+        <li>留言、按喜歡，讓爸媽知道你看到了</li>
+        <li>字可以放得很大，長輩也看得清楚</li>
+      </ul>
+    </section>
+
+    <footer>
+      <a href="/legal/privacy-policy">隱私權政策</a>
+      <a href="/legal/terms-of-service">使用條款</a>
+      <a href="mailto:support@sproutday.app">聯絡我們</a>
+    </footer>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var fromPath = location.pathname.match(/^\/invite\/([A-Za-z0-9]{3,12})\/?$/i);
+  var fromQuery = (params.get("code") || "").match(/^[A-Za-z0-9]{3,12}$/);
+  var code = fromPath ? fromPath[1] : fromQuery ? fromQuery[0] : null;
+
+  var ua = navigator.userAgent;
+  // iPadOS 的 Safari 自稱 Mac，用觸控點數分辨。
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/.test(ua);
+
+  if (code) {
+    code = code.toUpperCase();
+    var link = "https://sproutday.app/invite/" + code;
+
+    // LINE 內建瀏覽器不會把連結交給 App。加上 LINE 的 openExternalBrowser=1 改由系統打開；
+    // 參數已經在就不再轉，避免來回跳。
+    if (isIOS && fromPath && /\bLine\//i.test(ua) && !params.has("openExternalBrowser")) {
+      location.replace("/invite/" + code + "?openExternalBrowser=1");
+    }
+
+    $("code").textContent = code.length === 6 ? code.slice(0, 3) + "\u2002" + code.slice(3) : code;
+    $("code").setAttribute("aria-label", code.split("").join(" "));
+    $("with-code").hidden = false;
+
+    if (isIOS) {
+      $("open").href = "sproutday://invite/" + code;
+      $("open").hidden = false;
+      $("open").addEventListener("click", function () {
+        // 離開過這一頁就代表 App 開了，不再提示。
+        var timer = setTimeout(function () { $("not-opened").hidden = false; }, 2500);
+        document.addEventListener("visibilitychange", function () { clearTimeout(timer); $("not-opened").hidden = true; }, { once: true });
+      });
+    }
+    $("copy").addEventListener("click", function () {
+      var done = function (text) {
+        $("copy").textContent = text;
+        setTimeout(function () { $("copy").textContent = "複製邀請連結"; }, 4000);
+      };
+      var failed = function () { done("沒有複製成功，請記下上面的邀請碼"); };
+      if (!navigator.clipboard) { failed(); return; }
+      navigator.clipboard.writeText(link).then(function () { done("已複製"); }, failed);
+    });
+  }
+
+  if (!code) { $("without-code").hidden = false; }
+
+  if (!isIOS) {
+    $("ios-text").hidden = true;
+    $("steps").hidden = true;
+    $(isAndroid ? "android-text" : "desktop-text").hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
