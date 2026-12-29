@@ -266,7 +266,9 @@ extension DiaryEditorView {
         } label: {
             HStack(spacing: AppSpacing.label) {
                 Image(systemName: "trash").appIconFrame(.small)
-                Text("移除所選 \(store.selectedPhotoIDs.count) 張")
+                // 「1 張」不拆開：窄機最大字級折行時整組換到下一行。
+                Text("移除所選 \(store.selectedPhotoIDs.count)\u{00A0}張")
+                    .accessibilityLabel("移除所選 \(store.selectedPhotoIDs.count) 張")
             }
             .appFont(.body, weight: .semibold)
             .foregroundStyle(Color.lsDanger)

@@ -150,7 +150,8 @@ extension DiaryEditorView {
     private var selectedChildrenAvatars: some View {
         let size: CGFloat = dynamicTypeSize.isAccessibilitySize ? 48 : 28
         if selectedChildren.isEmpty {
-            Image(systemName: "person.2").appIconFrame(.medium)
+            // 最大字級時寬度留給文字，「不指定寶貝」才不會折成兩行。
+            if !dynamicTypeSize.isAccessibilitySize { Image(systemName: "person.2").appIconFrame(.medium) }
         } else {
             HStack(spacing: -size / 3) {
                 ForEach(selectedChildren.prefix(2)) { child in
