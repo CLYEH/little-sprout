@@ -85,6 +85,7 @@ extension FamilyStore {
         do {
             let result = try await apiClient.transferOwnership(familyID: familyID, toUserID: toUserID)
             applyTransferResult(result)
+            clearPendingJoinRequests() // LS-727：不再是管理者，待審提示不該再出現。
             memberActionState = .success
             return true
         } catch {

@@ -55,6 +55,44 @@ final class PendingJoinRequestsFreshnessTests: XCTestCase {
         XCTAssertEqual(store.pendingJoinRequests, [other], "核准前送出的查詢晚到，不能讓已處理的申請重新出現")
     }
 
+    func test_refreshRequestedWhileInFlight_queriesAgainAfterwards() async {
+        let stub = StubFamilyAPIClient()
+        let gate = AsyncGate()
+        let request = makePendingRequest()
+        stub.setListJoinRequestsHandler {
+            await gate.wait()
+            return [request]
+        }
+        let store = FamilyStore(apiClient: stub, avatarUploadService: StubChildAvatarUploadService())
+        let refresh = Task { await store.refreshPendingJoinRequests() }
+        await gate.waitForWaiters(count: 1)
+
+        // 舊碼被撤銷，申請在後端消失；這時要求的重查不能被進行中的舊查詢吃掉。
+        stub.setListJoinRequestsHandler { [] }
+        await store.refreshPendingJoinRequests()
+        await gate.open()
+        _ = await refresh.value
+
+        XCTAssertTrue(store.pendingJoinRequests.isEmpty)
+    }
+
+    func test_approve_alreadyHandledElsewhere_removesRow() async {
+        let stub = StubFamilyAPIClient()
+        let request = makePendingRequest()
+        stub.setListJoinRequestsHandler { [request] }
+        let store = FamilyStore(apiClient: stub, avatarUploadService: StubChildAvatarUploadService())
+        _ = await store.refreshPendingJoinRequests()
+        stub.setListJoinRequestsHandler { [] }
+        stub.setApproveJoinHandler { _ in
+            throw AppError.rejected(message: "", code: LSErrorCode.requestNotFoundOrProcessed.rawValue)
+        }
+
+        let succeeded = await store.approveJoinRequest(request.requestID)
+
+        XCTAssertFalse(succeeded)
+        XCTAssertTrue(store.pendingJoinRequests.isEmpty, "已被別台裝置處理的申請要立刻從提示消掉")
+    }
+
     func test_clearMyFamilyAfterLeaving_clearsPendingRequests() async {
         let stub = StubFamilyAPIClient()
         let request = makePendingRequest()

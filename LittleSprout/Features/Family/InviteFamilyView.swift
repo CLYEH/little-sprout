@@ -85,6 +85,7 @@ struct InviteFamilyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             familyStore.resetCreateInviteState()
+            familyStore.clearJoinRequestActionError()
             // R1 F4：進場先查這個家庭現有有沒有一支還有效的邀請碼，顯示既有碼而非空狀態
             // ——避免每次重開 app 都讓使用者以為自己沒有邀請碼、再產生一支新的。LS-108：順帶
             // 查一次待審清單（owner 審核，見 `InviteFamilyView+PendingApprovals.swift`）。
@@ -104,7 +105,9 @@ struct InviteFamilyView: View {
             Button("重新產生", role: .destructive, action: generate)
             Button("取消", role: .cancel) {}
         } message: {
-            Text("舊的邀請碼就不能再用了。已經拿到舊邀請碼的家人，要再跟你要一次新的。")
+            // 舊碼撤銷時，掛在它下面的待審申請會在後端一併刪除。
+            Text("舊的邀請碼就不能再用了。已經拿到舊邀請碼的家人，要再跟你要一次新的。"
+                + (familyStore.pendingJoinRequests.isEmpty ? "" : "還在等你核准的申請也會取消，建議先處理完。"))
         }
     }
 

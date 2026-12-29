@@ -75,6 +75,8 @@ final class FamilyStore {
     var pendingJoinRequests: [PendingJoinRequest] = []
     /// LS-727：清空待審清單時遞增——清空前送出的查詢晚到，不能把前一個帳號或家庭的申請放回來。
     var pendingJoinRequestsGeneration = 0
+    /// LS-727：查詢進行中又有人要求重查——進行中的那次可能查在變動之前，結束後要再查一次。
+    var needsPendingJoinRequestsRequery = false
     /// LS-727：這次 session 已核准／拒絕的申請——查詢與核准同時進行時，較舊的查詢結果不能讓它重新出現。
     var resolvedJoinRequestIDs: Set<UUID> = []
     var joinRequestActionError: AppError?
