@@ -48,6 +48,7 @@ struct AlbumDetailView: View {
     // 理由）需要讀寫這兩個。
     @State var detailStore: AlbumDetailStore?
     @Environment(\.pageCache) var pageCache
+    @State var cacheGeneration: Int?
     /// LS-237 修（池 `1aa74165` m6）：`.task(id:)` 的 guard（`familyStore.myFamily?.id`／
     /// `albumSeed` 任一為 nil）落空時原本沒有任何後續，畫面永遠停在 `ProgressView`（Rule 11
     /// fail loud 違反）——加這顆旗標驅動一個明確的錯誤態＋「重新載入」，見 `body`／
@@ -239,6 +240,8 @@ struct AlbumDetailView: View {
             if store.photos.isEmpty {
                 emptyState(width: containerWidth)
             } else {
+                // LS-725：先顯示的可能是上次的照片，重抓失敗要說。
+                if case .failure(let error) = store.loadState { loadFailureState(error, store: store) }
                 AlbumPhotoGridView(photos: store.photos, containerWidth: containerWidth)
             }
         }

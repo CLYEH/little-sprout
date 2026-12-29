@@ -55,7 +55,7 @@ struct MediaDiskCache {
 
     // MARK: - 擁有者
 
-    /// 這份快取屬於哪個帳號——App 在登出完成前被關掉時，下一次啟動靠它發現換人了。
+    /// 這份快取屬於哪個帳號與家庭——App 在登出完成前被關掉、或沒開時被移出家庭，下一次啟動靠它發現換人了。
     var owner: String? {
         get { try? String(contentsOf: ownerURL, encoding: .utf8) }
         nonmutating set {

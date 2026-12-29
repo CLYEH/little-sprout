@@ -319,6 +319,6 @@ extension FoodBookView {
         let newStore = pageCache?.foodBookStore(childID: child.id, apiClient: apiClient)
             ?? FoodBookStore(childID: child.id, apiClient: apiClient)
         store = newStore
-        await Task { await newStore.refresh() }.value
+        await Task { _ = await newStore.refresh() }.value
     }
 }

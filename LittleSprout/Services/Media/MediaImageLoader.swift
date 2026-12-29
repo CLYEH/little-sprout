@@ -35,7 +35,7 @@ struct MediaImageKey: Equatable, Sendable {
 ///
 /// - 同一張圖同時只下載一次；畫面離開不取消下載，回來時已在快取裡。
 /// - 解碼在背景做好，並把長邊縮到 `maxPixelSize`（沒有縮圖的舊照片會退回原檔，整張解開很吃記憶體）。
-/// - `claim(owner:)`／`reset(owner:)`：換帳號、登出、離開家庭時清掉（呼叫端見 `LittleSproutApp`）。
+/// - `claim(owner:)`：換帳號、登出、離開家庭時清掉（呼叫端見 `LittleSproutApp`）。
 actor MediaImageLoader {
     static let shared = MediaImageLoader(disk: .standard())
 
@@ -47,7 +47,9 @@ actor MediaImageLoader {
     private let memory = MediaMemoryCache(byteLimit: memoryByteLimit)
     private var disk: MediaDiskCache
     private let fetch: Fetch
-    private var inFlight: [URL: Task<UIImage, Error>] = [:]
+    private var inFlight: [String: Task<UIImage, Error>] = [:]
+    /// 每個頭像最後一次要的網址——較早發出、較晚回來的下載不能蓋掉新頭像。
+    private var latestAvatarURL: [String: URL] = [:]
     /// 下載成功但不是圖片（沒有縮圖的舊影片會拿到 `.mov` 原檔）——記住，不要每次捲到都重抓整支影片。
     private var undecodable: Set<String> = []
     /// `reset(owner:)` 遞增；清除前就在飛的下載回來時不寫回快取。
@@ -76,24 +78,27 @@ actor MediaImageLoader {
             return entry.image
         }
         guard !undecodable.contains(key.identity) else { throw URLError(.cannotDecodeContentData) }
-        if let task = inFlight[url] { return try await task.value }
+        if key.kind == .replaceable { latestAvatarURL[key.identity] = url }
+        // 照片內容不變，不同 token 也共用同一次下載。
+        let download = key.kind == .immutable ? key.identity : url.absoluteString
+        if let task = inFlight[download] { return try await task.value }
         let task = Task { [epoch] in try await load(url, key: key, epoch: epoch) }
-        inFlight[url] = task
-        defer { if inFlight[url] == task { inFlight[url] = nil } }
+        inFlight[download] = task
+        defer { if inFlight[download] == task { inFlight[download] = nil } }
         return try await task.value
     }
 
-    /// 記下快取屬於誰；跟上次不同人就先清空。
+    /// 記下快取屬於哪個帳號與家庭（見 `PageCache.owner`）；跟上次不同就先清空。
     func claim(owner: String) {
         guard disk.owner != owner else { return }
         reset(owner: owner)
     }
 
-    /// 清空快取。登出傳 `nil`；離開家庭但帳號還在時傳目前帳號。
-    func reset(owner: String?) {
+    private func reset(owner: String) {
         epoch += 1
         inFlight.values.forEach { $0.cancel() }
         inFlight = [:]
+        latestAvatarURL = [:]
         undecodable = []
         memory.removeAll()
         disk.removeAll()
@@ -115,6 +120,7 @@ actor MediaImageLoader {
             if key.kind == .immutable { undecodable.insert(key.identity) }
             throw URLError(.cannotDecodeContentData)
         }
+        if key.kind == .replaceable, latestAvatarURL[key.identity] != url { return decoded }
         memory.store(decoded, source: url, for: key.identity)
         if key.kind != .external { disk.store(data, for: key.identity) }
         return decoded

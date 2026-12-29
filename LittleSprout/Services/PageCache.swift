@@ -17,7 +17,26 @@ final class PageCache {
     private(set) var foodPhotoURLs: [UUID: URL] = [:]
     private(set) var foodAuthorNames: [UUID: String] = [:]
 
+    private var owner: String?
+    /// 每次清空就遞增。頁面打開時記下、寫回時帶著：清空之前打開的頁面不能把舊內容放回來。
+    private(set) var generation = 0
+
     nonisolated init() {}
+
+    /// 快取屬於哪個帳號與家庭；`nil`＝還不確定（session 還原中、家庭還沒查到），先不動快取。
+    nonisolated static func owner(
+        sessionRestored: Bool, userID: UUID?, familyID: UUID?, familyLookedUp: Bool
+    ) -> String? {
+        guard let userID else { return sessionRestored ? "signed-out" : nil }
+        if let familyID { return "\(userID)/\(familyID)" }
+        return familyLookedUp ? "\(userID)/no-family" : nil
+    }
+
+    func claim(owner: String) {
+        guard self.owner != owner else { return }
+        self.owner = owner
+        removeAll()
+    }
 
     /// 只查、不建——第一幀用。
     func existingGrowthStore(childID: UUID) -> GrowthStore? { growthStores[childID] }
@@ -37,8 +56,13 @@ final class PageCache {
         return store
     }
 
-    func rememberAlbumPhotos(_ photos: [MediaContent], albumID: UUID) { albumPhotos[albumID] = photos }
-    func rememberDiaryPhotos(_ photos: [MediaContent], diaryID: UUID) { diaryPhotos[diaryID] = photos }
+    func rememberAlbumPhotos(_ photos: [MediaContent], albumID: UUID, generation: Int?) {
+        if generation == self.generation { albumPhotos[albumID] = photos }
+    }
+
+    func rememberDiaryPhotos(_ photos: [MediaContent], diaryID: UUID, generation: Int?) {
+        if generation == self.generation { diaryPhotos[diaryID] = photos }
+    }
 
     func rememberFoodRecord(photo: FoodRecordDetailPhotoState, authorName: String?, of record: ChildFoodRecord) {
         if let mediaID = record.mediaID {
@@ -53,6 +77,7 @@ final class PageCache {
 
     /// 封鎖／解除封鎖之後看得到的內容變了——相簿與日記不能先閃出封鎖前的照片。
     func forgetSharedContent() {
+        generation += 1
         albumPhotos = [:]
         diaryPhotos = [:]
     }

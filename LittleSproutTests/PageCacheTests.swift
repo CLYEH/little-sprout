@@ -46,14 +46,55 @@ final class PageCacheTests: XCTestCase {
     func test_forgetSharedContent_dropsAlbumAndDiaryPhotos() {
         let cache = PageCache()
         let id = UUID()
-        cache.rememberAlbumPhotos([Self.photo()], albumID: id)
-        cache.rememberDiaryPhotos([Self.photo()], diaryID: id)
+        cache.rememberAlbumPhotos([Self.photo()], albumID: id, generation: cache.generation)
+        cache.rememberDiaryPhotos([Self.photo()], diaryID: id, generation: cache.generation)
         XCTAssertEqual(cache.albumPhotos[id]?.count, 1)
 
         cache.forgetSharedContent()
 
         XCTAssertNil(cache.albumPhotos[id])
         XCTAssertNil(cache.diaryPhotos[id])
+    }
+
+    /// 清空之前打開的頁面，之後才寫回：不收。
+    func test_rememberAfterClear_isIgnored() {
+        let cache = PageCache()
+        let id = UUID()
+        let opened = cache.generation
+        cache.forgetSharedContent()
+
+        cache.rememberAlbumPhotos([Self.photo()], albumID: id, generation: opened)
+        cache.rememberDiaryPhotos([Self.photo()], diaryID: id, generation: opened)
+
+        XCTAssertNil(cache.albumPhotos[id])
+        XCTAssertNil(cache.diaryPhotos[id])
+    }
+
+    func test_claim_clearsOnlyWhenOwnerChanges() {
+        let cache = PageCache()
+        cache.claim(owner: "a")
+        let childID = UUID()
+        _ = cache.growthStore(childID: childID, apiClient: PreviewGrowthAPIClient())
+        cache.claim(owner: "a")
+        XCTAssertNotNil(cache.existingGrowthStore(childID: childID))
+        cache.claim(owner: "b")
+        XCTAssertNil(cache.existingGrowthStore(childID: childID))
+    }
+
+    /// 沒開 App 時被移出家庭：啟動後查到沒有家庭，擁有者要跟原本不同；還沒查到之前不能先判定換人。
+    func test_owner_changesWithAccountAndFamily_unknownWhileLoading() {
+        let user = UUID()
+        func owner(restored: Bool = true, user: UUID?, family: UUID?, lookedUp: Bool) -> String? {
+            PageCache.owner(sessionRestored: restored, userID: user, familyID: family, familyLookedUp: lookedUp)
+        }
+        XCTAssertNil(owner(restored: false, user: nil, family: nil, lookedUp: false))
+        XCTAssertNil(owner(user: user, family: nil, lookedUp: false))
+        let known = [
+            owner(user: nil, family: nil, lookedUp: false), owner(user: user, family: nil, lookedUp: true),
+            owner(user: user, family: UUID(), lookedUp: true), owner(user: user, family: UUID(), lookedUp: true),
+            owner(user: UUID(), family: nil, lookedUp: true)
+        ]
+        XCTAssertEqual(Set(known.compactMap { $0 }).count, known.count)
     }
 
     // MARK: - 相簿內頁

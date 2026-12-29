@@ -102,11 +102,11 @@ final class MediaImageLoaderTests: XCTestCase {
         let gate = AsyncGate()
         let server = Server(body: Self.png(side: 8), gate: gate)
         let loader = makeLoader(server)
-        let url = Self.photoURL(token: "1")
 
-        async let first = loader.image(for: url)
+        async let first = loader.image(for: Self.photoURL(token: "1"))
         await gate.waitForWaiters(count: 1)
-        async let second = loader.image(for: url)
+        async let second = loader.image(for: Self.photoURL(token: "2"))
+        try await Task.sleep(for: .milliseconds(100)) // 讓第二個請求在放行前進到 loader
         await gate.open()
         _ = try await (first, second)
 
@@ -185,6 +185,28 @@ final class MediaImageLoaderTests: XCTestCase {
         XCTAssertEqual(stored?.cgImage?.width, 8)
     }
 
+    /// 舊網址的下載比新網址晚回來：快取要留新頭像。
+    func test_avatar_lateOldDownload_doesNotReplaceNewer() async throws {
+        let gate = AsyncGate()
+        let oldURL = Self.avatarURL(token: "1")
+        let old = Self.png(side: 8)
+        let new = Self.png(side: 16)
+        let loader = MediaImageLoader(disk: MediaDiskCache(directory: directory)) { url in
+            guard url == oldURL else { return new }
+            await gate.wait()
+            return old
+        }
+        let slow = Task { try await loader.image(for: oldURL) }
+        await gate.waitForWaiters(count: 1)
+        _ = try await loader.image(for: Self.avatarURL(token: "2"))
+        await gate.open()
+        _ = try await slow.value
+
+        XCTAssertEqual(loader.cachedImage(for: oldURL)?.cgImage?.width, 16)
+        let stored = await loader.storedAvatar(for: oldURL)
+        XCTAssertEqual(stored?.cgImage?.width, 16)
+    }
+
     // MARK: - 清除
 
     func test_reset_clearsMemoryAndDisk() async throws {
@@ -193,7 +215,7 @@ final class MediaImageLoaderTests: XCTestCase {
         let url = Self.photoURL(token: "1")
         _ = try await loader.image(for: url)
 
-        await loader.reset(owner: nil)
+        await loader.claim(owner: "signed-out")
 
         XCTAssertNil(loader.cachedImage(for: url))
         XCTAssertNil(MediaDiskCache(directory: directory).data(for: MediaImageKey(url).identity))
@@ -221,7 +243,7 @@ final class MediaImageLoaderTests: XCTestCase {
         let task = Task { try await loader.image(for: url) }
         await gate.waitForWaiters(count: 1)
 
-        await loader.reset(owner: nil)
+        await loader.claim(owner: "signed-out")
         await gate.open()
 
         let result = await task.result

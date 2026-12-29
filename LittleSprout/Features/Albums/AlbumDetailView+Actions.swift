@@ -103,8 +103,10 @@ extension AlbumDetailView {
         guard let store = detailStore, store.loadState == .idle else { return }
         // 獨立的 `Task`：使用者提早離開也讓它跑完，下次進來就有內容。
         let cache = pageCache
+        let generation = cacheGeneration
         await Task {
-            if await store.refresh() { cache?.rememberAlbumPhotos(store.photos, albumID: store.albumID) }
+            guard await store.refresh() else { return }
+            cache?.rememberAlbumPhotos(store.photos, albumID: store.albumID, generation: generation)
         }.value
     }
 
@@ -116,6 +118,7 @@ extension AlbumDetailView {
             return
         }
         seedLoadFailed = false
+        cacheGeneration = pageCache?.generation
         let store = AlbumDetailStore(
             albumID: albumID, familyID: familyID, title: seed.title, childIDs: seed.childIds,
             apiClient: albumsStore.apiClient, cachedPhotos: pageCache?.albumPhotos[albumID] ?? []
@@ -132,7 +135,7 @@ extension AlbumDetailView {
     /// 離開時記下目前的照片——重抓之後才加入的照片（`reflectUploadedMedia`）也要算進去。
     func rememberPhotos() {
         guard let detailStore, detailStore.loadState == .success else { return }
-        pageCache?.rememberAlbumPhotos(detailStore.photos, albumID: albumID)
+        pageCache?.rememberAlbumPhotos(detailStore.photos, albumID: albumID, generation: cacheGeneration)
     }
 
     var seedLoadFailureState: some View {

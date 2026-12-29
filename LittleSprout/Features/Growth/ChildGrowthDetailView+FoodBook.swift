@@ -22,7 +22,7 @@ extension ChildGrowthDetailView {
         let store = pageCache?.growthStore(childID: child.id, apiClient: apiClient)
             ?? GrowthStore(childID: child.id, apiClient: apiClient)
         growthStore = store
-        await Task { await store.refresh() }.value
+        await Task { _ = await store.refresh() }.value
     }
 
     private var currentFoodStore: FoodBookStore? {
@@ -46,6 +46,6 @@ extension ChildGrowthDetailView {
         let store = pageCache?.foodBookStore(childID: child.id, apiClient: foodAPIClient)
             ?? FoodBookStore(childID: child.id, apiClient: foodAPIClient)
         foodStore = store
-        await Task { await store.refresh() }.value
+        await Task { _ = await store.refresh() }.value
     }
 }

@@ -157,22 +157,19 @@ struct LittleSproutApp: App {
         .environment(\.foodAPIClient, foodAPIClient)
         .environment(\.foodRecordDetailAPIClient, foodRecordDetailAPIClient)
         .environment(\.pageCache, pageCache)
-        // LS-725：照片與頁面快取只屬於目前的帳號與家庭。登出、刪帳號、被移出後重查、換帳號都會讓這兩個值
-        // 改變，掛在這裡就不必逐一在每個登出入口清。
-        .onChange(of: authStore.session?.userID, initial: true) { old, new in
-            if let old, old != new {
-                clearCaches(owner: new)
-            } else if let new {
-                Task { await MediaImageLoader.shared.claim(owner: new.uuidString) }
-            }
-        }
-        .onChange(of: familyStore.myFamily?.id) { old, _ in
-            if old != nil { clearCaches(owner: authStore.session?.userID) }
+        // LS-725：照片與頁面快取只屬於目前的帳號與家庭。登出、刪帳號、換帳號、離開或被移出家庭（含 App 沒開
+        // 時發生的，啟動後查到才知道）都反映在這個值上，掛在這裡就不必逐一在每個入口清。
+        .onChange(of: cacheOwner, initial: true) { _, owner in
+            guard let owner else { return }
+            pageCache.claim(owner: owner)
+            Task { await MediaImageLoader.shared.claim(owner: owner) }
         }
     }
 
-    private func clearCaches(owner: UUID?) {
-        pageCache.removeAll()
-        Task { await MediaImageLoader.shared.reset(owner: owner?.uuidString) }
+    private var cacheOwner: String? {
+        PageCache.owner(
+            sessionRestored: authStore.restoreState == .settled, userID: authStore.session?.userID,
+            familyID: familyStore.myFamily?.id, familyLookedUp: familyStore.lookupState == .success
+        )
     }
 }

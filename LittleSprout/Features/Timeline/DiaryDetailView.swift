@@ -148,10 +148,11 @@ struct DiaryDetailView: View {
         .overlay(activeSheetHost)
         .task(id: diaryID) {
             loadState = .submitting
+            let generation = pageCache?.generation
             do {
                 let fetched = try await timelineStore.loadDiaryPhotos(diaryID: diaryID)
                 loadedPhotos = fetched
-                pageCache?.rememberDiaryPhotos(fetched, diaryID: diaryID)
+                pageCache?.rememberDiaryPhotos(fetched, diaryID: diaryID, generation: generation)
                 loadState = .success
             } catch {
                 loadState = .failure(AppError.map(error))
