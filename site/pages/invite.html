@@ -69,7 +69,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       <button class="btn" id="copy" type="button">複製邀請連結</button>
     </section>
 
-    <section class="card" id="without-code">
+    <noscript><p class="note">請複製家人傳給你的整個連結，在 Sprout Day 的「輸入邀請碼」畫面按「貼上邀請連結」。</p></noscript>
+
+    <section class="card" id="without-code" hidden>
       <h2>這個網址裡沒有邀請碼</h2>
       <p>請回到家人傳給你的訊息，重新點一次邀請連結。</p>
     </section>
@@ -131,13 +133,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
     $("code").textContent = code.length === 6 ? code.slice(0, 3) + "\u2002" + code.slice(3) : code;
     $("code").setAttribute("aria-label", code.split("").join(" "));
     $("with-code").hidden = false;
-    $("without-code").hidden = true;
 
     if (isIOS) {
       $("open").href = "sproutday://invite/" + code;
       $("open").hidden = false;
       $("open").addEventListener("click", function () {
-        setTimeout(function () { if (!document.hidden) { $("not-opened").hidden = false; } }, 2000);
+        // 離開過這一頁就代表 App 開了，不再提示。
+        var timer = setTimeout(function () { $("not-opened").hidden = false; }, 2500);
+        document.addEventListener("visibilitychange", function () { clearTimeout(timer); }, { once: true });
       });
     }
     $("copy").addEventListener("click", function () {
@@ -150,6 +153,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       navigator.clipboard.writeText(link).then(function () { done("已複製"); }, failed);
     });
   }
+
+  if (!code) { $("without-code").hidden = false; }
 
   if (!isIOS) {
     $("ios-text").hidden = true;

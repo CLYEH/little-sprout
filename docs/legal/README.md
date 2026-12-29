@@ -150,7 +150,7 @@ LS-133 票文已定：「SwiftUI 以 bundled markdown 渲染（`AttributedString
 
 ## 網域、邀請頁與 Universal Links（LS-436；LS-728 改放 Cloudflare）
 
-- `https://sproutday.app` 的原始檔在 `site/`，是只有靜態檔的 Cloudflare Worker（`sproutday-site`）。Cloudflare 連著本 repo：`main` 一更新就在 `site/` 跑 `npm run build` 與 `npx wrangler deploy`。
+- `https://sproutday.app` 的原始檔在 `site/`，是只有靜態檔的 Cloudflare Worker（`sproutday-site`）。Cloudflare 連著本 repo：`main` 一更新就在 `site/` 跑 `npm run build` 與 `npx wrangler deploy`，網域也由 `wrangler.jsonc` 的 `routes` 接上。CI 不建置 `site/`；建置失敗時 Cloudflare 會保留上一版。
 - 隱私權政策與使用條款由 `site/build.mjs` 直接讀本目錄的兩份 md（和 App 內顯示的同一份），網址不變。網站只輸出 `build.mjs` 列出的頁面，`docs/` 其他文件不公開。
 - `https://sproutday.app/invite/<code>` 由 `site/public/_redirects` 對到 `site/pages/invite.html`，網址不變，邀請碼只在瀏覽器裡處理。
 - **上架或開放 TestFlight 公開連結後**，把網址填進 `site/app-links.json`，邀請頁與首頁會自己換成下載按鈕。

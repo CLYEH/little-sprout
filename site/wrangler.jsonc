@@ -1,9 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // sproutday.app（LS-728）。只有靜態檔、沒有 Worker 程式；/invite/<code> 由 public/_redirects 對到邀請頁。
-  // 不開 observability：Workers Logs 會記下網址，而網址裡有邀請碼。
+  // 部署時會把 sproutday.app 的網站記錄換成這個 Worker；收信與寄信用的 MX／TXT 不受影響。
   "name": "sproutday-site",
   "compatibility_date": "2026-12-29",
+  "routes": [{ "pattern": "sproutday.app", "custom_domain": true }],
+  // 明確關閉：Workers Logs 會記下網址，而網址裡有邀請碼。
+  "observability": { "enabled": false },
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
