@@ -4,7 +4,7 @@ on:
   push:
     branches: [feature/LS-727-pending-join-indicator]
 concurrency:
-  group: ls727-probe
+  group: ls727-probe-2
   cancel-in-progress: true
 jobs:
   probe:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [p17, se, ipad]
+        device: [p17]
     steps:
       - uses: actions/checkout@v4
       - shell: bash
@@ -37,6 +37,25 @@ jobs:
                   let text = Array(data.base64EncodedString())
                   for (index, start) in stride(from: 0, to: text.count, by: 3000).enumerated() {
                       print("SHOT \(name) \(String(format: "%04d", index)) \(String(text[start..<min(start + 3000, text.count)]))")
+                  }
+              }
+              func testProbeApprove() {
+                  for wait in [0.0, 3.0] {
+                      let app = TapTargetMeasurement.launch(.sectionTabView, contentSizeCategory: "UICTContentSizeCategoryL",
+                          extraLaunchArguments: ["-LSPendingJoinRequests", "1"])
+                      app.buttons["設定"].tap()
+                      let row = app.buttons[QAAccessibilityID.settingsInviteRow]
+                      _ = row.waitForExistence(timeout: 10)
+                      row.tap()
+                      let approve = app.buttons["核准，讓阿公加入"]
+                      _ = approve.waitForExistence(timeout: 10)
+                      Thread.sleep(forTimeInterval: wait)
+                      print("PROBE wait \(wait) count \(app.buttons.matching(identifier: "核准，讓阿公加入").count) frame \(approve.frame) enabled \(approve.isEnabled)")
+                      approve.tap()
+                      Thread.sleep(forTimeInterval: 1)
+                      print("PROBE after1 exists \(approve.exists) frame \(approve.exists ? approve.frame : .zero)")
+                      shot("approve-\(Int(wait))")
+                      if approve.exists { approve.tap(); Thread.sleep(forTimeInterval: 1); print("PROBE after2 exists \(approve.exists)") }
                   }
               }
               func testProbeShots() {
@@ -71,7 +90,7 @@ jobs:
           U=LittleSproutUITests/PendingJoinRequestUITests
           only=(-only-testing:$U)
           case "$DEVICE" in
-            p17) type=$D.iPhone-17-Pro; only+=(-only-testing:LittleSproutTests/PendingJoinRequestsFreshnessTests -only-testing:LittleSproutTests/FamilyStoreJoinRequestsTests -only-testing:LittleSproutUITests/SectionTabBarTests -only-testing:LittleSproutUITests/SettingsViewTests) ;;
+            p17) type=$D.iPhone-17-Pro; only+=(-only-testing:LittleSproutTests/PendingJoinRequestsFreshnessTests) ;;
             se) type=$D.iPhone-SE-3rd-generation ;;
             ipad) type=$(xcrun simctl list devicetypes | grep -oE "$D"'\.iPad-Air-11[^)]*' | head -1); only=(-only-testing:$U/testProbeShots -only-testing:LittleSproutUITests/SettingsViewIPadTests) ;;
           esac
