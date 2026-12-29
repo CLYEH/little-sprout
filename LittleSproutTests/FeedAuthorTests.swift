@@ -99,5 +99,7 @@ final class FeedCardMetaTests: XCTestCase {
         XCTAssertEqual(text([]), "今天")
         XCTAssertEqual(text([], note: "新增相簿"), "今天・新增相簿")
         XCTAssertEqual(text(children), "今天・小禾・2 歲 3 個月、小安・8 個月大")
+        let raw = FeedCardMeta.text(date: now, children: children, ageAsOf: now, now: now, calendar: calendar)
+        XCTAssertTrue(raw.contains("小\u{2060}禾"), "名字中間不能斷行")
     }
 }

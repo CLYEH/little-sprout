@@ -37,6 +37,8 @@ enum FeedCardMeta {
 
     private static func childText(_ child: Child, asOf date: Date, timeZone: TimeZone) -> String {
         let age = BirthdayFormat.ageDescription(birthday: child.birthday, now: date, timeZone: timeZone)
-        return "\(child.name)・\(AlbumSignatureFormatter.hardenedAge(age))"
+        // 中文名字逐字都能斷行，大字級會拆成「小／安」；太長的名字照常折行，不然會溢出。
+        let name = child.name.count <= 6 ? child.name.map(String.init).joined(separator: joiner) : child.name
+        return "\(name)・\(AlbumSignatureFormatter.hardenedAge(age))"
     }
 }
