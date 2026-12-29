@@ -41,13 +41,23 @@ final class SignInMethodsTests: XCTestCase {
             "解除後，如果再用這個 Google 帳號登入，會自動綁回這個帳號。"
                 + "\n\n你還可以用 Email 登入。照片、日記和家庭都不受影響。"
         )
+
+        let drifted = SignInMethods(accountEmail: "old@example.com", identities: [google, email])
+        XCTAssertTrue(
+            SignInMethodsCopy.unlinkBody(drifted, provider: .google)
+                .hasPrefix("解除後，如果再用這個 Google 帳號登入，會自動綁回這個帳號。但不能再用 old@example.com 收驗證碼登入。")
+        )
     }
 
     func test_errorCopy_saysWhatToDo() {
         func error(_ code: String) -> AppError { .validationRetryable(message: "x", code: code) }
-        let conflict = SignInMethodsCopy.unlinkError(error("email_conflict_identity_not_deletable"))
-        XCTAssertTrue(conflict.contains("先加上別的 Email"))
-        XCTAssertTrue(SignInMethodsCopy.unlinkError(error("single_identity_not_deletable")).contains("先再綁一種"))
+        func unlinkError(_ code: String, canAddEmail: Bool) -> String {
+            SignInMethodsCopy.unlinkError(error(code), canAddEmail: canAddEmail)
+        }
+        let conflict = "email_conflict_identity_not_deletable"
+        XCTAssertTrue(unlinkError(conflict, canAddEmail: true).contains("先加上別的 Email"))
+        XCTAssertFalse(unlinkError(conflict, canAddEmail: false).contains("加上"), "沒有「加上」按鈕時不能叫人去加")
+        XCTAssertTrue(unlinkError("single_identity_not_deletable", canAddEmail: false).contains("先再綁一種"))
         XCTAssertTrue(SignInMethodsCopy.addEmailError(error("over_email_send_rate_limit")).contains("請等一下"))
     }
 
