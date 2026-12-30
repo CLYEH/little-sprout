@@ -168,7 +168,7 @@ final class FoodRecordSheetUITests: XCTestCase {
         delete.tap()
 
         XCTAssertTrue(app.staticTexts["要刪除吐司麵包這筆記錄嗎？"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["吐司麵包會變回灰色，時間軸上的卡片也會拿掉。照片會留在家庭相簿。"].exists)
+        XCTAssertTrue(app.staticTexts["吐司麵包會變回灰色，動態裡的卡片也會拿掉。照片會留在家庭相簿。"].exists)
         Support.confirmDeleteButton(in: app).tap()
 
         XCTAssertTrue(app.staticTexts["編輯吐司麵包這筆記錄"].waitUntilGone(timeout: 5), "確認後編輯 sheet 也要收起")

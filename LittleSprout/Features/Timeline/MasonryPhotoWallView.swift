@@ -9,14 +9,32 @@ struct MasonryPhotoWallView: View {
     let timelineStore: TimelineStore
     let onTapVideo: (MediaContent) -> Void
 
+    /// 只有一張照片時的圓角：手機滿版為 0，iPad 橫向放在左欄時是卡片圓角。
+    var singlePhotoCornerRadius: CGFloat = 0
+
+    /// 單張照片照原比例滿寬顯示，太長或太扁的才裁：最高 3:4、最扁 2:1。
+    private static let singleAspectRange: ClosedRange<CGFloat> = 0.75...2
+
     var body: some View {
+        if photos.count == 1, let photo = photos.first {
+            let range = Self.singleAspectRange
+            let ratio = min(max(photo.aspectRatio, range.lowerBound), range.upperBound)
+            photoTile(photo, cornerRadius: singlePhotoCornerRadius)
+                .frame(width: containerWidth, height: containerWidth / ratio)
+        } else {
+            wall
+        }
+    }
+
+    @ViewBuilder
+    private var wall: some View {
         let result = MasonryLayout.place(aspectRatios: photos.map(\.aspectRatio), containerWidth: containerWidth)
         let items = Array(zip(photos, result.placements).enumerated())
         ZStack(alignment: .topLeading) {
             ForEach(items, id: \.element.0.id) { item in
                 let photo = item.element.0
                 let placement = item.element.1
-                photoTile(photo)
+                photoTile(photo, cornerRadius: AppSpacing.radiusMedium)
                     .frame(width: placement.width, height: placement.height)
                     .position(x: placement.originX + placement.width / 2, y: placement.originY + placement.height / 2)
                     // merge-review R1「我沒審的範圍」：`.position` 絕對定位版面下，子視圖依
@@ -29,9 +47,10 @@ struct MasonryPhotoWallView: View {
     }
 
     @ViewBuilder
-    private func photoTile(_ photo: MediaContent) -> some View {
+    private func photoTile(_ photo: MediaContent, cornerRadius: CGFloat) -> some View {
         ZStack {
-            thumbnailImage(photo)
+            // 圖片放在 overlay：`scaledToFill` 才不會把格子撐大。
+            Color.lsSurface2.overlay { thumbnailImage(photo) }
             if photo.type == .video {
                 Image(systemName: "play.circle.fill")
                     .font(.system(size: 32))
@@ -39,7 +58,7 @@ struct MasonryPhotoWallView: View {
                     .shadow(color: .black.opacity(0.4), radius: 4)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .contentShape(Rectangle())
         .onTapGesture {
             guard isPlayableVideo(photo) else { return }

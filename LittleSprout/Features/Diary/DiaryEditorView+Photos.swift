@@ -1,95 +1,145 @@
 import PhotosUI
 import SwiftUI
 
-/// 照片佇列（`design/littlesprout.pen` `LS-21 / 12` Photos／`12d`／`12e`／`12f`／`12g`）：
-/// 「新增照片」永遠第一格、單擊縮圖＝勾選（多選）、長按拖曳排序（放開後才重新排序，見
-/// `DiaryPhotoReorderMath` 文件註解）、20 張上限與 60 秒影片提示各自是常駐回話列（不是彈窗）。
+/// 照片區（LS-712）：一張時整寬大圖，兩張以上是可以拖動排序的縮圖列；單擊勾選、長按拖曳（放開後才重排，
+/// 見 `DiaryPhotoReorderMath`）。20 張上限、影片長度、格式不支援都是常駐的回話列，不跳彈窗。
 extension DiaryEditorView {
+    @ViewBuilder
     var photosSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.label) {
-            photosHeader
-            photoStrip
-            if store.isAtCapacity { capReplyRow }
-            if store.unsupportedFormatSkippedCount > 0 { unsupportedFormatReplyRow }
-            ForEach(store.overLongVideoDrafts) { draft in
-                videoLengthReplyRow(draft)
+        if store.photos.isEmpty {
+            VStack(alignment: .leading, spacing: AppSpacing.label) {
+                Button(action: openPhotosPicker) { FeedActionLabel(icon: "photo.badge.plus", title: "加入照片") }
+                    .secondaryButtonSurface()
+                    .disabled(isAddingDisabled)
+                photoReplies
             }
-            Text("按住照片可拖動調整順序")
-                .appFont(.note)
-                .foregroundStyle(Color.lsTextSecondary)
-            if !store.selectedPhotoIDs.isEmpty {
-                removeSelectedButton
-            }
+        } else {
+            photosCard(singlePhotoHeight: horizontalSizeClass == .regular ? 440 : 248)
         }
-        .photosPicker(
-            isPresented: $showsPhotosPicker, selection: $pickerSelection,
-            maxSelectionCount: max(1, store.remainingSlots), matching: .any(of: [.images, .videos])
-        )
     }
 
-    private var photosHeader: some View {
-        HStack {
-            Text("附加照片").appFont(.body, weight: .bold).foregroundStyle(Color.lsTextPrimary)
-            Spacer(minLength: 0)
-            Text("\(store.photos.count)／\(DiaryComposerStore.photoCapacity) 張")
-                .appFont(.body, weight: .semibold)
-                .foregroundStyle(Color.lsTextSecondary)
+    func photosCard(singlePhotoHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if store.photos.count == 1, let photo = store.photos.first {
+                singlePhoto(photo, height: singlePhotoHeight)
+            } else {
+                photoStrip
+                Text("按住照片可以拖動，調整順序")
+                    .appFont(.note)
+                    .foregroundStyle(Color.lsTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, AppSpacing.cardPadding)
+            }
+            photosFooter
+            photoReplies
+                .padding(.horizontal, AppSpacing.cardPadding)
+            if !store.selectedPhotoIDs.isEmpty {
+                removeSelectedButton
+                    .padding([.horizontal, .bottom], AppSpacing.cardPadding)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lsCardShell()
+    }
+
+    // 上一批還在載入時不能再開選擇器，兩批交錯會讓順序不可預期。
+    private var isAddingDisabled: Bool { store.publishState.isInFlight || store.isLoadingPickedItems }
+
+    private func openPhotosPicker() {
+        guard store.remainingSlots > 0 else { return }
+        guard showsPhotosPicker else {
+            showsPhotosPicker = true
+            return
+        }
+        // 按得到按鈕卻還是 true：剛才那次自動開啟被系統丟掉了，先收回、隔一輪更新再開。
+        showsPhotosPicker = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            showsPhotosPicker = true
+        }
+    }
+
+    private var photosFooter: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: AppSpacing.group))
+        return layout {
+            Text(photosCountText)
+                .appFont(.note)
+                .foregroundStyle(Color.lsTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !store.isAtCapacity {
+                Button(action: openPhotosPicker) {
+                    HStack(spacing: AppSpacing.label) {
+                        FeedActionIcon(name: "photo.badge.plus")
+                        Text("再加入").appFont(.body, weight: .semibold)
+                    }
+                    .foregroundStyle(Color.lsAccent)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isAddingDisabled)
+            }
+        }
+        .frame(minHeight: 48)
+        .padding(.vertical, 4)
+        .padding(.horizontal, AppSpacing.cardPadding)
+    }
+
+    private var photosCountText: String {
+        let photos = store.photos
+        if photos.count == 1 { return photos[0].isVideo ? "已選 1 支影片" : "已選 1 張照片" }
+        return "已選 \(photos.count) 張，最多 \(DiaryComposerStore.photoCapacity) 張"
+    }
+
+    @ViewBuilder
+    private var photoReplies: some View {
+        if store.isAtCapacity || store.unsupportedFormatSkippedCount > 0 || !store.overLongVideoDrafts.isEmpty {
+            VStack(alignment: .leading, spacing: AppSpacing.label) {
+                if store.isAtCapacity { capReplyRow }
+                if store.unsupportedFormatSkippedCount > 0 { unsupportedFormatReplyRow }
+                ForEach(store.overLongVideoDrafts) { draft in
+                    videoLengthReplyRow(draft)
+                }
+            }
+            .padding(.bottom, AppSpacing.cardPadding)
+        }
+    }
+
+    private func singlePhoto(_ photo: DiaryPhotoDraft, height: CGFloat) -> some View {
+        let isSelected = store.isSelected(photo.id)
+        return DiaryLargePhotoPreview(draft: photo)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipped()
+            .overlay(alignment: .bottomLeading) {
+                if let duration = photo.videoDuration {
+                    DiaryVideoBadge(duration: duration).padding(AppSpacing.label)
+                }
+            }
+            .overlay { if isSelected { Rectangle().strokeBorder(Color.lsAccent, lineWidth: 3) } }
+            .overlay(alignment: .topTrailing) { if isSelected { selectedBadge } }
+            .contentShape(Rectangle())
+            .onTapGesture { store.toggleSelection(photo.id) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel(for: photo, index: 0, isSelected: isSelected))
+            .accessibilityHint("點一下選取，選取後可以移除")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { store.toggleSelection(photo.id) }
     }
 
     private var photoStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            // merge-review R1 M4：20 張上限下 `HStack` 會把全部縮圖一次建構進 render tree；
-            // `LazyHStack` 只建構捲動可見範圍內的格子。
-            LazyHStack(spacing: AppSpacing.label) {
-                addPhotoCell
+            // 20 張上限下用 Lazy，只建構看得到的格子。
+            LazyHStack(alignment: .top, spacing: AppSpacing.label) {
                 ForEach(Array(store.photos.enumerated()), id: \.element.id) { index, photo in
                     photoCell(photo, index: index)
                 }
             }
+            .padding(AppSpacing.cardPadding)
         }
-    }
-
-    /// LS-368：「新增照片」格的 icon／字色與底色。稿面（LS-21 / 12 `KaK9I`、深色 `ob1ws`、AX3
-    /// `kkhtq`）Plus／Label 標 `$text-secondary`、格底 `$surface-2`；曾誤用紙上專用的單值 token
-    /// `print-ink-secondary`（不掛 theme 的「紙上的墨」，只在 `$print-paper` 上合法），深色對
-    /// surface-2 只剩 1.27:1。`text-secondary` 淺色同值 #553040（淺色零變化），深色 #D3AEB2
-    /// 對 surface-2 7.03:1。`internal` 讓單元測試量對比（`DiaryEditorAddPhotoContrastTests`）。
-    static let addPhotoForeground = Color.lsTextSecondary
-    static let addPhotoBackground = Color.lsSurface2
-
-    private var addPhotoCell: some View {
-        Button {
-            guard store.remainingSlots > 0 else { return }
-            showsPhotosPicker = true
-        } label: {
-            VStack(spacing: AppSpacing.label) {
-                Image(systemName: "plus")
-                    .appIconFrame(.large)
-                    .foregroundStyle(Self.addPhotoForeground)
-                Text("新增照片")
-                    .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Self.addPhotoForeground)
-                    .multilineTextAlignment(.center)
-            }
-            // R5（`design/littlesprout.pen` Handoff Notes `PoZUw`）：AX3 下「新增照片」換成兩行後
-            // 固定 96 高度會裁字——本輪唯一一個「容器不寫死高度」的例外，其餘沿用既有硬寫 96。
-            .frame(
-                width: DiaryPhotoQueueLayout.thumbnailSize,
-                height: dynamicTypeSize.isAccessibilitySize ? nil : DiaryPhotoQueueLayout.thumbnailSize
-            )
-            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? AppSpacing.label : 0)
-            .background(Self.addPhotoBackground, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(Color.lsControlLine, lineWidth: 1.5)
-            )
-        }
-        .buttonStyle(.plain)
-        // merge-review R1 m6：載入中不停用「新增照片」的話，使用者能開第二批 picker，兩批
-        // `loadPicked` 交錯 append，佇列順序不可預期——跟 M3 共用同一顆 `isLoadingPickedItems`
-        // 旗標解掉。
-        .disabled(store.publishState.isInFlight || store.isLoadingPickedItems)
     }
 
     private func photoCell(_ photo: DiaryPhotoDraft, index: Int) -> some View {
@@ -108,8 +158,16 @@ extension DiaryEditorView {
                     .foregroundStyle(Color.lsTextSecondary)
             }
         }
-        .onTapGesture { store.toggleSelection(photo.id) }
-        .simultaneousGesture(reorderGesture(for: photo))
+        .overlay {
+            TapAndHoldDragLayer(
+                onTap: { store.toggleSelection(photo.id) },
+                onDrag: { translation in
+                    draggingPhotoID = photo.id
+                    dragTranslationX = translation
+                },
+                onDragEnd: { finishReorder(of: photo, translation: $0) }
+            )
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(for: photo, index: index, isSelected: isSelected))
         // merge-review R1 m13（PLAUSIBLE）：`.onTapGesture`（不是 Button）疊
@@ -136,30 +194,28 @@ extension DiaryEditorView {
             .clipShape(RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
             .overlay(
                 RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                    .strokeBorder(isSelected ? Color.lsTextPrimary : Color.clear, lineWidth: 2)
+                    .strokeBorder(isSelected ? Color.lsAccent : Color.clear, lineWidth: 3)
             )
             if photo.isVideo, let duration = photo.videoDuration {
                 DiaryVideoBadge(duration: duration)
                     .padding(6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
-            if isSelected {
-                selectedBadge
-            }
+            if isSelected { selectedBadge }
         }
-        .frame(width: 96, height: 96)
+        .frame(width: DiaryPhotoQueueLayout.thumbnailSize, height: DiaryPhotoQueueLayout.thumbnailSize)
     }
 
     private var selectedBadge: some View {
         Circle()
-            .fill(Color.lsTextPrimary)
-            .frame(width: 24, height: 24)
+            .fill(Color.lsAccent)
+            .frame(width: 28, height: 28)
             .overlay(
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.lsSurface)
             )
-            .offset(x: 6, y: -6)
+            .padding(6)
     }
 
     private func accessibilityLabel(for photo: DiaryPhotoDraft, index: Int, isSelected: Bool) -> String {
@@ -171,30 +227,15 @@ extension DiaryEditorView {
         return parts.joined(separator: "，")
     }
 
-    private func reorderGesture(for photo: DiaryPhotoDraft) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 4))
-            .onChanged { value in
-                switch value {
-                case .second(true, let drag):
-                    draggingPhotoID = photo.id
-                    dragTranslationX = drag?.translation.width ?? 0
-                default:
-                    break
-                }
-            }
-            .onEnded { value in
-                defer {
-                    draggingPhotoID = nil
-                    dragTranslationX = 0
-                }
-                guard case .second(true, let drag?) = value,
-                      let sourceIndex = store.photos.firstIndex(where: { $0.id == photo.id }) else { return }
-                let targetIndex = DiaryPhotoReorderMath.targetIndex(
-                    sourceIndex: sourceIndex, translationWidth: drag.translation.width, count: store.photos.count
-                )
-                store.move(id: photo.id, toIndex: targetIndex)
-            }
+    private func finishReorder(of photo: DiaryPhotoDraft, translation: CGFloat?) {
+        draggingPhotoID = nil
+        dragTranslationX = 0
+        guard let translation,
+              let sourceIndex = store.photos.firstIndex(where: { $0.id == photo.id }) else { return }
+        let targetIndex = DiaryPhotoReorderMath.targetIndex(
+            sourceIndex: sourceIndex, translationWidth: translation, count: store.photos.count
+        )
+        store.move(id: photo.id, toIndex: targetIndex)
     }
 
     private var capReplyRow: some View {
@@ -202,7 +243,7 @@ extension DiaryEditorView {
     }
 
     private func videoLengthReplyRow(_ draft: DiaryPhotoDraft) -> some View {
-        replyRow(text: "這支影片 \(DiaryDurationFormat.string(from: draft.videoDuration ?? 0))，發佈時會保留前 60 秒")
+        replyRow(text: "這支影片 \(DiaryDurationFormat.string(from: draft.videoDuration ?? 0))，分享時會保留前 60 秒")
     }
 
     /// merge-review R1 m4：不支援的格式（bucket 只收 jpg/jpeg/png/heic/heif/mp4/mov）在挑選
@@ -212,7 +253,7 @@ extension DiaryEditorView {
         replyRow(text: "有 \(store.unsupportedFormatSkippedCount) 個檔案格式不支援，沒有加入（僅支援 JPEG／PNG／HEIC／MP4／MOV）")
     }
 
-    /// 不是 private：`DiaryEditorView.swift` 的 `bodyTextField` 空內文提示重用同一套視覺
+    /// 不是 private：`DiaryEditorView.swift` 的 `wordsCard` 空內文提示重用同一套視覺
     /// （`$text-primary`＋circle-alert，十條之八「還沒做完」語彙）。
     func replyRow(text: String) -> some View {
         HStack(alignment: .top, spacing: AppSpacing.label) {
@@ -233,18 +274,21 @@ extension DiaryEditorView {
             Task { await store.removeSelected() }
         } label: {
             HStack(spacing: AppSpacing.label) {
-                Image(systemName: "trash")
-                Text("移除所選 \(store.selectedPhotoIDs.count) 張")
+                Image(systemName: "trash").appIconFrame(.small)
+                // 「1 張」不拆開：窄機最大字級折行時整組換到下一行。
+                Text("移除所選 \(store.selectedPhotoIDs.count)\u{00A0}張")
+                    .accessibilityLabel("移除所選 \(store.selectedPhotoIDs.count) 張")
             }
             .appFont(.body, weight: .semibold)
             .foregroundStyle(Color.lsDanger)
             .frame(maxWidth: .infinity)
             .padding(.vertical, AppSpacing.controlPaddingMedium)
+            .contentShape(Rectangle())
         }
         .background(Color.lsSurface, in: RoundedRectangle(cornerRadius: AppSpacing.radiusMedium))
         .overlay(
             RoundedRectangle(cornerRadius: AppSpacing.radiusMedium)
-                .strokeBorder(Color.lsDanger, lineWidth: 1.5)
+                .strokeBorder(Color.lsDanger, lineWidth: 1)
         )
         .disabled(store.publishState.isInFlight)
     }
@@ -275,6 +319,25 @@ extension DiaryEditorView {
             }
         }
         store.reportUnsupportedFormatSkipped(count: unsupportedCount)
+    }
+}
+
+/// 只有一張時的整寬大圖：先放縮圖，背景再換成清楚的版本（縮圖只有 3 倍的 112pt，放大會糊）。
+private struct DiaryLargePhotoPreview: View {
+    let draft: DiaryPhotoDraft
+    @State private var largeImage: UIImage?
+
+    var body: some View {
+        Color.lsSurface2
+            .overlay {
+                if let image = largeImage ?? draft.previewImage {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .task(id: draft.id) {
+                largeImage = nil
+                largeImage = await PickedItemLoader.largePreview(for: draft)
+            }
     }
 }
 

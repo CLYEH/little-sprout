@@ -1,8 +1,8 @@
 @testable import LittleSprout
 import XCTest
 
-/// LS-303 範圍 2／驗收：分組（含跨日、無日期）、N 隨略過即時對應、上限 200——同
-/// `TimelineDayGroupingTests` 既有慣例，UTC 曆法避開跑測試機器本地時區影響 `startOfDay`。
+/// LS-303 範圍 2／驗收：分組（含跨日、無日期）、N 隨略過即時對應、上限 200。
+/// UTC 曆法避開跑測試機器本地時區影響 `startOfDay`。
 final class ImportDateGroupingTests: XCTestCase {
     private var utcCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)

@@ -182,7 +182,7 @@ struct EditChildView: View {
         if isSubmitting { return "送出期間先不能修改。" }
         if showsEmptyNameMessage { return "還沒填名字。在上面打上名字，再按一次。" }
         if case .failure(let error) = childrenStore.updateState { return error.userFacingMessage }
-        return "家人在時間軸上會看到這個名字。"
+        return "家人在動態裡會看到這個名字。"
     }
 
     private var isNameError: Bool {

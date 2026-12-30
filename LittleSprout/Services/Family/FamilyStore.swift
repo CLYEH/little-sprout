@@ -109,6 +109,8 @@ final class FamilyStore {
     var avatarCacheBust: [String: TimeInterval] = [:]
     /// 同 `ChildrenStore.avatarSignedURLsGeneration`——批次重簽的請求世代守門。
     var avatarSignedURLsGeneration = 0
+    /// 上一次簽成功的時間；網址一小時過期，見 `refreshAvatarSignedURLsIfStale()`。
+    var avatarURLsSignedAt: Date?
 
     /// 目前這份狀態是查給哪個使用者看的——R1 F1：`FamilyStore` 是 app 層單例、隨 app 存活，
     /// 單純登出不會重置它。`syncOwner(to:)` 拿它跟 `AuthenticatedGate` 傳進來的
@@ -217,6 +219,7 @@ final class FamilyStore {
         avatarSignedURLs = [:]
         avatarCacheBust = [:]
         avatarSignedURLsGeneration = 0
+        avatarURLsSignedAt = nil
     }
 
     /// 查詢呼叫者目前所屬的家庭；`RootView` 在「已登入」但還不確定有沒有家庭時呼叫一次。

@@ -189,7 +189,8 @@ enum TimelineContentAssembler {
             }
             result[diary.id] = DiaryContent(
                 body: diary.body, entryDate: diary.entryDate,
-                previewPhotos: photos, totalPhotoCount: linksByDiary[diary.id]?.count ?? 0
+                previewPhotos: photos, totalPhotoCount: linksByDiary[diary.id]?.count ?? 0,
+                authorID: diary.authorId
             )
         }
         return result
@@ -214,7 +215,9 @@ enum TimelineContentAssembler {
                     signedURL: signed[displayPath(row)], durationSeconds: row.durationSeconds
                 )
             }
-            result[album.id] = AlbumContent(title: album.title, photoCount: album.visibleMediaCount, cover: cover)
+            result[album.id] = AlbumContent(
+                title: album.title, photoCount: album.visibleMediaCount, cover: cover, authorID: album.createdBy
+            )
         }
         return result
     }
@@ -229,7 +232,8 @@ enum TimelineContentAssembler {
                 id: row.id, type: row.type, width: row.width, height: row.height,
                 thumbWidth: row.thumbWidth, thumbHeight: row.thumbHeight,
                 storagePath: row.storagePath, isThumbnail: row.thumbPath != nil,
-                signedURL: signed[displayPath(row)], durationSeconds: row.durationSeconds
+                signedURL: signed[displayPath(row)], durationSeconds: row.durationSeconds,
+                authorID: row.uploadedBy
             ))
         })
     }

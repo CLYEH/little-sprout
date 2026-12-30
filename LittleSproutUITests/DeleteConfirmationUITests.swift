@@ -53,7 +53,7 @@ final class DeleteConfirmationUITests: XCTestCase {
             "標題應嵌入 harness 種的日記摘要（見 deleteDiaryConfirmationHost）"
         )
         XCTAssertTrue(
-            app.staticTexts["這篇日記會從時間軸移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。"].exists
+            app.staticTexts["這篇日記會從動態移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。"].exists
         )
 
         let confirmButton = app.buttons["刪除這篇日記"]

@@ -196,7 +196,8 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
               "id": "\(refID.uuidString)",
               "body": "今天第一次翻身",
               "entry_date": "2026-09-01",
-              "created_at": "2026-09-01T10:00:00Z"
+              "created_at": "2026-09-01T10:00:00Z",
+              "author_id": "\(refID.uuidString)"
             }]
             """.utf8))
         }
@@ -207,14 +208,17 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
         XCTAssertEqual(diaries.count, 1)
         XCTAssertEqual(diaries[0].body, "今天第一次翻身")
         XCTAssertEqual(BirthdayFormat.displayString(from: diaries[0].entryDate), "2026年9月1日")
+        XCTAssertEqual(diaries[0].authorId, refID)
     }
 
     func test_fetchAlbums_decodesRows() async throws {
         let client = TestSupabaseClient.make { [refID] request in
             // LS-390：改讀 `album_summaries` view 以取 `visible_media_count`（相簿卡「N 張相片」）。
             XCTAssertEqual(request.url?.path, "/rest/v1/album_summaries")
+            XCTAssertEqual(request.url?.query?.contains("created_by"), true, "卡片要顯示誰新增的")
             return MockURLProtocol.StubResponse(statusCode: 200, body: Data("""
-            [{"id": "\(refID.uuidString)", "title": "生日派對", "cover_media_id": null, "visible_media_count": 8}]
+            [{"id": "\(refID.uuidString)", "title": "生日派對", "cover_media_id": null, "visible_media_count": 8,
+              "created_by": "\(refID.uuidString)"}]
             """.utf8))
         }
         let apiClient = SupabaseTimelineAPIClient(client: client)
@@ -225,6 +229,7 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
         XCTAssertEqual(albums[0].title, "生日派對")
         XCTAssertNil(albums[0].coverMediaId)
         XCTAssertEqual(albums[0].visibleMediaCount, 8)
+        XCTAssertEqual(albums[0].createdBy, refID)
     }
 
     func test_fetchMedia_decodesPhotoRow() async throws {
@@ -233,7 +238,8 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
             return MockURLProtocol.StubResponse(statusCode: 200, body: Data("""
             [{
               "id": "\(refID.uuidString)", "storage_path": "f/2026/09/x.jpg",
-              "type": "photo", "width": 1200, "height": 900
+              "type": "photo", "width": 1200, "height": 900,
+              "uploaded_by": "\(refID.uuidString)"
             }]
             """.utf8))
         }
@@ -244,6 +250,7 @@ final class SupabaseTimelineAPIClientTests: XCTestCase {
         XCTAssertEqual(media.count, 1)
         XCTAssertEqual(media[0].type, .photo)
         XCTAssertEqual(media[0].width, 1200)
+        XCTAssertEqual(media[0].uploadedBy, refID)
     }
 
     func test_fetchDiaryMediaLinks_decodesSortOrder() async throws {

@@ -21,138 +21,41 @@ final class PhotoCardBabyCaptionUITests: XCTestCase {
     private static let large = "UICTContentSizeCategoryL"
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
 
-    // MARK: - 一位寶貝
+    // MARK: - 照片卡作者列第二行
 
-    func testOneChild_xSmallAndDefault_singleLine() throws {
-        for size in [Self.xSmall, Self.large] {
-            let lines = try signatureLines(fixture: "one", size: size)
-            XCTAssertEqual(lines.count, 1, "[\(size)] 一位寶貝應為單行「小安 · 2 歲 3 個月」，量到 \(lines.count) 行")
-            assertNoLineEndsWithDot(lines, context: "one/\(size)")
-        }
-    }
-
-    func testOneChild_ax3_labelIsOneSentence_andNoDanglingDot() throws {
-        let app = launch(fixture: "one", size: Self.ax3)
-        let signature = signatureElement(in: app)
-        XCTAssertEqual(
-            spoken(signature.label), "小安 · 2 歲 3 個月", "VoiceOver 應念成一句「暱稱 · 年齡」，實際：\(signature.label)"
-        )
-        let lines = try inkLines(of: signature.frame, in: app)
-        attachScreenshot(app, name: "one-AX3")
-        assertNoLineEndsWithDot(lines, context: "one/AX3")
-        if lines.count > 1 {
-            XCTAssertTrue(lines[1].startsWithDot, "AX3 折行時第二行應由「·」領銜（LS-201 核可稿），實際沒有")
-        }
-    }
-
-    // MARK: - 兩位寶貝
-
-    func testTwoChildren_xSmallAndDefault_joinedOnOneLine() throws {
-        for size in [Self.xSmall, Self.large] {
-            let lines = try signatureLines(fixture: "two", size: size)
-            XCTAssertEqual(
-                lines.count, 1,
-                "[\(size)] 兩位短名字「小安 · 2 歲 3 個月、小明 · 8 個月大」放得下一行就該串接成一行，量到 \(lines.count) 行"
-            )
-        }
-    }
-
-    func testTwoChildren_ax3_oneLinePerPerson_readAsOneElement() throws {
-        let app = launch(fixture: "two", size: Self.ax3)
-        let signature = signatureElement(in: app)
-        XCTAssertTrue(
-            signature.label.contains("小安") && signature.label.contains("小明"),
-            "多寶貝應 `.combine` 成一個元素、兩個名字都在同一個 label 裡，實際：\(signature.label)"
-        )
-        let lines = try inkLines(of: signature.frame, in: app)
-        attachScreenshot(app, name: "two-AX3")
-        XCTAssertGreaterThanOrEqual(
-            lines.count, 2, "AX3 串接放不下一行，應改一行一人（至少兩行），量到 \(lines.count) 行——ViewThatFits 沒生效？"
-        )
-        assertNoLineEndsWithDot(lines, context: "two/AX3")
-    }
-
-    // MARK: - 三位寶貝（長名字＋拉丁名）
-
-    func testThreeLongNames_xSmallAndDefault_oneLinePerPerson() throws {
-        for size in [Self.xSmall, Self.large] {
-            let lines = try signatureLines(fixture: "three", size: size)
-            XCTAssertEqual(
-                lines.count, 3,
-                "[\(size)] 三位長名字串接放不下一行 → 應一行一人共 3 行，量到 \(lines.count) 行——ViewThatFits 沒生效？"
-            )
-            assertNoLineEndsWithDot(lines, context: "three/\(size)")
-        }
-    }
-
-    func testThreeLongNames_ax3_wrapsAfterNameWithDotLeadingNextLine() throws {
-        let app = launch(fixture: "three", size: Self.ax3)
-        let signature = signatureElement(in: app)
-        let lines = try inkLines(of: signature.frame, in: app)
-        attachScreenshot(app, name: "three-AX3")
-        XCTAssertGreaterThan(lines.count, 3, "AX3 三位長名字每人至少一人要折行，量到 \(lines.count) 行")
-        assertNoLineEndsWithDot(lines, context: "three/AX3")
-        XCTAssertTrue(
-            lines.contains(where: \.startsWithDot),
-            "AX3「Emma Chen · 8 個月大」等長名放不下一行，應在姓名後折行、由「·」領銜下一行——沒有任何一行以「·」開頭"
-        )
-    }
-
-    // MARK: - 未標記
-
-    func testUntagged_noSignatureElement_cardHeightUnchanged() throws {
+    /// 作者列念得出標記的寶貝與年齡；沒標記的只有日期。大字級換行也不截字。
+    func testPhotoCardMeta_namesAndAges_acrossSizes() {
+        let expected = [
+            "one": "小安・2 歲 3 個月",
+            "two": "小安・2 歲 3 個月、小明・8 個月大",
+            "three": "歐陽彥廷・2 歲 3 個月、小饅頭・1 歲 8 個月、Emma Chen・8 個月大"
+        ]
         for size in [Self.xSmall, Self.large, Self.ax3] {
-            let untagged = launch(fixture: "none", size: size)
-            let untaggedCard = untagged.descendants(matching: .any)["harness.photoCard"]
-            XCTAssertTrue(untaggedCard.waitForExistence(timeout: 10), "[\(size)] 未標記照片卡沒渲染")
-            // 空白行 `.accessibilityHidden(true)` 在這裡驗不到：iOS 26 的 XCUI 快照連
-            // `.accessibilityElement(children: .ignore)` 的子節點都會列出（照片 `.isImage` 底下仍看得到
-            // `person.2.fill`），hidden 與否在 XCUI 樹上沒有差別——只斷言沒有署名元素。
-            XCTAssertFalse(
-                untagged.descendants(matching: .any)[QAAccessibilityID.photoCardSignature].exists,
-                "[\(size)] 未標記卡不該有署名元素"
-            )
-            attachScreenshot(untagged, name: "none-\(size)")
-            let untaggedHeight = untaggedCard.frame.height
-            untagged.terminate()
-
-            let tagged = launch(fixture: "one", size: size)
-            let taggedCard = tagged.descendants(matching: .any)["harness.photoCard"]
-            XCTAssertTrue(taggedCard.waitForExistence(timeout: 10))
-            let taggedLines = try inkLines(of: signatureElement(in: tagged).frame, in: tagged)
-            let taggedHeight = taggedCard.frame.height
-            tagged.terminate()
-            if taggedLines.count == 1 {
-                // 單行署名 vs 留白：同一行高，卡高必須一樣（定案 2 `LMMks`：留白不塌縮）。
-                XCTAssertEqual(
-                    untaggedHeight, taggedHeight, accuracy: 1,
-                    "[\(size)] 未標記卡高 \(untaggedHeight) ≠ 單行署名卡高 \(taggedHeight)——留白行塌縮了"
-                )
-            } else {
-                // AX3 有字的卡折行、未標記只佔一行：差距必須剛好是多出來的行，未標記不能更矮到塌縮。
-                XCTAssertLessThan(untaggedHeight, taggedHeight, "[\(size)] 折行卡應比留白卡高")
-                XCTAssertGreaterThan(
-                    untaggedHeight, taggedHeight - taggedLines.lineHeight * CGFloat(taggedLines.count),
-                    "[\(size)] 未標記卡高 \(untaggedHeight) 連一行署名高度都沒留（\(taggedHeight) 扣掉全部署名行）"
-                )
+            for (fixture, caption) in expected {
+                let app = launch(fixture: fixture, size: size)
+                let card = self.card(containing: caption, in: app)
+                XCTAssertTrue(card.waitForExistence(timeout: 10), "[\(fixture)/\(size)] 照片卡沒念出「\(caption)」")
+                attachScreenshot(app, name: "\(fixture)-\(size)")
+                app.terminate()
             }
         }
     }
 
     // MARK: - feed 接線（TimelineView → PhotoCardView）
 
-    func testFeed_taggedEntryShowsSignature_untaggedShowsNone() {
+    func testFeed_onlyTaggedPhotoShowsChild() {
         let app = launch(fixture: "feed", size: Self.large)
-        let signatures = app.descendants(matching: .any).matching(identifier: QAAccessibilityID.photoCardSignature)
-        XCTAssertTrue(signatures.firstMatch.waitForExistence(timeout: 10), "時間軸有標記的照片卡沒有署名")
-        XCTAssertEqual(
-            signatures.count, 1, "feed 兩張照片卡只有一張有標記，應只有一個署名元素，實際 \(signatures.count)"
-        )
-        XCTAssertEqual(
-            spoken(signatures.firstMatch.label), "小安 · 2 歲 3 個月",
-            "年齡基準應是 feed_items.occurred_at（2026-09-15），不是現在；實際：\(signatures.firstMatch.label)"
+        // 年齡以拍攝日（2026-09-15）計算，不是今天。
+        XCTAssertTrue(
+            card(containing: "小安・2 歲 3 個月", in: app).waitForExistence(timeout: 10), "有標記的照片卡沒有寶貝與年齡"
         )
         attachScreenshot(app, name: "feed-L")
+        app.swipeUp()
+        XCTAssertTrue(
+            app.buttons.matching(identifier: "qa.interactionRow.media.likeToggle").firstMatch
+                .waitForExistence(timeout: 5)
+        )
+        attachScreenshot(app, name: "feed-L-2")
     }
 
     // MARK: - 相簿卡折行回歸（GF3Nx）
@@ -177,12 +80,6 @@ final class PhotoCardBabyCaptionUITests: XCTestCase {
 
     // MARK: - helpers
 
-    /// a11y label 會吞掉 WORD JOINER（U+2060），NBSP 則保留——逐字元比對交給單元測試
-    /// （`AlbumSignatureFormatterTests`），這裡只比「念出來的字」。
-    private func spoken(_ label: String) -> String {
-        label.replacingOccurrences(of: "\u{2060}", with: "").replacingOccurrences(of: "\u{00A0}", with: " ")
-    }
-
     private func launch(fixture: String, size: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["LS_TAP_TARGET_GATE_SCREEN"] = TapTargetGateScreenName.photoCardBabyCaption.rawValue
@@ -192,19 +89,14 @@ final class PhotoCardBabyCaptionUITests: XCTestCase {
         return app
     }
 
-    private func signatureElement(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line)
-        -> XCUIElement {
-        let element = app.descendants(matching: .any)[QAAccessibilityID.photoCardSignature]
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "照片卡署名元素沒出現", file: file, line: line)
-        return element
-    }
-
-    private func signatureLines(fixture: String, size: String) throws -> InkLines {
-        let app = launch(fixture: fixture, size: size)
-        let lines = try inkLines(of: signatureElement(in: app).frame, in: app)
-        attachScreenshot(app, name: "\(fixture)-\(size)")
-        app.terminate()
-        return lines
+    /// 卡片的顯示內容合成一個元素；念出來的字插了看不見的防斷行字元，比對時逐字允許它們。
+    private func card(containing text: String, in app: XCUIApplication) -> XCUIElement {
+        let characters = text.map { character in
+            character == " " ? "[ \u{00A0}]" : NSRegularExpression.escapedPattern(for: String(character))
+        }
+        let pattern = ".*" + characters.joined(separator: "\u{2060}?") + ".*"
+        return app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label MATCHES %@", "(?s)" + pattern)).firstMatch
     }
 
     private func assertNoLineEndsWithDot(

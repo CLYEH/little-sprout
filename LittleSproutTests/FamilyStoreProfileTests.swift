@@ -214,6 +214,56 @@ final class FamilyStoreProfileTests: XCTestCase {
         XCTAssertTrue(query.contains("lsv=1700000000.0"), "應疊加 lsv cache-bust 參數，實際：\(query)")
     }
 
+    // MARK: - refreshAvatarSignedURLsIfStale
+
+    /// 剛簽過不重簽（網址不變、頭像不重新下載）；快到期才換新網址。
+    func test_refreshAvatarSignedURLsIfStale_onlyResignsWhenNearExpiry() async throws {
+        let context = makeStore()
+        let store = context.store
+        await syncOwner(context)
+        let path = "\(familyID.uuidString.lowercased())/avatars/\(myID.uuidString.lowercased()).jpg"
+        let profile = makeProfile(avatarURL: path)
+        context.stub.setFetchMyProfileHandler { profile }
+        let first = try XCTUnwrap(URL(string: "https://example.com/first"))
+        let second = try XCTUnwrap(URL(string: "https://example.com/second"))
+        context.stub.setSignedAvatarURLsHandler { _ in [path: first] }
+        await store.refreshProfile()
+        XCTAssertEqual(store.avatarSignedURLs[path], first)
+        context.stub.setSignedAvatarURLsHandler { _ in [path: second] }
+
+        await store.refreshAvatarSignedURLsIfStale(now: Date().addingTimeInterval(30 * 60))
+        XCTAssertEqual(store.avatarSignedURLs[path], first, "30 分鐘內不重簽")
+
+        await store.refreshAvatarSignedURLsIfStale(now: Date().addingTimeInterval(50 * 60))
+        XCTAssertEqual(store.avatarSignedURLs[path], second, "快到期要換新網址")
+    }
+
+    /// 有人的頭像還沒簽到時，只補那一個，其他人的網址不變。
+    func test_refreshAvatarSignedURLsIfStale_fresh_onlySignsMissingPaths() async throws {
+        let context = makeStore()
+        let store = context.store
+        await syncOwner(context)
+        let folder = "\(familyID.uuidString.lowercased())/avatars"
+        let mine = "\(folder)/\(myID.uuidString.lowercased()).jpg"
+        let theirs = "\(folder)/\(UUID().uuidString.lowercased()).jpg"
+        let profile = makeProfile(avatarURL: mine)
+        let first = try XCTUnwrap(URL(string: "https://example.com/first"))
+        let second = try XCTUnwrap(URL(string: "https://example.com/second"))
+        context.stub.setFetchMyProfileHandler { profile }
+        context.stub.setSignedAvatarURLsHandler { _ in [mine: first] }
+        await store.refreshProfile()
+        store.seedMembersForPreview([
+            FamilyMember(userID: UUID(), role: .member, displayName: "陳志明", avatarURL: theirs)
+        ])
+        context.stub.setSignedAvatarURLsHandler { paths in
+            Dictionary(uniqueKeysWithValues: paths.map { ($0, second) })
+        }
+
+        await store.refreshAvatarSignedURLsIfStale()
+
+        XCTAssertEqual(store.avatarSignedURLs, [mine: first, theirs: second], "只補缺的，已有的網址不變")
+    }
+
     // MARK: - ProfileAvatarPath.isStoragePath
 
     func test_isStoragePath_httpsURL_false() {

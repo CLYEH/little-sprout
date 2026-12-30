@@ -17,7 +17,7 @@ enum AppSection: CaseIterable, Identifiable {
     /// 導覽列標題，必須跟稿面定案的 tab 名稱「寶貝」逐字一致。
     var title: String {
         switch self {
-        case .timeline: "時間軸"
+        case .timeline: "動態"
         case .albums: "相簿"
         case .children: "寶貝"
         case .settings: "設定"
@@ -27,10 +27,7 @@ enum AppSection: CaseIterable, Identifiable {
     /// SF Symbol 名稱。名稱打錯時 SF Symbols 會靜默回傳 nil、導航列出現空白圖示，
     /// 所以 `AppSectionTests` 會逐一驗證這些名稱真的存在。
     ///
-    /// LS-136：`.timeline` 由 `clock`（時間語彙）改 `rectangle.grid.1x2`，對應設計稿
-    /// `cmp/Tab Bar` 選用的 lucide `gallery-vertical`（單一直立矩形＋橫線＝一條持續往下
-    /// 捲動的 feed，見 `motifs.md`「Tab Bar 全字級純 icon」）；`.albums`／`.settings`
-    /// 兩顆與 lucide `images`／`settings` 語意已一致，不動。
+    /// LS-712：`.timeline` 用 `house`（柔粉稿的「動態」分頁）；其餘沿用 LS-136 的對照。
     ///
     /// LS-150：`.children` 由 `figure.and.child.holdinghands`（LS-136 QA R1 暫定的大人牽小孩
     /// 全身人形）改 `stroller.fill`——核可稿（LS-120）原定案是 lucide `baby`（一張臉／嬰兒），
@@ -38,7 +35,7 @@ enum AppSection: CaseIterable, Identifiable {
     /// 對照表尚未同步更新，留給下一張觸碰 `cmp/Tab Bar` 的設計票（LS-142 或後續）順手補上。
     var systemImage: String {
         switch self {
-        case .timeline: "rectangle.grid.1x2"
+        case .timeline: "house"
         case .albums: "photo.on.rectangle.angled"
         case .children: "stroller.fill"
         case .settings: "gearshape"

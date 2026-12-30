@@ -17,6 +17,9 @@ enum SignInMethodsCopy {
         if let identity = methods.identity(for: provider) {
             if methods.relinksOnNextSignIn(unlinking: identity) {
                 lost = "解除後，如果再用這個 \(name) 帳號登入，會自動綁回這個帳號。"
+                if let email = methods.usableEmail, methods.losesEmailSignIn(unlinking: identity) {
+                    lost += "但不能再用 \(email) 收驗證碼登入。"
+                }
             } else if let email = methods.usableEmail, methods.losesEmailSignIn(unlinking: identity) {
                 lost = "解除後，就不能再用這個 \(name) 帳號，也不能用 \(email) 收驗證碼登入。"
             }
@@ -26,12 +29,13 @@ enum SignInMethodsCopy {
         return "\(lost)\n\n\(kept)照片、日記和家庭都不受影響。"
     }
 
-    static func unlinkError(_ error: AppError) -> String {
+    /// - Parameter canAddEmail: 畫面上有沒有「加上」Email 的按鈕；沒有就不能叫使用者去加。
+    static func unlinkError(_ error: AppError, canAddEmail: Bool) -> String {
         switch error.code {
         case SignInMethodErrorCode.lastIdentity:
             return "這是目前唯一綁定的方式，要先再綁一種才能解除。"
         case SignInMethodErrorCode.remainingEmailTaken:
-            return "剩下那種登入方式的 Email 已經用在另一個 Sprout Day 帳號，所以還不能解除。請先加上別的 Email，再回來解除。"
+            return "剩下那種方式的 Email 已經用在另一個帳號，所以不能解除。" + (canAddEmail ? "請先加上別的 Email。" : "")
         default:
             return error.userFacingMessage
         }
@@ -42,7 +46,7 @@ enum SignInMethodsCopy {
         case SignInMethodErrorCode.emailExists:
             return "這個 Email 已經用在另一個 Sprout Day 帳號，沒有加上。"
         case SignInMethodErrorCode.emailRateLimited:
-            return "剛剛才寄過驗證碼，請等一下再試一次。"
+            return "現在寄信太頻繁，請等一下再試一次。"
         default:
             return error.userFacingMessage
         }

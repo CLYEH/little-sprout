@@ -32,7 +32,7 @@ enum FoodRecordCopy {
 
     /// Status Slot 平時的一句（稿 `JBWqy`／03b `UtXVy`）。
     static func statusNormal(foodName: String, isEditing: Bool) -> String {
-        isEditing ? "改好後按「儲存」，時間軸上的卡片也會跟著更新。" : "儲存後\(foodName)會變成彩色，家人也會在時間軸看到這一刻。"
+        isEditing ? "改好後按「儲存」，動態裡的卡片也會跟著更新。" : "儲存後\(foodName)會變成彩色，家人也會在動態看到這一刻。"
     }
 
     /// 03e 失敗句（稿 `RYjog`，失敗文案鍵 `food.save_failed`）——斷線是稿面畫的那一句。
@@ -67,7 +67,7 @@ enum FoodRecordCopy {
     /// 03c 刪除確認（稿 `F7KFM`／`jbiJI` 逐字；票文範圍 3）。
     static func deleteTitle(foodName: String) -> String { "要刪除\(foodName)這筆記錄嗎？" }
     static func deleteBody(foodName: String) -> String {
-        "\(foodName)會變回灰色，時間軸上的卡片也會拿掉。照片會留在家庭相簿。"
+        "\(foodName)會變回灰色，動態裡的卡片也會拿掉。照片會留在家庭相簿。"
     }
 
     /// 06「收下」動效播放時 VoiceOver 唸一次（Notes `cEkCH`「VoiceOver 唸『已記下〇〇』」）。

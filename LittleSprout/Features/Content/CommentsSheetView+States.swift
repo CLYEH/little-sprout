@@ -37,7 +37,7 @@ extension CommentsSheetView {
         }
     }
 
-    private var skeletonList: some View {
+    var skeletonList: some View {
         VStack(alignment: .leading, spacing: AppSpacing.section) {
             ForEach(0..<3, id: \.self) { _ in skeletonRow }
         }
@@ -66,7 +66,7 @@ extension CommentsSheetView {
         .frame(maxWidth: .infinity)
     }
 
-    private func retryableErrorState(_ presentation: CommentsErrorPresentation) -> some View {
+    func retryableErrorState(_ presentation: CommentsErrorPresentation) -> some View {
         VStack(spacing: AppSpacing.group) {
             Image(systemName: presentation.icon).font(.system(size: 32)).foregroundStyle(Color.lsTextSecondary)
             Text(presentation.title).appFont(.body, weight: .bold).foregroundStyle(Color.lsTextPrimary)
@@ -75,17 +75,19 @@ extension CommentsSheetView {
                 .foregroundStyle(Color.lsTextSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 280)
-            Button {
-                Task { await store.loadInitial() }
-            } label: {
-                Text("重試")
-                    .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.lsAccent)
-                    .padding(.vertical, AppSpacing.item)
-                    .padding(.horizontal, AppSpacing.item)
-                    .contentShape(Rectangle())
+            if presentation.showsRetry {
+                Button {
+                    Task { await store.loadInitial() }
+                } label: {
+                    Text("重試")
+                        .appFont(.body, weight: .semibold)
+                        .foregroundStyle(Color.lsAccent)
+                        .padding(.vertical, AppSpacing.item)
+                        .padding(.horizontal, AppSpacing.item)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier(QAAccessibilityID.commentRetryButton)
             }
-            .accessibilityIdentifier(QAAccessibilityID.commentRetryButton)
         }
         .frame(maxWidth: .infinity)
     }

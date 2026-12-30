@@ -71,101 +71,37 @@ final class DiaryCardVideoBadgeGeometryTests: XCTestCase {
         )
     }
 
-    /// QA R4（`a356f033` FAIL）：`previewPhotosRow` 同列 tile 寬度不等、零間距、直式 tile
-    /// 整個溢出卡片外。**實測發現：`XCUIElement.frame` 量不到這個缺陷類別，改用像素掃描。**
-    /// 第一版寫法直接量 `previewTile<index>` 這個測試掛勾（`.overlay(Color.clear.
-    /// accessibilityElement()...)`，見 `DiaryCardView.previewPhotosRow` 文件註解）的
-    /// `.frame`——mutation 測試（拿掉 `.clipped()` 修復、重現 a356f033 的視覺缺陷）證實
-    /// 這條會**漏掉真正的缺陷**：掛勾疊在外層 `previewPhotosRow` 呼叫端那個固定
-    /// `.frame(width: previewTileSize, height: previewTileSize)` 上，那個外層 frame 本身
-    /// 沒被這輪的迴歸動到，掛勾回報的永遠是「應該的」正方形 layout box，量不到「圖片內容
-    /// 有沒有真的畫出界」——跟 R2 OCR 那次 `.frame` 量不到「原地截斷」是同一個模式：
-    /// **layout box 回報值 ≠ 實際畫出來的像素**。
-    ///
-    /// 唯一可靠的辦法是直接讀螢幕截圖的像素顏色：harness（`TapTargetGateHarness.
-    /// diaryCardVideoBadgesHost`）三張測試圖各用一個不會跟卡片背景混淆的純色字面值（橙／
-    /// 藍／綠，`makeTestImageURL` 呼叫處），`measureTileExtent` 逐點掃描找出每個顏色實際
-    /// 畫在螢幕上的範圍，直接量「畫出來的像素」多寬多高、彼此間有沒有間距、有沒有超出卡片
-    /// 邊界——不透過任何呼叫端宣稱的 frame。
-    func testPreviewTiles_sameRowUniformSquares_withinCardBounds() throws {
+    /// 三張照片「左大右二」：每張真圖都填滿自己那格、不撐出去也不蓋到隔壁（橫式照片＋兩支直式影片）。
+    /// 用像素量，因為裁切沒生效時 `.frame` 仍是對的。
+    func testPreviewTiles_fillOwnTile_withoutSpilling() throws {
         let app = launch()
-        // 用既有的 `previewTile<index>` 掛勾等到畫面穩定渲染（存在即可，這裡不用它的
-        // `.frame` 做斷言依據，只當「畫面已經出現」的訊號）。
-        XCTAssertTrue(app.otherElements["previewTile0"].waitForExistence(timeout: 10), "畫面沒有渲染出來")
-        XCTAssertTrue(app.otherElements["previewTile1"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.otherElements["previewTile2"].waitForExistence(timeout: 5))
+        let tiles = (0..<3).map { app.otherElements["previewTile\($0)"] }
+        for tile in tiles { XCTAssertTrue(tile.waitForExistence(timeout: 10), "照片格沒有渲染出來") }
 
         let screenshot = app.screenshot().image
         guard let cgImage = screenshot.cgImage, let reader = PixelReader(cgImage: cgImage) else {
-            XCTFail("截圖沒有 cgImage，無法做像素量測")
-            return
+            return XCTFail("截圖沒有 cgImage，無法做像素量測")
         }
         let context = ScanContext(
             reader: reader, scale: screenshot.scale,
             screenWidth: app.windows.firstMatch.frame.width, screenHeight: app.windows.firstMatch.frame.height
         )
-        // previewTile1（縮圖影片，第二格）的 accessibility 掛勾只用來選一條大概落在同列的
-        // 掃描橫線——真正的判定完全靠掃到的像素顏色，不靠這個座標本身的寬高。
-        let approxRowY = app.otherElements["previewTile1"].frame.midY
-
-        guard let orange = measureTileExtent(matching: isOrangeTestColor, approxRowY: approxRowY, in: context) else {
-            XCTFail("水平／垂直掃描找不到橙色格（previewTile0）——tile 可能沒有渲染或位置跟預期差太多")
-            return
+        let colorTests = [isOrangeTestColor, isBlueTestColor, isGreenTestColor]
+        for (index, tile) in tiles.enumerated() {
+            let frame = tile.frame
+            guard let extent = measureTileExtent(
+                matching: colorTests[index], approxRowY: frame.midY, in: context
+            ) else {
+                XCTFail("第 \(index) 格找不到自己的測試色")
+                continue
+            }
+            XCTAssertEqual(extent.minX, frame.minX, accuracy: 3, "第 \(index) 格照片左緣")
+            XCTAssertEqual(extent.width, frame.width, accuracy: 3, "第 \(index) 格照片寬")
+            XCTAssertEqual(extent.height, frame.height, accuracy: 3, "第 \(index) 格照片高")
+            XCTAssertLessThanOrEqual(extent.maxX, context.screenWidth - screenPad, "第 \(index) 格超出卡片右緣")
         }
-        guard let blue = measureTileExtent(matching: isBlueTestColor, approxRowY: approxRowY, in: context) else {
-            XCTFail("水平／垂直掃描找不到藍色格（previewTile1）")
-            return
-        }
-        guard let green = measureTileExtent(matching: isGreenTestColor, approxRowY: approxRowY, in: context) else {
-            XCTFail("水平／垂直掃描找不到綠色格（previewTile2）")
-            return
-        }
-
-        assertUniformWidthsWithGaps(orange: orange, blue: blue, green: green)
-        assertSquareTiles(orange: orange, blue: blue, green: green)
-        let cardRightEdge = context.screenWidth - screenPad
-        XCTAssertLessThanOrEqual(orange.maxX, cardRightEdge, "previewTile0 右緣超出卡片邊界")
-        XCTAssertLessThanOrEqual(blue.maxX, cardRightEdge, "previewTile1 右緣超出卡片邊界")
-        XCTAssertLessThanOrEqual(green.maxX, cardRightEdge, "previewTile2 右緣超出卡片邊界")
-    }
-
-    /// 同列三格寬度要互相相等，且彼此之間要有非測試色的間距（`AppSpacing.label`）——
-    /// a356f033 量到「同列寬度不等、零間距」正對應這兩條。
-    private func assertUniformWidthsWithGaps(orange: TileExtent, blue: TileExtent, green: TileExtent) {
-        XCTAssertEqual(
-            orange.width, blue.width, accuracy: 3.0,
-            "previewTile0 實際畫出來的寬 \(fmt(orange.width))pt 與 previewTile1 的 \(fmt(blue.width))pt 不相等"
-                + "——a356f033 量到的缺陷：測試組 A 三格寬互不相等（91/124/99pt）"
-        )
-        XCTAssertEqual(
-            blue.width, green.width, accuracy: 3.0,
-            "previewTile1 實際畫出來的寬 \(fmt(blue.width))pt 與 previewTile2 的 \(fmt(green.width))pt 不相等"
-        )
-        XCTAssertLessThan(
-            orange.maxX, blue.minX,
-            "previewTile0（橙）與 previewTile1（藍）之間沒有可見間距（零間距，a356f033 缺陷之一）"
-        )
-        XCTAssertLessThan(blue.maxX, green.minX, "previewTile1（藍）與 previewTile2（綠）之間沒有可見間距")
-    }
-
-    /// 每格寬高相等（正方形）——這正是 `.clipped()` 修復要保證的事（真圖用
-    /// `.scaledToFill()` 蓋滿但沒裁時，直式圖會把 tile 往上下撐出格子，見
-    /// `DiaryCardView.previewThumbnail` 文件註解）。
-    private func assertSquareTiles(orange: TileExtent, blue: TileExtent, green: TileExtent) {
-        XCTAssertEqual(
-            orange.width, orange.height, accuracy: 3.0,
-            "previewTile0 實際畫出來的寬 \(fmt(orange.width))pt／高 \(fmt(orange.height))pt 不是正方形"
-        )
-        XCTAssertEqual(
-            blue.width, blue.height, accuracy: 3.0,
-            "previewTile1 實際畫出來的寬 \(fmt(blue.width))pt／高 \(fmt(blue.height))pt 不是正方形——"
-                + "a356f033 量到的缺陷：真圖用 `.scaledToFill()` 蓋滿提案但沒有 `.clipped()`，"
-                + "直式縮圖（235×512）會照自己的長寬比撐開，不是固定 `previewTileSize` 正方"
-        )
-        XCTAssertEqual(
-            green.width, green.height, accuracy: 3.0,
-            "previewTile2 實際畫出來的寬 \(fmt(green.width))pt／高 \(fmt(green.height))pt 不是正方形"
-        )
+        XCTAssertGreaterThan(tiles[0].frame.width, tiles[1].frame.width * 1.5, "左邊那張應該明顯比較大")
+        XCTAssertLessThan(tiles[1].frame.maxY, tiles[2].frame.minY, "右邊兩張上下排、中間有間距")
     }
 
     private func launch() -> XCUIApplication {

@@ -21,7 +21,12 @@ final class DiaryDetailPresentationBindingsTests: XCTestCase {
 
     /// 對照組：`.comments`／`.contentActions`／`nil` 三種情況都該真的清空。
     func test_activeSheetAfterSheetBindingCleared_whenNotVideo_clearsToNil() {
-        XCTAssertNil(DiaryDetailView.activeSheetAfterSheetBindingCleared(currentActiveSheet: .comments))
+        let context = DiaryContentActionsContext(
+            target: ContentActionTarget(type: .diary, id: UUID(), familyID: UUID(), headline: "測試"), actions: []
+        )
+        XCTAssertNil(
+            DiaryDetailView.activeSheetAfterSheetBindingCleared(currentActiveSheet: .contentActions(context))
+        )
         XCTAssertNil(DiaryDetailView.activeSheetAfterSheetBindingCleared(currentActiveSheet: nil))
     }
 }

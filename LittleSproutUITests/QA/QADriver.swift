@@ -123,7 +123,7 @@ final class QADriver {
 
     var welcomeEmailButton: XCUIElement { app.buttons["使用 Email 登入"] }
     /// `TimelineView.headerRow` 自畫的標題（系統 nav bar 在時間軸被隱藏），同 `SectionTabBarTests` 用法。
-    var timelineHeading: XCUIElement { app.staticTexts["時間軸"].firstMatch }
+    var timelineHeading: XCUIElement { app.staticTexts["家庭動態"].firstMatch }
     /// LS-344：`AlbumsView.titleText` 自畫的標題——系統 nav bar 隱藏後同 `timelineHeading` 用法
     /// （原本斷言 `app.navigationBars["相簿"]`，隨 LS-344 隱藏系統 nav bar 一併改掉）。
     var albumsHeading: XCUIElement { app.staticTexts["相簿"].firstMatch }
@@ -265,7 +265,7 @@ final class QADriver {
     // MARK: - 日記編輯器
 
     func openEditor() throws {
-        try require(app.buttons["新增回憶"], "時間軸「新增回憶」").tap()
+        try require(app.buttons[QAAccessibilityID.composerWriteDiary], "動態頁「寫日記」").tap()
         try require(app.staticTexts["寫日記"], "日記編輯器")
     }
 
@@ -278,7 +278,7 @@ final class QADriver {
 
     /// 發佈→編輯器 pop 回時間軸→`.task(id:)` 重跑 refresh→剛發的卡出現（含上傳，給 90 秒）。
     func publishAndWaitForCard(body: String) throws {
-        try require(app.buttons["發佈日記"], "發佈日記").tap()
+        try require(app.buttons["分享給家人"], "「分享給家人」").tap()
         let card = diaryCards.matching(NSPredicate(format: "label CONTAINS %@", body)).firstMatch
         try require(card, "時間軸上剛發佈的日記卡「\(body)」", timeout: 90)
         snap("published-card")
@@ -290,14 +290,17 @@ final class QADriver {
     /// `Image`，label 依**模擬器系統語言**——英文 `Photo, October 10, 2009, 5:09 AM`／`Video, …`，中文
     /// `照片`／`影片`；確認鈕 label `Done`，取消鈕 identifier `Cancel`）。
     func attachFixturesFromPhotoLibrary() throws {
-        try require(app.buttons["新增照片"], "「新增照片」").tap()
+        let addPhotos = try require(app.buttons["加入照片"], "「加入照片」")
+        // 剛打完字時鍵盤還在，按鈕可能在鍵盤後面。
+        if !addPhotos.isHittable { app.swipeUp() }
+        addPhotos.tap()
         // 先等 picker 真的呈現（Cancel 鈕 identifier 固定），再挑格——sheet 還在動畫時挑到的 frame 不準。
         try require(app.buttons["Cancel"], "相簿選擇器（Cancel 鈕）", timeout: 20)
         try tapNewestPickerCell(kinds: ["Photo", "照片", "相片"], what: "相簿選擇器裡的照片格")
         try tapNewestPickerCell(kinds: ["Video", "影片", "視訊"], what: "相簿選擇器裡的影片格")
         snap("picker-selected")
         try require(pickerConfirmButton, "相簿選擇器的確認鈕（Done／Add／加入／完成）").tap()
-        let queued = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "共 2 張")).firstMatch
+        let queued = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "已選 2 張")).firstMatch
         try require(queued, "照片佇列顯示 2 張（照片＋影片載入完成）", timeout: 60)
         snap("queue-2-items")
     }

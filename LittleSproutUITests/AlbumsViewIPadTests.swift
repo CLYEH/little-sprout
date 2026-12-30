@@ -93,7 +93,7 @@ final class AlbumsViewIPadTests: XCTestCase {
         assertAlbumsTitleAppearsExactlyOnce(in: app, context: "收起側邊欄後")
         showSidebarButton.tapWhenHittable()
 
-        app.cells.staticTexts["時間軸"].firstMatch.tapWhenHittable()
+        app.cells.staticTexts["動態"].firstMatch.tapWhenHittable()
         XCTAssertTrue(
             app.staticTexts["還沒有相簿"].waitForNonExistence(timeout: UITestTimeouts.standard),
             "切去時間軸後 detail 欄不應該還是相簿空狀態"
@@ -131,7 +131,7 @@ final class AlbumsViewIPadTests: XCTestCase {
             detailEmptyState.waitForExistence(timeout: UITestTimeouts.standard), "點相簿卡片後應該 push 進相簿詳情"
         )
 
-        app.cells.staticTexts["時間軸"].firstMatch.tapWhenHittable()
+        app.cells.staticTexts["動態"].firstMatch.tapWhenHittable()
         XCTAssertTrue(
             detailEmptyState.waitForNonExistence(timeout: UITestTimeouts.standard),
             "切到時間軸後 detail 欄不應該還疊著相簿詳情（共用 NavigationStack 未重置）"

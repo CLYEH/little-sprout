@@ -37,7 +37,7 @@ struct SignInMethodsView: View {
                 confirmIcon: "minus.circle",
                 keepLabel: "保留",
                 confirmAction: { try await model.unlink(provider) },
-                errorCopy: SignInMethodsCopy.unlinkError
+                errorCopy: { SignInMethodsCopy.unlinkError($0, canAddEmail: model.methods?.usableEmail == nil) }
             )
         }
         .fullScreenCover(isPresented: $isAddingEmail) {

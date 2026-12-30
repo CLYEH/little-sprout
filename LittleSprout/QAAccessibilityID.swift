@@ -7,7 +7,7 @@
 /// （見 project.yml），值只需要改一處。
 ///
 /// 只放「靠 label 找不穩」的元件：文案會隨設計對稿改（LS-125／LS-126 一輪就改了好幾處），
-/// 按鈕仍沿用 label（`app.buttons["發佈日記"]`，同既有 `SectionTabBarPushRegressionTests` 慣例），
+/// 按鈕仍沿用 label（`app.buttons["分享給家人"]`，同既有 `SectionTabBarPushRegressionTests` 慣例），
 /// 輸入欄位與卡片改用這裡的 identifier。`accessibilityIdentifier` 不影響 VoiceOver 朗讀的
 /// label／value／trait，Release build 帶著也無害，所以不圍 `#if DEBUG`。
 enum QAAccessibilityID {
@@ -23,23 +23,24 @@ enum QAAccessibilityID {
     static let familyNameField = "qa.createFamily.nameField"
     /// 12 日記編輯器的內文 `TextEditor`。
     static let diaryBodyEditor = "qa.diaryEditor.body"
+    /// LS-712：編輯頁的寶貝與日期按鈕（label 隨選擇而變）。
+    static let diaryChildChip = "qa.diaryEditor.child"
+    static let diaryDateChip = "qa.diaryEditor.date"
     /// 時間軸日記卡（`TimelineView` 包 `DiaryCardView` 的 `NavigationLink`——整張卡合併成一顆 button）。
     static let timelineDiaryCard = "qa.timeline.diaryCard"
     /// LS-383：時間軸「第一次吃到〇〇」卡（`TimelineView` 包 `FoodFirstCardView` 的 `NavigationLink`，整張卡
     /// 合併成一顆 button，label 隨食物變）與卡內 Book Row（另一顆 `NavigationLink`）。
     static let timelineFoodFirstCard = "qa.timeline.foodFirstCard"
     static let timelineFoodFirstBookRow = "qa.timeline.foodFirstBookRow"
-    /// LS-365：時間軸照片卡壓印行的寶貝署名（`PhotoCardSignature`，整段 `.combine` 成一個元素；
+    /// 相簿分頁卡片的寶貝署名（`PhotoCardSignature`，整段 `.combine` 成一個元素；
     /// 未標記時整行 `.accessibilityHidden`，這個 identifier 就不存在）。
     static let photoCardSignature = "qa.timeline.photoCardSignature"
-    /// LS-447：時間軸日記卡的版面量測掛勾（`DiaryCardView`，僅 DEBUG 帶著，見該檔 `qaFrameHook`）——
-    /// 整張卡 `.combine` 成一個元素，內文／分隔線／署名各自的 frame 只有這些透明疊層量得到。
-    /// 署名行掛勾 `<prefix><序號>`：預設字級只有一個（`diaryCardSignature`），AX 多寶貝每人兩行
-    /// （`diaryCardSignatureLinePrefix` + 0…2n-1）。
-    static let diaryCardBody = "qa.diaryCard.body"
-    static let diaryCardSignOffRule = "qa.diaryCard.signOffRule"
-    static let diaryCardSignature = "qa.diaryCard.signature"
-    static let diaryCardSignatureLinePrefix = "qa.diaryCard.signatureLine."
+    /// LS-712：動態卡片與回憶詳情作者列的第二行（「今天・小禾・2 歲 3 個月」）。
+    static let feedCardMeta = "qa.feedCard.meta"
+    /// LS-712：動態頁的 composer 卡（那句「今天想和家人分享什麼？」與兩顆按鈕）。
+    static let composerPrompt = "qa.composer.prompt"
+    static let composerAddPhotos = "qa.composer.addPhotos"
+    static let composerWriteDiary = "qa.composer.writeDiary"
     /// 13 日記詳情的內文。
     static let diaryDetailBody = "qa.diaryDetail.body"
     /// LS-188：01 設定頁「個人」列（`SettingsView` 包 `ProfileSummaryRow` 的
@@ -80,7 +81,7 @@ enum QAAccessibilityID {
     /// LS-217 QA R1 FAIL（Linear comment `e4863482`）修正：`PushPrepromptView` 的「稍後再說」
     /// 按鈕——`QADriver.dismissPushPrepromptIfPresent()` 靠它判定登入後首次進時間軸的推播前置
     /// 頁是否出現並點掉。文案本身穩定（不像 `settingsStorageRow` 那樣會隨狀態變），仍改用
-    /// identifier 而非明碼比對：`QADriver` 其餘畫面共用「新增回憶」「之後再說」這類明碼慣例
+    /// identifier 而非明碼比對：`QADriver` 其餘畫面共用「加入照片」「之後再說」這類明碼慣例
     /// 是因為那些文案不會跟別的畫面撞名，但這裡刻意留一個機械可辨識、不受未來文案調整影響的
     /// 錨點（同檔案既有慣例：只放「靠 label 找不穩」或需要穩定性保證的元件）。
     static let pushPrepromptSkipButton = "qa.pushPreprompt.skipButton"
@@ -95,7 +96,7 @@ enum QAAccessibilityID {
     static let commentLoadEarlierButton = "qa.comments.loadEarlierButton"
     static let commentRetryButton = "qa.comments.retryButton"
     static let commentCloseButton = "qa.comments.closeButton"
-    /// LS-315：時間軸 Header「匯入」鈕（`ImportEntryButton`，`cmp/Button Import` `o8zYlX`）
+    /// LS-315：動態頁「匯入舊照片」鈕（`FeedImportButton`）
     /// 三處 instance（一般狀態／空狀態／AX3）共用同一個字串——Notes `MCbLu`：「供 ios-dev
     /// 實作與未來 QADriver／XCUITest 對照，避免三處各自發明不同字串」，值沿票文指定的
     /// 字面（不加 `qa.` 前綴）。

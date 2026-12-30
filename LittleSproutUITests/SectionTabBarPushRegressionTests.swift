@@ -30,30 +30,29 @@ final class SectionTabBarPushRegressionTests: XCTestCase {
         let app = TapTargetMeasurement.launch(.sectionTabView)
         TapTargetMeasurement.assertScreenRendered(.sectionTabView, in: app)
         assertTabBarPresent(in: app, message: "push 前 Tab Bar 應該存在（sentinel 沒生效就測不出後面的差異）")
-        app.buttons["新增回憶"].tap()
+        app.buttons[QAAccessibilityID.composerWriteDiary].tap()
         XCTAssertTrue(
             app.staticTexts["寫日記"].waitForExistence(timeout: 5),
-            "點「新增回憶」後應該已經 push 進 DiaryEditorView（sentinel「寫日記」標題）"
+            "點「寫日記」後應該已經 push 進 DiaryEditorView（sentinel「寫日記」標題）"
         )
         assertTabBarAbsent(
             in: app,
             message: "push 進日記編輯器後 Tab Bar 不應該還在——編輯器稿面（12 板）沒有 Tab Bar 節點，" +
             "膠囊留在畫面上會跟編輯器自己的釘底 Action Bar 疊成兩條底部帶"
         )
-        // Action Bar（「發佈日記」）本身必須還在、且沒有被膠囊的 safeAreaInset 頂高——用它
+        // Action Bar（「分享給家人」）本身必須還在、且沒有被膠囊的 safeAreaInset 頂高——用它
         // 存在且可點確認畫面沒有因為這次修法連 Action Bar 自己都壞掉。
-        XCTAssertTrue(app.buttons["發佈日記"].exists, "Action Bar 的「發佈日記」鈕應該仍然存在")
+        XCTAssertTrue(app.buttons["分享給家人"].exists, "Action Bar 的「分享給家人」鈕應該仍然存在")
     }
 
     func testTabBarNotPresentAfterPushingIntoDiaryDetail() {
         let app = TapTargetMeasurement.launch(.sectionTabViewWithDiary)
         TapTargetMeasurement.assertScreenRendered(.sectionTabViewWithDiary, in: app)
         assertTabBarPresent(in: app, message: "push 前 Tab Bar 應該存在（sentinel 沒生效就測不出後面的差異）")
-        // 卡片被 `.buttonStyle(.plain)` 的 `NavigationLink` 包住，整張卡合併成一顆
-        // accessibilityLabel＝日記本文的 button（實測），不是獨立的 staticText。
-        app.buttons["LS-136 R2 回歸測試日記"].tap()
+        // 整張卡是一顆 button，label 含作者、日期與本文。
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "LS-136 R2 回歸測試日記")).firstMatch.tap()
         XCTAssertTrue(
-            app.staticTexts["LS-136 R2 回歸測試日記"].waitForExistence(timeout: 5),
+            app.staticTexts[QAAccessibilityID.diaryDetailBody].waitForExistence(timeout: 5),
             "點日記卡後應該已經 push 進 DiaryDetailView（本文仍看得到，只是換到詳情頁的排版）"
         )
         assertTabBarAbsent(
