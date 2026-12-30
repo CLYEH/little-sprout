@@ -9,8 +9,8 @@ import SwiftUI
 /// 不到）——同 `TapTargetGateHarness+Albums.swift` 拆分後的既有作法，改用預設（internal）
 /// 存取層級，範圍仍只在本 module 內，`TapTargetGateHarness.hostView(for:)` 才呼叫得到。
 extension TapTargetGateHarness {
-    /// LS-343：390pt／375pt 窄寬度 proxy，`.frame(width:)` 鎖住外層容器寬度，不必換機型就量得到標題列
-    /// 「匯入舊照片」與 composer 兩顆按鈕在窄寬度下有沒有被壓成多行。
+    /// LS-343：390pt／375pt 窄寬度 proxy，`.frame(width:)` 鎖住外層容器寬度，不必換機型就量得到
+    /// composer 兩顆按鈕在窄寬度下有沒有被壓成多行。
     @MainActor
     @ViewBuilder
     static var timelineHeaderNarrow390Host: some View {
@@ -31,8 +31,7 @@ extension TapTargetGateHarness {
             TimelineView(
                 familyStore: .preview(), childrenStore: .preview(), timelineStore: .preview(),
                 diaryAPIClient: PreviewDiaryAPIClient(), mediaUploadService: PreviewMediaUploadService(),
-                safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient(),
-                albumsStore: .preview()
+                safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient()
             )
         }
         .frame(width: forcedWidth)
@@ -115,8 +114,7 @@ private struct InteractionRowHost: View {
             TimelineView(
                 familyStore: .preview(), childrenStore: .preview(), timelineStore: timelineStore,
                 diaryAPIClient: PreviewDiaryAPIClient(), mediaUploadService: PreviewMediaUploadService(),
-                safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient(),
-                albumsStore: .preview()
+                safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient()
             )
         }
     }

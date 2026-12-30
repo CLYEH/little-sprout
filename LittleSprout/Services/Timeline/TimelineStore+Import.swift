@@ -1,6 +1,6 @@
 import Foundation
 
-/// LS-328（源自 LS-315 R3 `957707ef` 風險 1）：批次匯入（時間軸入口／相簿詳情入口皆同一份
+/// LS-328（源自 LS-315 R3 `957707ef` 風險 1）：批次匯入（相簿詳情入口，走同一份
 /// 共用上傳佇列，見 `AlbumsStore+SharedUploadQueue.swift`）上傳成功後，`AlbumsStore
 /// .sharedUploadQueueStore` 的 `onUploadSucceeded` 掛鉤會呼叫 `handleImportBatchMediaUploaded()`
 /// ——不論那筆媒體有沒有掛進相簿（跟 `attachUploadedMedia` 只在有登記 albumID 才動作的職責

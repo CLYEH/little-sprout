@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// 家庭動態（app 首頁，LS-126；LS-712 改成柔粉版）——`get_family_timeline` 的日記、相簿、照片、食物卡片，
-/// 由新到舊單欄排列，日期寫在每張卡的作者列；上方是 composer 卡（加入照片／寫日記）、寶貝篩選，
-/// 標題列右邊是「匯入舊照片」。iPad 也是一欄，置中、最寬 640。
+/// 由新到舊單欄排列，日期寫在每張卡的作者列；上方是 composer 卡（加入照片／寫日記）、寶貝篩選。
+/// iPad 也是一欄，置中、最寬 640。
 struct TimelineView: View {
     let familyStore: FamilyStore
     let childrenStore: ChildrenStore
@@ -15,19 +15,10 @@ struct TimelineView: View {
     let safetyAPIClient: SafetyAPIClient
     /// LS-218：留言 sheet 用——`InteractionRow.onOpenComments` 開出的 `CommentsSheetView`。
     let commentAPIClient: CommentAPIClient
-    /// LS-315：`.importBatchFlow` 需要——同 `AlbumDetailView` 既有呼叫端傳法。
-    let albumsStore: AlbumsStore
 
-    /// LS-328：改成非 `private`——搬去 `TimelineView+Import.swift` 的 `emptyOrLoadingState`
-    /// 需要讀，理由同 `showsImportBatch` 既有跨檔案 extension 存取層級註解。
-    @State var selectedChildID: UUID?
+    @State private var selectedChildID: UUID?
     /// 從哪一顆按鈕進編輯器：決定標題、欄位順序、要不要先開相簿選擇器。
     @State private var editorEntry: DiaryEditorEntry?
-    /// LS-315：Header「匯入」鈕觸發，見 `startImport()`（`TimelineView+Import.swift`）／
-    /// `.importBatchFlow`。不是 `private`——`TimelineView+Import.swift` 需要讀寫，同
-    /// `commentsSheetTarget` 既有跨檔案 extension 存取層級理由。
-    @State var showsImportBatch = false
-    @State var importUploadCoordinator: AlbumImportUploadCoordinator?
     /// LS-218：`InteractionRow.onOpenComments`（三種卡片共用）開出的留言 sheet 目標——見
     /// `TimelineView+Comments.swift`（`commentsSheetHost`／`openComments(kind:refId:)`）。不是
     /// `private`：跨檔案 extension 需要 `$commentsSheetTarget`，同 `apiClient` 在
@@ -35,7 +26,6 @@ struct TimelineView: View {
     @State var commentsSheetTarget: CommentsSheetTarget?
     @State private var peopleRefreshedAt: Date?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.foodAPIClient) var foodAPIClient  // LS-383：食物卡目的地用，見 `TimelineView+Food.swift`
 
@@ -81,7 +71,7 @@ struct TimelineView: View {
         .onDisappear { timelineStore.screenDidDisappear() }
         .task(id: familyStore.myFamily?.id) {
             guard let familyID = familyStore.myFamily?.id else { return }
-            await refreshChildrenAndEnsureImportCoordinator(familyID: familyID)
+            await childrenStore.refresh(familyID: familyID)
         }
         .task(id: TimelineRefreshKey(familyID: familyStore.myFamily?.id, childID: selectedChildID)) {
             guard let familyID = familyStore.myFamily?.id else { return }
@@ -112,10 +102,6 @@ struct TimelineView: View {
                 )
             }
         }
-        .importBatchFlow(
-            isActive: $showsImportBatch, familyStore: familyStore, childrenStore: childrenStore,
-            albumsStore: albumsStore, entrySource: .timeline,
-            uploadCoordinator: Self.resolveUploadCoordinator(importUploadCoordinator))
     }
 
     // MARK: - 版面
@@ -127,8 +113,7 @@ struct TimelineView: View {
                 LazyVStack(alignment: .leading, spacing: AppSpacing.group) {
                     FeedComposerCard(
                         avatarURL: familyStore.avatarDisplayURL(rawValue: familyStore.myProfile?.avatarURL),
-                        onAddPhotos: { editorEntry = .photos }, onWriteDiary: { editorEntry = .write },
-                        onImport: startImport
+                        onAddPhotos: { editorEntry = .photos }, onWriteDiary: { editorEntry = .write }
                     )
                     if !childrenStore.activeChildren.isEmpty {
                         ChildFilterBar(childrenStore: childrenStore, selectedChildID: $selectedChildID)
@@ -174,21 +159,15 @@ struct TimelineView: View {
         }.value
     }
 
-    /// 標題固定在上方；輔助使用字級的「匯入舊照片」放不下，移到 composer 卡裡（見 `FeedComposerCard`）。
+    /// 標題固定在上方。
     private var header: some View {
-        HStack(spacing: AppSpacing.group) {
-            Text("家庭動態")
-                .appFont(.display, weight: .bold)
-                .foregroundStyle(Color.lsTextPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            if !dynamicTypeSize.isAccessibilitySize {
-                FeedImportButton(action: startImport).fixedSize(horizontal: true, vertical: false)
-            }
-        }
-        .frame(minHeight: 44)
-        .padding(.vertical, 4)
-        .padding(.horizontal, AppSpacing.entryPad)
+        Text("家庭動態")
+            .appFont(.display, weight: .bold)
+            .foregroundStyle(Color.lsTextPrimary)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, 4)
+            .padding(.horizontal, AppSpacing.entryPad)
     }
 
     private var renderableEntries: [TimelineEntry] {
@@ -237,14 +216,85 @@ struct TimelineView: View {
     }
 }
 
+// MARK: - 空狀態／載入中／失敗
+
+extension TimelineView {
+    /// merge-review R1 m1：`refreshState == .failure` 之前跟「還沒有回憶」共用同一個空狀態
+    /// 文案——離線或 RPC 500 會被呈現成「你家還沒有內容」，且沒有重試入口。失敗時改顯示
+    /// 錯誤訊息＋「重新載入」，跟 `DiaryDetailView` 的行內錯誤提示一致（同一套語彙：
+    /// `$text-primary` ＋ circle-alert，不用 danger，見 brand skill 規則 8）。
+    @ViewBuilder
+    private var emptyOrLoadingState: some View {
+        switch timelineStore.refreshState {
+        case .submitting:
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, AppSpacing.section)
+        case .failure(let error):
+            VStack(spacing: AppSpacing.item) {
+                HStack(spacing: AppSpacing.tight) {
+                    Image(systemName: "exclamationmark.circle").appIconFrame(.small)
+                    Text(error.userFacingMessage).appFont(.note)
+                }
+                .foregroundStyle(Color.lsTextPrimary)
+                // merge-review R2-M2：同 `loadMoreTrigger` 的「重新載入」——label closure
+                // 加 padding＋`contentShape`，不是裸 `Button(_:action:)`。merge-review R3
+                // r3-m1：padding token 同上方 `loadMoreTrigger` 的理由，改用
+                // `AppSpacing.item`（同 `SettingsView` 登出鈕），命中區 ≈52.3pt。
+                Button {
+                    Task {
+                        guard let familyID = familyStore.myFamily?.id else { return }
+                        await timelineStore.refresh(familyID: familyID, childID: selectedChildID)
+                    }
+                } label: {
+                    Text("重新載入")
+                        .appFont(.body, weight: .semibold)
+                        .foregroundStyle(Color.lsAccent)
+                        .padding(.vertical, AppSpacing.item)
+                        .padding(.horizontal, AppSpacing.item)
+                        .contentShape(Rectangle())
+                }
+            }
+            .frame(maxWidth: .infinity)
+        case .idle, .success:
+            FeedEmptyState()
+        }
+    }
+}
+
+/// 還沒有任何回憶：不另外放按鈕，上方的 composer 卡就是入口。
+private struct FeedEmptyState: View {
+    var body: some View {
+        VStack(spacing: AppSpacing.group) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 36))
+                .foregroundStyle(Color.lsAccent)
+                .frame(width: 88, height: 88)
+                .background(Color.lsAccentSoft, in: Circle())
+                .accessibilityHidden(true)
+            Text("這裡還沒有任何回憶")
+                .appFont(.display, weight: .bold)
+                .foregroundStyle(Color.lsTextPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text("從一張照片、幾句話開始，\n家人都看得到。")
+                .appFont(.body)
+                .foregroundStyle(Color.lsTextSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, AppSpacing.group)
+        .padding(.vertical, AppSpacing.section)
+    }
+}
+
 #if DEBUG
 #Preview {
     NavigationStack {
         TimelineView(
             familyStore: .preview(), childrenStore: .preview(), timelineStore: .preview(),
             diaryAPIClient: PreviewDiaryAPIClient(), mediaUploadService: PreviewMediaUploadService(),
-            safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient(),
-            albumsStore: .preview()
+            safetyAPIClient: PreviewSafetyAPIClient(), commentAPIClient: PreviewCommentAPIClient()
         )
     }
 }

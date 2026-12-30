@@ -1,10 +1,10 @@
 import XCTest
 
-/// LS-343／LS-712：窄機（390／375pt）的動態頁，「匯入舊照片」「加入照片」「寫日記」都要維持單行橫排，
+/// LS-343／LS-712：窄機（390／375pt）的動態頁，「加入照片」「寫日記」都要維持單行橫排，
 /// 不能被壓成一字一行的直排橢圓（iPhone 12 Pro 實機回報過）。
 @MainActor
 final class TimelineHeaderNarrowWidthUITests: XCTestCase {
-    /// 三顆按鈕的最小點擊區都是 `.frame(minHeight: 48)`
+    /// 兩顆按鈕的最小點擊區都是 `.frame(minHeight: 48)`
     /// （見兩者文件註解），單行文字視覺高度落在 30–40pt 之間。上限抓 60pt：遠高於任何單行 pill
     /// 的實際高度，又遠低於文字被壓成多行字（重現的直排壓縮，S／XS 下量到 89–92pt）會撐到的
     /// 高度，中間留足夠餘裕不誤判。
@@ -50,18 +50,17 @@ final class TimelineHeaderNarrowWidthUITests: XCTestCase {
         TapTargetMeasurement.assertScreenRendered(screen, in: app)
 
         let title = app.staticTexts["家庭動態"].firstMatch
-        let importButton = app.buttons[QAAccessibilityID.timelineImportPhotos]
         let addButton = app.buttons[QAAccessibilityID.composerAddPhotos]
         let writeButton = app.buttons[QAAccessibilityID.composerWriteDiary]
-        for element in [title, importButton, addButton, writeButton] {
+        for element in [title, addButton, writeButton] {
             XCTAssertTrue(
                 element.waitForExistence(timeout: 10),
-                "\(screen.rawValue)：標題與三顆按鈕都應該存在（標題不得被排法變化裁掉）",
+                "\(screen.rawValue)：標題與兩顆按鈕都應該存在（標題不得被排法變化裁掉）",
                 file: file, line: line
             )
         }
 
-        for (label, element) in [("匯入舊照片", importButton), ("加入照片", addButton), ("寫日記", writeButton)] {
+        for (label, element) in [("加入照片", addButton), ("寫日記", writeButton)] {
             let frame = element.frame
             XCTAssertGreaterThanOrEqual(
                 frame.width, frame.height,
@@ -77,6 +76,6 @@ final class TimelineHeaderNarrowWidthUITests: XCTestCase {
             )
         }
 
-        assertNoOverlap([title, importButton, addButton, writeButton], file: file, line: line)
+        assertNoOverlap([title, addButton, writeButton], file: file, line: line)
     }
 }

@@ -34,7 +34,7 @@ enum TapTargetGateScreenName: String {
     // 五顆可點元件都不需要任何 seed 資料。
     case createChild = "CreateChildView"
     // LS-126 delta 復審 m2：`TimelineView` 整體仍在 `tap-target-exemptions.txt`（日分組卡片／
-    // 捲底載入需要多筆假資料與捲動狀態才有代表性）——但 最上面的 composer 卡（加入照片／寫日記）與「匯入舊照片」不看
+    // 捲底載入需要多筆假資料與捲動狀態才有代表性）——但最上面的 composer 卡（加入照片／寫日記）不看
     // 任何 feed 資料，`.preview()` 空狀態就會渲染，是這個畫面「不需要 seed 就有代表性」
     // 的可點元件，量測成本低，值得單獨拉一個 case 出來蓋。
     case timelineDefaultState = "TimelineViewDefaultState"
