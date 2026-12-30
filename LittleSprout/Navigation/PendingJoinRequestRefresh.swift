@@ -24,8 +24,7 @@ struct PendingJoinRequestRefresh: ViewModifier {
         content.task(id: trigger) {
             guard trigger.familyID != nil, trigger.isActive else { return }
             while !Task.isCancelled {
-                // 另開 Task：切分頁會取消這支 `.task`，但已送出的查詢要讓它跑完——接手的那次會因為
-                // 「查詢中」直接略過，連帶取消就等於這一分鐘都沒查到。
+                // 另開 Task：切分頁會取消這支 `.task`，但已送出的查詢要讓它跑完，不要連帶取消成一次失敗。
                 _ = await Task { await familyStore.refreshPendingJoinRequests() }.value
                 try? await Task.sleep(for: .seconds(60))
             }

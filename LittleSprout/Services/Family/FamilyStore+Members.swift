@@ -50,6 +50,10 @@ extension FamilyStore {
             }
             membersState = .failure(AppError.map(error))
         }
+        if needsMembersRequery {
+            needsMembersRequery = false
+            return await refreshMembers()
+        }
         return members
     }
 

@@ -106,4 +106,46 @@ final class PendingJoinRequestsFreshnessTests: XCTestCase {
         XCTAssertTrue(store.pendingJoinRequests.isEmpty)
         XCTAssertNil(store.pendingJoinRequestsSummary)
     }
+
+    /// 核准後成員清單要跟上：設定頁人數與動態卡片的作者名字都讀 `members`。
+    func test_approve_success_refreshesMembers() async {
+        let stub = StubFamilyAPIClient()
+        let store = makeStoreWithFamily(stub)
+        let newcomer = FamilyMember(userID: UUID(), role: .member, displayName: "阿公", avatarURL: nil)
+        stub.setApproveJoinHandler { _ in }
+        stub.setListMembersHandler { _ in [newcomer] }
+
+        _ = await store.approveJoinRequest(UUID())
+
+        XCTAssertEqual(store.members, [newcomer])
+    }
+
+    func test_approve_whileMembersQueryInFlight_queriesMembersAgain() async {
+        let stub = StubFamilyAPIClient()
+        let store = makeStoreWithFamily(stub)
+        let gate = AsyncGate()
+        let newcomer = FamilyMember(userID: UUID(), role: .member, displayName: "阿公", avatarURL: nil)
+        stub.setApproveJoinHandler { _ in }
+        stub.setListMembersHandler { _ in
+            await gate.wait()
+            return []
+        }
+        let refresh = Task { await store.refreshMembers() }
+        await gate.waitForWaiters(count: 1)
+
+        stub.setListMembersHandler { _ in [newcomer] }
+        _ = await store.approveJoinRequest(UUID())
+        await gate.open()
+        _ = await refresh.value
+
+        XCTAssertEqual(store.members, [newcomer], "核准前送出的成員查詢晚到，不能讓新家人漏掉")
+    }
+
+    private func makeStoreWithFamily(_ stub: StubFamilyAPIClient) -> FamilyStore {
+        let store = FamilyStore(apiClient: stub, avatarUploadService: StubChildAvatarUploadService())
+        store.seedMyFamilyForPreview(
+            Family(id: UUID(), name: "陳家", createdBy: UUID(), createdAt: Date(), requireApproval: true)
+        )
+        return store
+    }
 }

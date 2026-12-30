@@ -99,6 +99,7 @@ extension FamilyStore {
     func clearPendingJoinRequests() {
         pendingJoinRequestsGeneration += 1
         needsPendingJoinRequestsRequery = false
+        needsMembersRequery = false
         listJoinRequestsState = .idle
         pendingJoinRequests = []
         joinRequestActionError = nil
@@ -113,12 +114,20 @@ extension FamilyStore {
         processingJoinRequestIDs.contains(requestID)
     }
 
-    /// 核准一筆待審申請；成功就把它從本地清單移除（不必整份重查一次）。
+    /// 核准一筆待審申請；成功就把它從本地清單移除（不必整份重查一次），並重查成員清單——設定頁的
+    /// 人數和動態卡片的作者都讀它，不重查的話新家人會顯示成沒有名字的「家人」。
     @discardableResult
     func approveJoinRequest(_ requestID: UUID) async -> Bool {
-        await performJoinRequestAction(requestID) { [apiClient] in
+        let approved = await performJoinRequestAction(requestID) { [apiClient] in
             try await apiClient.approveJoin(requestID: requestID)
         }
+        guard approved else { return false }
+        if membersState.isSubmitting {
+            needsMembersRequery = true
+        } else {
+            await refreshMembers()
+        }
+        return true
     }
 
     /// 拒絕一筆待審申請；成功就把它從本地清單移除。

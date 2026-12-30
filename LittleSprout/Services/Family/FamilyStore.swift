@@ -77,6 +77,8 @@ final class FamilyStore {
     var pendingJoinRequestsGeneration = 0
     /// LS-727：查詢進行中又有人要求重查——進行中的那次可能查在變動之前，結束後要再查一次。
     var needsPendingJoinRequestsRequery = false
+    /// LS-727：核准時成員清單正在查——那次可能查在核准之前，結束後要再查一次。
+    var needsMembersRequery = false
     /// LS-727：這次 session 已核准／拒絕的申請——查詢與核准同時進行時，較舊的查詢結果不能讓它重新出現。
     var resolvedJoinRequestIDs: Set<UUID> = []
     var joinRequestActionError: AppError?
