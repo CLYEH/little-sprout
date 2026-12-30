@@ -35,9 +35,9 @@ final class FoodRecordCopyTests: XCTestCase {
 
     func test_statusAndFailureCopy() {
         XCTAssertEqual(
-            FoodRecordCopy.statusNormal(foodName: "芋頭", isEditing: false), "儲存後芋頭會變成彩色，家人也會在時間軸看到這一刻。"
+            FoodRecordCopy.statusNormal(foodName: "芋頭", isEditing: false), "儲存後芋頭會變成彩色，家人也會在動態看到這一刻。"
         )
-        XCTAssertEqual(FoodRecordCopy.statusNormal(foodName: "芋頭", isEditing: true), "改好後按「儲存」，時間軸上的卡片也會跟著更新。")
+        XCTAssertEqual(FoodRecordCopy.statusNormal(foodName: "芋頭", isEditing: true), "改好後按「儲存」，動態裡的卡片也會跟著更新。")
         XCTAssertEqual(
             FoodRecordCopy.saveFailed(.network(message: "offline")),
             "沒有存起來：網路好像斷了。填好的內容都還在，連上網路後再按一次「儲存」。", "斷線＝稿面 03e 那一句"
@@ -52,7 +52,7 @@ final class FoodRecordCopyTests: XCTestCase {
     func test_deleteCopy_matchesTicketWording() {
         XCTAssertEqual(FoodRecordCopy.deleteTitle(foodName: "吐司麵包"), "要刪除吐司麵包這筆記錄嗎？")
         XCTAssertEqual(
-            FoodRecordCopy.deleteBody(foodName: "吐司麵包"), "吐司麵包會變回灰色，時間軸上的卡片也會拿掉。照片會留在家庭相簿。"
+            FoodRecordCopy.deleteBody(foodName: "吐司麵包"), "吐司麵包會變回灰色，動態裡的卡片也會拿掉。照片會留在家庭相簿。"
         )
         XCTAssertEqual(FoodRecordCopy.revealAnnouncement(foodName: "芋頭"), "已記下芋頭")
     }

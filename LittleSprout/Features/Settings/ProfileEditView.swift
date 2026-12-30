@@ -148,7 +148,7 @@ struct ProfileEditView: View {
         if case .failure(let error) = familyStore.updateDisplayNameState { return error.userFacingMessage }
         // R2（merge-review R1 M6）：稿欄位 help「家人在時間軸與相簿裡會看到這個名字。」，
         // R1 誤寫成「家庭成員列表」。
-        return "家人在時間軸與相簿裡會看到這個名字。"
+        return "家人在動態與相簿裡會看到這個名字。"
     }
 
     private var isNameError: Bool {

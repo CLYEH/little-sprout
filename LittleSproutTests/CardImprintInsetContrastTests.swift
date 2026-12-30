@@ -2,9 +2,8 @@
 import SwiftUI
 import XCTest
 
-/// LS-389／LS-507：相簿 tab 卡（`AlbumSummaryCardView`）、時間軸照片卡（`PhotoCardView`）與相簿卡
-/// （`AlbumCardView`）照片下方的說明列。柔粉卡殼（`lsCardShell`）是平面白卡、照片貼齊邊緣，說明列字起點＝
-/// 卡左緣 `cardPadding`（12），與日記卡同軸；卡面沒有染料池，左下角也要是乾淨的卡色。
+/// LS-389／LS-507：相簿 tab 卡（`AlbumSummaryCardView`）照片下方的說明列。柔粉卡殼（`lsCardShell`）是平面白卡、照片貼齊邊緣，說明列字起點＝
+/// 卡左緣 `cardPadding`（12）；卡面沒有染料池，左下角也要是乾淨的卡色。
 ///
 /// `ImageRenderer` 把整張卡畫在綠底上：紙色以外的像素＝字形，量字起點、行數與字對卡面的 WCAG 對比。
 @MainActor
@@ -33,40 +32,6 @@ final class CardImprintInsetContrastTests: XCTestCase {
             // 串接放不下一行 → 一行一人（Caption＋3 人＝4 行）。
             XCTAssertEqual(
                 measurement.lineCount, 4, "相簿卡三位寶貝放不下一行，應 Caption＋一行一人共 4 行，量到 \(measurement.lineCount)"
-            )
-        }
-    }
-
-    func test_photoCard_signatureStartsOnCardPaddingAxis_andMeetsElderContrast() throws {
-        let occurredAt = Date()
-        for scheme in [ColorScheme.dark, .light] {
-            let card = PhotoCardView(
-                content: MediaContent(
-                    id: UUID(), type: .photo, width: 4, height: 3, thumbWidth: nil, thumbHeight: nil,
-                    storagePath: "preview/photo.jpg", isThumbnail: false, signedURL: nil, durationSeconds: nil
-                ),
-                taggedChildren: Self.children(asOf: occurredAt), occurredAt: occurredAt,
-                timelineStore: .preview(), familyStore: .preview()
-            )
-            let measurement = try measure(card, photoHeight: 184, scheme: scheme)
-            assertInsetAndContrast(measurement, card: "照片卡", scheme: scheme)
-            XCTAssertEqual(
-                measurement.lineCount, 3, "照片卡三位寶貝放不下一行，應一行一人共 3 行，量到 \(measurement.lineCount)"
-            )
-        }
-    }
-
-    /// LS-390：時間軸相簿卡標題在卡面上，單行、同一條軸。
-    func test_timelineAlbumCard_captionStartsOnCardPaddingAxis_andMeetsElderContrast() throws {
-        for scheme in [ColorScheme.dark, .light] {
-            let card = AlbumCardView(
-                content: AlbumContent(title: "弟弟出生的第一週", photoCount: 8, cover: nil),
-                timelineStore: .preview(), familyStore: .preview(), refId: UUID()
-            )
-            let measurement = try measure(card, photoHeight: 190, scheme: scheme)
-            assertInsetAndContrast(measurement, card: "時間軸相簿卡", scheme: scheme)
-            XCTAssertEqual(
-                measurement.lineCount, 1, "[時間軸相簿卡/\(scheme)] Caption「相簿名 · N 張相片」預設字級應單行，量到 \(measurement.lineCount) 行"
             )
         }
     }

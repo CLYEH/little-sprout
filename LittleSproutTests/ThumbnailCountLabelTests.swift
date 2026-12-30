@@ -132,7 +132,7 @@ final class ThumbnailCountLabelTests: XCTestCase {
 
     func test_importMoreCell_and_diaryCard_bothUseThumbnailCountLabel() throws {
         let importSource = try Self.sourceText("LittleSprout/Features/Import/ImportThumbnailLayout.swift")
-        let diarySource = try Self.sourceText("LittleSprout/Features/Timeline/DiaryCardView.swift")
+        let diarySource = try Self.sourceText("LittleSprout/Features/Timeline/FeedCardComponents.swift")
         XCTAssertTrue(
             importSource.contains("ThumbnailCountLabel(count: count"), "ImportMoreCell 應該用 ThumbnailCountLabel"
         )
@@ -140,7 +140,7 @@ final class ThumbnailCountLabelTests: XCTestCase {
             importSource.contains("horizontalInset: AppSpacing.tight"), "Import More Cell 內距 $sp-tight（F3GbnN bPD0S）"
         )
         XCTAssertTrue(
-            diarySource.contains("ThumbnailCountLabel(count: remainingPhotoCount"), "日記卡暗蓋應該用 ThumbnailCountLabel"
+            diarySource.contains("ThumbnailCountLabel(count: remainingCount"), "日記卡暗蓋應該用 ThumbnailCountLabel"
         )
         XCTAssertFalse(diarySource.contains("Text(\"還有"), "日記卡不得再自己拼「還有 N 張」")
         XCTAssertFalse(importSource.contains("Text(\"+"), "Import 不得再自己拼「+N」")

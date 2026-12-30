@@ -2,15 +2,8 @@
 import SwiftUI
 import XCTest
 
-/// LS-366：時間軸互動列未按讚態字色（`InteractionRow.idleForeground`）在互動列**實際**
-/// 底色上的 WCAG 對比。互動列落在 theme-aware 底色（`DiaryCardView` 的 `lsSurface`、
-/// `PhotoCardView`／`AlbumCardView` 相紙外的 `lsBackground`，其 radial 漸層另一端
-/// `lsBackgroundLit`），不是 `print-paper` 紙面——曾經誤用紙上專用的單值 token
-/// `print-ink-secondary`，深色只剩 1.44–1.69:1，長輩幾乎看不見「留言 N」。
-/// 4.5:1 是長輩硬約束（一般文字 AA）；淺色必須與舊值一致（票文範圍 3「淺色不變」）。
-///
-/// LS-446（LS-442 C3a）：日記卡上的互動列走 `onPaper: true`（`print-ink-secondary`／`accent-on-paper`）。
-/// LS-507 起卡面就是 `surface`、深色跟著反轉，兩組色同值；下面「頁面底」案與「卡面」案仍各自獨立驗。
+/// 互動列字色在卡面（`lsSurface`）上的 WCAG 對比；4.5:1 是長輩硬約束。曾誤用紙面專用的單值 token，
+/// 深色只剩 1.44:1（LS-366），所以淺深都量。
 ///
 /// `@MainActor`（LS-371，池 `10c04878`）：`InteractionRow` 是 View、其 static 屬性跟著屬於
 /// MainActor，非隔離 test method 讀取會出 main-actor isolation warning。
@@ -34,115 +27,32 @@ final class InteractionRowContrastTests: XCTestCase {
         return (lighter + 0.05) / (darker + 0.05)
     }
 
-    func test_idleForeground_meetsElderContrastOnActualRowBackgrounds_inBothSchemes() {
-        let backgrounds: [(String, Color)] = [
-            ("surface", .lsSurface), ("bg", .lsBackground), ("bg-lit", .lsBackgroundLit)
-        ]
-        for scheme in [ColorScheme.light, .dark] {
-            for (name, background) in backgrounds {
-                let ratio = contrast(resolve(InteractionRow.idleForeground, scheme), resolve(background, scheme))
-                XCTAssertGreaterThanOrEqual(
-                    ratio, Self.elderMinimumContrast,
-                    "互動列字色對 \(name)（\(scheme)）只有 \(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
-                )
-            }
-        }
-    }
-
-    func test_idleForeground_lightScheme_unchangedFromPreviousPrintInkSecondary() {
-        let now = resolve(InteractionRow.idleForeground, .light)
-        let before = resolve(.lsPrintInkSecondary, .light)
-        XCTAssertEqual(now.red, before.red, accuracy: 0.001, "淺色互動列字色不得改變（票文範圍 3）")
-        XCTAssertEqual(now.green, before.green, accuracy: 0.001, "淺色互動列字色不得改變（票文範圍 3）")
-        XCTAssertEqual(now.blue, before.blue, accuracy: 0.001, "淺色互動列字色不得改變（票文範圍 3）")
-    }
-
-    // MARK: - LS-446：紙面（日記卡）字色
-
-    /// 卡面兩個字色（未按讚 `print-ink-secondary`／已按讚 `accent-on-paper`）在 `print-paper` 上
-    /// 淺／深都 ≥4.5:1。
-    func test_paperForegrounds_meetElderContrastOnPrintPaper_inBothSchemes() {
-        let foregrounds: [(String, Color)] = [
-            ("未按讚 print-ink-secondary", InteractionRow.paperIdleForeground),
-            ("已按讚 accent-on-paper", InteractionRow.paperLikedForeground)
-        ]
+    /// 摘要（「2 位家人喜歡」）與按鈕字色在卡面上都 ≥4.5:1。
+    func test_foregrounds_meetElderContrastOnCardSurface_inBothSchemes() {
+        let foregrounds = [("摘要", InteractionRow.summaryForeground), ("按鈕", InteractionRow.buttonForeground)]
         for scheme in [ColorScheme.light, .dark] {
             for (name, foreground) in foregrounds {
-                let ratio = contrast(resolve(foreground, scheme), resolve(.lsPrintPaper, scheme))
+                let ratio = contrast(resolve(foreground, scheme), resolve(.lsSurface, scheme))
                 XCTAssertGreaterThanOrEqual(
                     ratio, Self.elderMinimumContrast,
-                    "紙面互動列字色（\(name)）對 print-paper（\(scheme)）只有 \(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
+                    "互動列\(name)字色對卡面（\(scheme)）只有 \(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
                 )
             }
         }
     }
 
-    /// 頁面底（照片／相簿卡）的已按讚字色 `lsAccent`。
-    func test_likedForeground_onPageBackgrounds_meetsElderContrast_inBothSchemes() {
-        let backgrounds: [(String, Color)] = [
-            ("surface", .lsSurface), ("bg", .lsBackground), ("bg-lit", .lsBackgroundLit)
-        ]
-        for scheme in [ColorScheme.light, .dark] {
-            for (name, background) in backgrounds {
-                let ratio = contrast(resolve(InteractionRow.likedForeground, scheme), resolve(background, scheme))
-                XCTAssertGreaterThanOrEqual(
-                    ratio, Self.elderMinimumContrast,
-                    "頁面底已按讚字色對 \(name)（\(scheme)）只有 \(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
-                )
-            }
-        }
-    }
+    // MARK: - LS-371：摘要實際渲染後的對比
 
-    // MARK: - LS-371：Count Zone 實際渲染後的計數對比（三態）
-
-    /// LS-371：讚數 N=0 時 `Count Zone` 曾掛 `.disabled(reaction.count == 0)`，SwiftUI 把
-    /// `.plain` 按鈕整顆淡化約 50%，計數「0」深色 3.07:1、淺色 2.47–2.63:1（LS-366 QA
-    /// `06a94284`）——字色 token 本身合格，淡化發生在渲染層，上面兩支色值測試量不到。
-    /// 這支用 `ImageRenderer` 把整條 `InteractionRow` 畫在互動列實際底色上，只取 `Count Zone`
-    /// 那一段像素，量「最深／最亮的字心像素」對底色像素的 WCAG 對比：淡化會把字心混向底色、
-    /// 對比直接掉到 4.5 以下。三態＝0 讚／N>0 未按讚（`idleForeground`）／已按讚（`lsAccent`）。
-    func test_countZone_renderedCountMeetsElderContrast_inAllReactionStates() throws {
-        let states: [(String, ReactionState)] = [
-            ("0 讚", ReactionState(count: 0, reactedByMe: false)),
-            ("N>0 未按讚", ReactionState(count: 3, reactedByMe: false)),
-            ("已按讚", ReactionState(count: 4, reactedByMe: true))
-        ]
-        let backgrounds: [(String, Color)] = [
-            ("surface", .lsSurface), ("bg", .lsBackground), ("bg-lit", .lsBackgroundLit)
-        ]
+    /// 按鈕若被 `.disabled` 淡化，色值測試量不到（LS-371 踩過），所以把整條互動列畫出來量字心像素。
+    func test_summary_renderedMeetsElderContrast_likedOrNot() throws {
         for scheme in [ColorScheme.light, .dark] {
-            for (backgroundName, background) in backgrounds {
-                for (stateName, state) in states {
-                    // LS-446：頁面底案用 `.media`（照片卡）——日記卡改紙面後不再落在這幾種底色上。
-                    let ratio = try renderedCountZoneContrast(
-                        kind: .media, onPaper: false, state: state, background: background, scheme: scheme
-                    )
-                    XCTAssertGreaterThanOrEqual(
-                        ratio, Self.elderMinimumContrast,
-                        "讚數（\(stateName)）渲染後對 \(backgroundName)（\(scheme)）只有 "
-                            + "\(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
-                    )
-                }
-            }
-        }
-    }
-
-    /// LS-446：日記卡（`kind: .diary, onPaper: true`）畫在 `print-paper` 上，三態計數渲染後
-    /// 淺／深都 ≥4.5:1。
-    func test_countZone_renderedOnPaper_meetsElderContrast_inAllReactionStates() throws {
-        let states: [(String, ReactionState)] = [
-            ("0 讚", ReactionState(count: 0, reactedByMe: false)),
-            ("N>0 未按讚", ReactionState(count: 3, reactedByMe: false)),
-            ("已按讚", ReactionState(count: 4, reactedByMe: true))
-        ]
-        for scheme in [ColorScheme.light, .dark] {
-            for (stateName, state) in states {
-                let ratio = try renderedCountZoneContrast(
-                    kind: .diary, onPaper: true, state: state, background: .lsPrintPaper, scheme: scheme
+            for liked in [false, true] {
+                let ratio = try renderedSummaryContrast(
+                    state: ReactionState(count: 3, reactedByMe: liked), scheme: scheme
                 )
                 XCTAssertGreaterThanOrEqual(
                     ratio, Self.elderMinimumContrast,
-                    "紙面日記卡讚數（\(stateName)）渲染後對 print-paper（\(scheme)）只有 "
+                    "喜歡人數（自己\(liked ? "已" : "未")喜歡）渲染後對卡面（\(scheme)）只有 "
                         + "\(String(format: "%.2f", ratio)):1，低於長輩硬約束 4.5:1"
                 )
             }
@@ -152,24 +62,16 @@ final class InteractionRowContrastTests: XCTestCase {
     private static let renderScale: CGFloat = 3
     private static let rowWidth: CGFloat = 390
 
-    /// `Count Zone` 在標準字級下的水平範圍：`Like Toggle` 固定寬 118（`InteractionRow.likeToggleSize`）
-    /// ＋`AppSpacing.tight`，熱區外框 48 寬（`minWidth: 48`）。左右各內縮 2pt，避開相鄰元件的反鋸齒邊。
-    private static var countZoneXRange: ClosedRange<CGFloat> {
-        let start = 118 + AppSpacing.tight
-        return (start + 2)...(start + 46)
-    }
+    /// 摘要列在最上面、高 48，字從 `cardPadding` 開始；取左邊 120pt 就涵蓋「3 位家人喜歡」。
+    private static let summaryArea = CGSize(width: 120, height: 46)
 
-    private func renderedCountZoneContrast(
-        kind: FeedKind, onPaper: Bool, state: ReactionState, background: Color, scheme: ColorScheme
-    ) throws -> Double {
+    private func renderedSummaryContrast(state: ReactionState, scheme: ColorScheme) throws -> Double {
         let store = TimelineStore.preview()
         let refId = UUID()
-        store.seedReactionState(state, forKey: TimelineEntry.id(kind: kind, refId: refId))
-        let content = InteractionRow(
-            kind: kind, refId: refId, timelineStore: store, familyStore: .preview(), onPaper: onPaper
-        )
+        store.seedReactionState(state, forKey: TimelineEntry.id(kind: .diary, refId: refId))
+        let content = InteractionRow(kind: .diary, refId: refId, timelineStore: store, familyStore: .preview())
             .frame(width: Self.rowWidth, alignment: .leading)
-            .background(background)
+            .background(Color.lsSurface)
             .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, .large)
         let renderer = ImageRenderer(content: content)
@@ -177,13 +79,12 @@ final class InteractionRowContrastTests: XCTestCase {
         let image = try XCTUnwrap(renderer.cgImage, "ImageRenderer 沒有產出影像")
         let pixels = try SRGBPixels(image)
 
-        // 背景取左上角（`Like Toggle` 有 padding 11，此處一定是底色）。
+        // 背景取左上角，此處一定是卡面。
         let backgroundPixel = pixels.luminance(column: 1, row: 1)
-        let xRange = Self.countZoneXRange
-        let minX = Int(xRange.lowerBound * Self.renderScale)
-        let maxX = Int(xRange.upperBound * Self.renderScale)
+        let minX = Int(AppSpacing.cardPadding * Self.renderScale)
+        let maxX = Int(Self.summaryArea.width * Self.renderScale)
         var best = 1.0
-        for row in 0..<pixels.height {
+        for row in 0..<Int(Self.summaryArea.height * Self.renderScale) {
             for column in minX..<min(maxX, pixels.width) {
                 let lum = pixels.luminance(column: column, row: row)
                 let ratio = (max(lum, backgroundPixel) + 0.05) / (min(lum, backgroundPixel) + 0.05)

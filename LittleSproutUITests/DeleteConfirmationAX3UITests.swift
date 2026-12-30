@@ -22,7 +22,7 @@ final class DeleteConfirmationAX3UITests: XCTestCase {
     private static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
     private static let large = "UICTContentSizeCategoryL"
     private static let diaryBodyText =
-        "這篇日記會從時間軸移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。"
+        "這篇日記會從動態移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。"
     private static let commentBodyText = "這則留言刪除後，家人就看不到了。這個動作目前無法在 App 內復原。"
 
     func testDeleteDiaryConfirmation_ax3_bodyTextReachableAndButtonsDoNotOverlap() {

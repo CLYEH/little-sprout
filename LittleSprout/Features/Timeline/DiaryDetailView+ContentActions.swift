@@ -22,19 +22,18 @@ extension DiaryDetailView {
                 if isResolvingContentActions {
                     ProgressView()
                 } else {
-                    Image(systemName: "ellipsis.circle").appIconFrame(.medium)
+                    HStack(spacing: AppSpacing.label) {
+                        Image(systemName: "ellipsis").appIconFrame(.medium)
+                        if dynamicTypeSize.isAccessibilitySize { Text("更多").appFont(.body, weight: .semibold) }
+                    }
                 }
             }
-            // 一開始用 `.toolbar { ToolbarItem(placement: .topBarTrailing) { ... } }`＋padding
-            // 撐大內容——模擬器實測熱區只有 57×36pt，跟 `DiaryEditorView` 文件註解描述的
-            // 「padding 直接加高內容本身」現象不同：nav bar bar button item 的高度似乎被系統
-            // 夾在導覽列本身的高度內，padding 對高度不生效（對寬度有效，57pt 已經比純 icon 寬）。
-            // 改成一般內容區塊裡的按鈕（同 `FamilyMembersView.actionMenu` 既有手法）——明確
-            // `.frame(width:height:)` 而不是 padding，`tap-target-check.sh` 實測穩定 ≥44×44pt。
-            .frame(width: 48, height: 48)
+            .foregroundStyle(Color.lsAccent)
+            // 用 `.frame` 而不是 padding 撐熱區：放在一般內容裡實測穩定 ≥44×44pt。
+            .frame(minWidth: 48, minHeight: 48)
             .contentShape(Rectangle())
         }
-        .disabled(!isContentActionsReady || isResolvingContentActions)
+        .disabled(!isContentActionsReady || isResolvingContentActions || !preparingVideoIDs.isEmpty)
         .accessibilityLabel("更多操作")
     }
 
@@ -91,7 +90,8 @@ extension DiaryDetailView {
     /// 被 `disabled` 擋住（同 `DeleteConfirmationSheet.confirmTapped` 的 `guard !isSubmitting`
     /// 既有慣例，這裡用 `disabled` modifier 表達同一件事）。
     func openContentActions() {
-        guard !isResolvingContentActions, let diaryContent, let familyID = familyStore.myFamily?.id,
+        guard !isResolvingContentActions, preparingVideoIDs.isEmpty, let diaryContent,
+              let familyID = familyStore.myFamily?.id,
               let viewerUserID = familyStore.ownerUserID, let viewerRole = childrenStore.myRole else { return }
         isResolvingContentActions = true
         Task {
@@ -167,10 +167,12 @@ extension DiaryDetailView {
 
 /// `ContentActionsSheet`（05）呈現用的 item——把算好的動作列跟目標綁在一起，`.sheet(item:)`
 /// 需要 `Identifiable`。
+///
+/// 每次開啟都是新的 id：上一次的呈現若被系統丟掉，再按「⋯」才會重新開。
 struct DiaryContentActionsContext: Identifiable {
+    let id = UUID()
     let target: ContentActionTarget
     let actions: [ContentAction]
-    var id: UUID { target.id }
 }
 
 /// `BlockConfirmSheet`（05d）呈現用的 item。

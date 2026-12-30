@@ -25,7 +25,7 @@ struct DiaryDeleteConfirmationSheet: View {
     var body: some View {
         DeleteConfirmationSheet(
             headTitle: DiaryDeleteConfirmationCopy.title(forBody: diaryBody),
-            bodyText: "這篇日記會從時間軸移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。",
+            bodyText: "這篇日記會從動態移除，家人也看不到；裡面附的照片不會被刪除，之後還能在相簿看到。這個動作目前無法在 App 內復原。",
             confirmLabel: "刪除這篇日記",
             confirmAction: { try await diaryAPIClient.setDiaryDeleted(diaryID: diaryID, deleted: true) },
             onSuccess: onDeleted

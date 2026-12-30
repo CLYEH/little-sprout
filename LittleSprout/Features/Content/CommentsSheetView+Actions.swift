@@ -78,6 +78,8 @@ extension CommentsSheetView {
     /// `list_comments` 回傳裡，不需要像 `DiaryDetailView.openContentActions()` 那樣先非同步查
     /// 一次作者）。
     func rowTapped(_ comment: CommentRecord) {
+        // VoiceOver 的點擊不受 `allowsHitTesting` 限制，這裡再擋一次。
+        guard !isContentPaused else { return }
         guard let viewerUserID = familyStore.ownerUserID, let viewerRole = childrenStore.myRole else { return }
         let actions = commentRowActions(
             authorID: comment.authorID, authorDisplayName: comment.authorDisplayName,

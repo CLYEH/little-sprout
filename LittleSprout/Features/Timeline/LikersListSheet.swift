@@ -19,7 +19,7 @@ struct LikersListSheet: View {
     let refId: UUID
     let timelineStore: TimelineStore
     let familyStore: FamilyStore
-    /// 開啟當下互動列已知的計數——開場標題（「N 人按了愛心」）先用這個值，避免查詢完成前
+    /// 開啟當下互動列已知的計數——開場標題（「N 位家人喜歡」）先用這個值，避免查詢完成前
     /// 短暫顯示「0 人」；`reactors` 陣列載入完成後標題改用實際筆數（兩者理論上一致，只有
     /// 極罕見的同時按讚／收回才會有一瞬間落差，不特別處理）。
     let likeCount: Int
@@ -32,12 +32,12 @@ struct LikersListSheet: View {
     private var cacheKey: String { TimelineEntry.id(kind: kind, refId: refId) }
     private var reactors: [ReactorRow] { loadedReactors ?? pageCache?.reactors[cacheKey] ?? [] }
 
-    /// LS-216 R2（merge-review R1 minor m2）：載入失敗時不能再顯示「N 人按了愛心」（`reactors`
+    /// LS-216 R2（merge-review R1 minor m2）：載入失敗時不能再顯示「N 位家人喜歡」（`reactors`
     /// 在失敗路徑維持初始空陣列，會誤讀成「查到 0 個按讚者」，跟「根本沒查到」是完全不同的
     /// 兩件事）——失敗時標題改「無法載入名單」，計數改留給 `content` 的重試區塊。
     private var headline: String {
         guard loadError == nil else { return "無法載入名單" }
-        return "\(isLoading ? likeCount : reactors.count) 人按了愛心"
+        return "\(isLoading ? likeCount : reactors.count) 位家人喜歡"
     }
 
     var body: some View {

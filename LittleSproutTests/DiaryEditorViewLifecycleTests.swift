@@ -16,7 +16,7 @@ import XCTest
 /// ——改用 `UIHostingController` 直接 host 真正的生產 `DiaryEditorView`，用「把 view controller
 /// 從 window 上移除」模擬「畫面消失」（涵蓋取消鈕、成功發佈後 dismiss 等會讓這支畫面消失的
 /// 路徑），跟 `Support/StubDiaryAPIClient`／`StubMediaUploadService` 同一個行程內，可以直接
-/// 斷言呼叫記錄。`DiaryEditorView.init(store:childrenStore:)`（`#if DEBUG`）是這裡需要的測試
+/// 斷言呼叫記錄。`DiaryEditorView.init(store:childrenStore:familyStore:entry:)`（`#if DEBUG`）是這裡需要的測試
 /// 專用注入點（可測性，不是因為生產路徑上有哪個入口會漏接），讓測試能在 view 出現之前先跑一次
 /// `store.publish()` 佈置「已上傳但未 attach」的狀態。
 ///
@@ -74,7 +74,7 @@ final class DiaryEditorViewLifecycleTests: XCTestCase {
         let publishResult = await store.publish()
         XCTAssertFalse(publishResult, "測試前置：attachMedia 恆失敗，publish() 應該失敗但照片已經上傳成功")
 
-        presentThenDismiss(DiaryEditorView(store: store, childrenStore: .preview()))
+        presentThenDismiss(DiaryEditorView(store: store, childrenStore: .preview(), familyStore: .preview()))
         await waitUntil { !mediaService.softDeleteMediaCalls.isEmpty }
 
         XCTAssertEqual(
@@ -96,7 +96,7 @@ final class DiaryEditorViewLifecycleTests: XCTestCase {
         let publishResult = await store.publish()
         XCTAssertTrue(publishResult, "測試前置：預設 stub 不會失敗，publish() 應該成功")
 
-        presentThenDismiss(DiaryEditorView(store: store, childrenStore: .preview()))
+        presentThenDismiss(DiaryEditorView(store: store, childrenStore: .preview(), familyStore: .preview()))
         // 沒有「等到就提早結束」的正向條件可等（我們要驗證的正是「不會發生」）——固定跑滿
         // `waitUntil` 的逾時視窗，確保給了跟上面那支測試同樣充裕的時間讓（不該發生的）呼叫有
         // 機會出現，這裡故意用一個恆假的條件把整個逾時視窗耗滿。

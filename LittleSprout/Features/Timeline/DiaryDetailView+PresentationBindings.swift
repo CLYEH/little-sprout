@@ -10,7 +10,7 @@ extension DiaryDetailView {
         loadedPhotos ?? pageCache?.diaryPhotos[diaryID] ?? diaryContent?.previewPhotos ?? []
     }
 
-    /// LS-246：`.sheet(item:)` 只認 `activeSheet` 是 `.comments`／`.contentActions` 的時刻——
+    /// LS-246：`.sheet(item:)` 只認 `activeSheet` 是 `.contentActions` 的時刻——
     /// `.video` 時回傳 nil，讓 SwiftUI 把目前顯示中的 sheet（若有）收起來，改由
     /// `videoBinding`／`.fullScreenCover(item:)` 接手呈現。setter 對稱處理：外部（sheet 自己
     /// 的 dismiss 手勢）把值寫回 nil 時，若目前其實是 `.video`（不是這個 binding 呈現出來的
@@ -19,7 +19,7 @@ extension DiaryDetailView {
         Binding(
             get: {
                 switch activeSheet {
-                case .comments, .contentActions: activeSheet
+                case .contentActions: activeSheet
                 case .video, .none: nil
                 }
             },

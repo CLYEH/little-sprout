@@ -70,6 +70,9 @@ private enum FoodFirstCardSample {
         avatarURL: nil, deletedAt: nil, createdAt: Date()
     )
     static let familyID = UUID()
+    /// `paper` 那篇已按讚的日記：點進詳情看得到五張照片。
+    static let likedDiaryID = UUID()
+    static let likedDiaryPhotoIDs = (0..<5).map { _ in UUID() }
     static let diaryID = UUID()
     /// 登入者＝媽媽（owner），harness 的記錄都是她記的——詳情頁看得到「編輯這筆記錄」（R2 接縫 hook 測試用）。
     static let mom = UUID()
@@ -149,7 +152,6 @@ private enum FoodFirstCardSample {
         let day = BirthdayFormat.date(fromWireString: "2026-08-22")!
         let dayBefore = BirthdayFormat.date(fromWireString: "2026-08-21")!
         let mediaID = UUID()
-        let likedDiaryID = UUID()
         let idleDiaryID = UUID()
         store.seedReactionState(
             ReactionState(count: 2, reactedByMe: false), forKey: TimelineEntry.id(kind: .media, refId: mediaID)
@@ -168,7 +170,7 @@ private enum FoodFirstCardSample {
                 kind: .diary, refId: likedDiaryID, occurredAt: dayBefore, childIds: [child.id],
                 content: .diary(DiaryContent(
                     body: "今天在溜滑梯上玩得好開心，還交了一個新朋友，說好下次要一起帶挖沙工具來。", entryDate: dayBefore,
-                    previewPhotos: [photo(), photo(), photo()], totalPhotoCount: 5
+                    previewPhotos: likedDiaryPhotoIDs.prefix(3).map { photo($0) }, totalPhotoCount: 5
                 ))
             ),
             TimelineEntry(
@@ -242,10 +244,26 @@ private final class FoodFirstCardTimelineAPIClient: TimelineAPIClient, @unchecke
     }
 
     func fetchDiaries(ids: [UUID]) async throws -> [DiaryRow] { [] }
-    func fetchDiaryMediaLinks(diaryIds: [UUID]) async throws -> [DiaryMediaLinkRow] { [] }
+    func fetchDiaryMediaLinks(diaryIds: [UUID]) async throws -> [DiaryMediaLinkRow] {
+        guard diaryIds.contains(FoodFirstCardSample.likedDiaryID) else { return [] }
+        return FoodFirstCardSample.likedDiaryPhotoIDs.enumerated().map { index, id in
+            DiaryMediaLinkRow(diaryId: FoodFirstCardSample.likedDiaryID, mediaId: id, sortOrder: index)
+        }
+    }
     func fetchAlbums(ids: [UUID]) async throws -> [AlbumRow] { [] }
-    func fetchMedia(ids: [UUID]) async throws -> [MediaRow] { [] }
-    func signedURLs(forStoragePaths paths: [String]) async throws -> [String: URL] { [:] }
+    func fetchMedia(ids: [UUID]) async throws -> [MediaRow] {
+        FoodFirstCardSample.likedDiaryPhotoIDs.enumerated().filter { ids.contains($0.element) }.map { index, id in
+            MediaRow(
+                id: id, storagePath: "preview/paper.jpg", type: .photo, width: 4,
+                height: index.isMultiple(of: 2) ? 3 : 5, thumbPath: nil,
+                thumbWidth: nil, thumbHeight: nil, durationSeconds: nil
+            )
+        }
+    }
+    func signedURLs(forStoragePaths paths: [String]) async throws -> [String: URL] {
+        guard let url = PreviewFoodRecordDetailAPIClient.samplePhotoURL else { return [:] }
+        return Dictionary(uniqueKeysWithValues: Set(paths).map { ($0, url) })
+    }
     func reactionCounts(familyID: UUID, targetType: String, targetIDs: [UUID]) async throws -> [ReactionCountRow] { [] }
     func toggleReaction(familyID: UUID, targetType: String, targetID: UUID) async throws -> Bool { true }
     func reactors(familyID: UUID, targetType: String, targetID: UUID) async throws -> [ReactorRow] { [] }

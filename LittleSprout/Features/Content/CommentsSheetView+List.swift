@@ -48,7 +48,7 @@ extension CommentsSheetView {
         withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
     }
 
-    private var loadEarlierButton: some View {
+    var loadEarlierButton: some View {
         HStack {
             Spacer(minLength: 0)
             Group {
@@ -75,28 +75,12 @@ extension CommentsSheetView {
         }
     }
 
-    private func commentRow(_ comment: CommentRecord) -> some View {
+    func commentRow(_ comment: CommentRecord) -> some View {
         Button {
             rowTapped(comment)
         } label: {
-            HStack(alignment: .top, spacing: AppSpacing.group) {
-                ProfilePrintChip(
-                    size: avatarSize, avatarURL: familyStore.avatarDisplayURL(rawValue: comment.authorAvatarURL)
-                )
-                VStack(alignment: .leading, spacing: AppSpacing.tight) {
-                    HStack(spacing: AppSpacing.tight) {
-                        Text(comment.authorDisplayName).appFont(.note, weight: .semibold)
-                            .foregroundStyle(Color.lsTextPrimary)
-                        Text("·").appFont(.note).foregroundStyle(Color.lsTextSecondary)
-                        Text(JoinRequestTimeFormatter.format(comment.createdAt))
-                            .appFont(.note).foregroundStyle(Color.lsTextSecondary)
-                    }
-                    Text(comment.body)
-                        .appFont(.body)
-                        .foregroundStyle(Color.lsTextPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            Group {
+                if pageHeader == nil { sheetRowLabel(comment) } else { pageRowLabel(comment) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -106,5 +90,63 @@ extension CommentsSheetView {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(QAAccessibilityID.commentRow(id: comment.id.uuidString))
         .accessibilityHint("開啟這則留言的操作選項")
+    }
+
+    private func commentAvatar(_ comment: CommentRecord, size: CGFloat) -> some View {
+        ProfilePrintChip(size: size, avatarURL: familyStore.avatarDisplayURL(rawValue: comment.authorAvatarURL))
+    }
+
+    private func sheetRowLabel(_ comment: CommentRecord) -> some View {
+        HStack(alignment: .top, spacing: AppSpacing.group) {
+            commentAvatar(comment, size: avatarSize)
+            VStack(alignment: .leading, spacing: AppSpacing.tight) {
+                HStack(spacing: AppSpacing.tight) {
+                    Text(comment.authorDisplayName).appFont(.note, weight: .semibold)
+                        .foregroundStyle(Color.lsTextPrimary)
+                    Text("·").appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                    Text(JoinRequestTimeFormatter.format(comment.createdAt))
+                        .appFont(.note).foregroundStyle(Color.lsTextSecondary)
+                }
+                commentBody(comment)
+            }
+        }
+    }
+
+    /// 頁內留言（LS-712）：頭像＋泡泡；輔助使用字級頭像在上、泡泡用滿整欄。
+    private func pageRowLabel(_ comment: CommentRecord) -> some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: AppSpacing.label))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        return layout {
+            commentAvatar(comment, size: isStacked ? 64 : 44)
+            VStack(alignment: .leading, spacing: 2) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.label) { nameAndTime(comment) }
+                    VStack(alignment: .leading, spacing: 0) { nameAndTime(comment) }
+                }
+                commentBody(comment)
+            }
+            .padding(.vertical, 10)
+            .padding(.horizontal, AppSpacing.group)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.lsBackground, in: RoundedRectangle(cornerRadius: AppSpacing.radiusLarge))
+        }
+    }
+
+    @ViewBuilder
+    private func nameAndTime(_ comment: CommentRecord) -> some View {
+        Text(comment.authorDisplayName).appFont(.body, weight: .semibold).foregroundStyle(Color.lsTextPrimary)
+            .multilineTextAlignment(.leading)
+        Text(JoinRequestTimeFormatter.format(comment.createdAt)).appFont(.note)
+            .foregroundStyle(Color.lsTextSecondary)
+    }
+
+    private func commentBody(_ comment: CommentRecord) -> some View {
+        Text(comment.body)
+            .appFont(.body)
+            .foregroundStyle(Color.lsTextPrimary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

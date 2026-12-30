@@ -70,13 +70,19 @@ final class CommentAndLikerAvatarWiringTests: XCTestCase {
     /// `avatarSignedURLs` 裡是過期 URL，所有作者頭像退回佔位且 `.failure` 重試救不了。
     /// 開 sheet 要無條件重簽一次（同設定頁 `profileSummaryRowWithAvatarRefresh`）。
     ///
-    /// mutation：拿掉 `CommentsSheetView` 的 `.task { await familyStore.refreshAvatarSignedURLs() }`，
-    /// 這支測試會抓到。
+    /// 回憶詳情（整頁模式）快到期才重簽，見 `FamilyStoreProfileTests` 的 IfStale 測試。
+    ///
+    /// mutation：拿掉 `CommentsSheetView` 的重簽 task，這支測試會抓到。
     func test_commentsSheet_resignsAvatarURLsOnAppear() throws {
         let source = try sourceText(relativePath: "LittleSprout/Features/Content/CommentsSheetView.swift")
 
+        let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+
         XCTAssertTrue(
-            source.contains(".task { await familyStore.refreshAvatarSignedURLs() }"),
+            lines.joined(separator: " ").contains(
+                ".task { if pageHeader == nil { await familyStore.refreshAvatarSignedURLs() } "
+                    + "else { await familyStore.refreshAvatarSignedURLsIfStale() } }"
+            ),
             "CommentsSheetView 開 sheet 要無條件重簽 avatarSignedURLs，否則簽名 URL 過期後留言作者頭像全退回佔位"
         )
     }

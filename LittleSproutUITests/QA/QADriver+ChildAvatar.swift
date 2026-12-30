@@ -239,7 +239,7 @@ extension QADriver {
         let windowHeight = app.windows.firstMatch.frame.height
         guard windowHeight > 0 else { return nil }
         let bottomZone = windowHeight * 0.75
-        let tops = ["時間軸", "相簿", "寶貝", "設定"]
+        let tops = ["動態", "相簿", "寶貝", "設定"]
             .map { app.buttons.matching(NSPredicate(format: "label == %@", $0)).firstMatch }
             .filter { $0.exists && $0.frame.minY > bottomZone }
             .map(\.frame.minY)

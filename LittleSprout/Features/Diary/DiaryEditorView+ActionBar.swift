@@ -1,25 +1,21 @@
 import SwiftUI
 
-/// 釘底 Action Bar（`design/littlesprout.pen` `LS-21 / 12` Action Bar；`InviteFamilyView` 既有的
-/// 「hairline＋依狀態變化的主要動作」慣例，見 `InviteFamilyView+ActionBar.swift`）。12c 發佈
-/// 失敗時在按鈕上方插入 Error Row＋安心句，按鈕本身文案／icon 換成「重新發佈」；草稿內容完全
-/// 不清空（見 `DiaryComposerStore.publish()` 文件註解）。
+/// 釘底「分享給家人」。送出失敗時按鈕上方多一段說明，按鈕改「重新分享」；草稿內容不清空。
+/// iPad 左右兩欄時，同一組控制項放在右欄最下面。
 extension DiaryEditorView {
     var actionBar: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Color.lsBorder).frame(height: 1)
-            actionBarContent
-                .padding(.vertical, AppSpacing.item)
-                .padding(.horizontal, horizontalPadding)
-        }
-        .background(Color.lsSurface)
+        publishControls
+            .padding(.vertical, 11)
+            .padding(.horizontal, AppSpacing.entryPad)
+            .frame(maxWidth: FeedLayout.columnWidth)
+            .frame(maxWidth: .infinity)
+            .background(Color.lsSurface.ignoresSafeArea(edges: [.bottom, .horizontal]))
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color.lsBorder).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+            }
     }
 
-    private var horizontalPadding: CGFloat {
-        horizontalSizeClass == .regular ? AppSpacing.screenPadLarge : AppSpacing.screenPad
-    }
-
-    private var actionBarContent: some View {
+    var publishControls: some View {
         VStack(alignment: .leading, spacing: AppSpacing.label) {
             if case .failure(let error) = store.publishState {
                 errorRow(error)
@@ -27,7 +23,7 @@ extension DiaryEditorView {
                     .appFont(.note)
                     .foregroundStyle(Color.lsTextSecondary)
             }
-            publishButtonRow
+            publishButton
         }
     }
 
@@ -43,19 +39,6 @@ extension DiaryEditorView {
         }
     }
 
-    /// iPad：按鈕不撐滿寬度、靠右對齊（`b3PELj`）；iPhone：滿版寬（`mkxzU`）。
-    @ViewBuilder
-    private var publishButtonRow: some View {
-        if horizontalSizeClass == .regular {
-            HStack {
-                Spacer(minLength: 0)
-                publishButton.frame(width: 280)
-            }
-        } else {
-            publishButton
-        }
-    }
-
     private var isRetrying: Bool {
         if case .failure = store.publishState { return true }
         return false
@@ -66,14 +49,14 @@ extension DiaryEditorView {
     /// 併入 `store.isLoadingPickedItems`，讓 `PrimaryButton` 自己的 `.disabled(isLoading)`
     /// 擋下這顆按鈕（不是額外疊一層 `.disabled(...)`：那樣會被 `PrimaryButton` 內部自己的
     /// `.disabled(isLoading)`——更靠近 Button 本體、環境值以它為準——蓋掉外層的停用，見
-    /// commit 說明）。文案分開講：真的在傳的時候講「發佈中…」，只是在等照片解碼完成時講
+    /// commit 說明）。文案分開講：真的在傳的時候講「分享中…」，只是在等照片解碼完成時講
     /// 「照片載入中…」，不要讓使用者誤以為已經按到發佈。
     private var publishButton: some View {
         PrimaryButton(
-            icon: isRetrying ? "arrow.clockwise" : "paperplane.fill",
-            title: isRetrying ? "重新發佈" : "發佈日記",
+            icon: isRetrying ? "arrow.clockwise" : nil,
+            title: isRetrying ? "重新分享" : "分享給家人",
             isLoading: store.publishState.isInFlight || store.isLoadingPickedItems,
-            loadingTitle: store.isLoadingPickedItems ? "照片載入中…" : "發佈中…",
+            loadingTitle: store.isLoadingPickedItems ? "照片載入中…" : "分享中…",
             action: submit
         )
     }

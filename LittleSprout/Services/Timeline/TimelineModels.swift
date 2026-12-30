@@ -104,108 +104,6 @@ struct TimelineCursor: Equatable, Sendable {
     let refId: UUID
 }
 
-// MARK: - 逐表 wire row（`.from(...)` 直接讀，見 docs/API.md §2）
-
-/// `diaries` 表可讀欄位子集。
-struct DiaryRow: Decodable, Sendable, Equatable, Identifiable {
-    let id: UUID
-    let body: String
-    let entryDate: Date
-    let createdAt: Date
-
-    enum CodingKeys: String, CodingKey {
-        case id, body
-        case entryDate = "entry_date"
-        case createdAt = "created_at"
-    }
-
-    /// `entry_date` 是 Postgres `date`（無時區）——同 `Child.birthday` 的理由，見
-    /// `BirthdayFormat` 文件註解，這裡沿用同一支解析器（LS-126 票文 Scope 5：
-    /// `ageDescription` 沿用 `BirthdayFormat`，日期解析同一套邏輯沒有理由另開一份）。
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        body = try container.decode(String.self, forKey: .body)
-        let entryDateString = try container.decode(String.self, forKey: .entryDate)
-        guard let entryDate = BirthdayFormat.date(fromWireString: entryDateString) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .entryDate, in: container, debugDescription: "無法解析 entry_date：\(entryDateString)"
-            )
-        }
-        self.entryDate = entryDate
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-    }
-
-    init(id: UUID, body: String, entryDate: Date, createdAt: Date) {
-        self.id = id
-        self.body = body
-        self.entryDate = entryDate
-        self.createdAt = createdAt
-    }
-}
-
-/// `album_summaries`（LS-200 view）欄位子集；LS-390 多帶 `visible_media_count` 給相簿卡「N 張相片」。
-struct AlbumRow: Decodable, Sendable, Equatable, Identifiable {
-    let id: UUID
-    let title: String
-    let coverMediaId: UUID?
-    /// 預設 0 只為測試 init；解碼缺此欄仍 fail loud。
-    var visibleMediaCount: Int = 0
-
-    enum CodingKeys: String, CodingKey {
-        case id, title
-        case coverMediaId = "cover_media_id"
-        case visibleMediaCount = "visible_media_count"
-    }
-}
-
-/// `media` 表可讀欄位子集。
-struct MediaRow: Decodable, Sendable, Equatable, Identifiable {
-    let id: UUID
-    let storagePath: String
-    let type: MediaType
-    let width: Int
-    let height: Int
-    /// 縮圖三欄（LS-128，nullable，皆同為 `NULL` 或同為非 `NULL`，`media_thumb_dimensions_
-    /// consistency` CHECK 保證，見 migration `20260902101842_media_thumb_path.sql`）——
-    /// `thumbPath` 為 `NULL` 表示既有列或縮圖產生失敗，讀取端退回 `storagePath`（見
-    /// `TimelineContentAssembler.displayPath`，docs/API.md §6「簽名 URL 與 egress 防線」）。
-    let thumbPath: String?
-    let thumbWidth: Int?
-    let thumbHeight: Int?
-    /// 影片時長（整數秒，`media.duration_seconds`，LS-134）——nullable：`type == .photo`
-    /// 恆為 `NULL`；`type == .video` 時 LS-135 起由上傳端以 `AVAsset` 量測寫入，既有舊列
-    /// （LS-135 之前上傳）仍是 `NULL`，讀取端退回 `TimelineStore.loadVideoDuration` 的
-    /// client-side 查表（見 `MediaContent.needsVideoDurationLookup`）。`.select()` 不指定
-    /// 欄位＝select *，這一欄不需要額外的 grant 或 RPC 改動就會隨既有查詢一起回來（見
-    /// `20260902195055_media_duration_seconds.sql`：SELECT 是整表 grant，只有 UPDATE 才逐欄
-    /// 列舉）。
-    let durationSeconds: Int?
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case storagePath = "storage_path"
-        case type, width, height
-        case thumbPath = "thumb_path"
-        case thumbWidth = "thumb_width"
-        case thumbHeight = "thumb_height"
-        case durationSeconds = "duration_seconds"
-    }
-}
-
-/// `diary_media` 連結表一列（`diary_id`／`media_id`／`sort_order`）。
-struct DiaryMediaLinkRow: Decodable, Sendable, Equatable {
-    let diaryId: UUID
-    let mediaId: UUID
-    let sortOrder: Int
-
-    enum CodingKeys: String, CodingKey {
-        case diaryId = "diary_id"
-        case mediaId = "media_id"
-        case sortOrder = "sort_order"
-    }
-}
-
 // MARK: - 組裝後的顯示模型（`TimelineContentAssembler` 產出，供 UI 直接使用）
 
 /// 已拿到簽名 URL 的一張照片／影片——時間軸「照片卡」／日記附照／瀑布流照片牆共用。
@@ -241,6 +139,8 @@ struct MediaContent: Equatable, Sendable, Identifiable {
     /// 徽章（`VideoDurationBadge`）直接顯示這個查表值，不需要客戶端對簽名 URL 做媒體解碼
     /// （docs/API.md §6「影片時長徽章讀取策略」）。
     let durationSeconds: Int?
+    /// LS-712：只有時間軸照片卡會帶（卡片顯示誰分享的）；附照、封面不需要，維持 nil。
+    var authorID: UUID?
 
     /// 寬高比（寬／高），用於瀑布流等比縮放；優先用縮圖實際尺寸（`thumbWidth`／
     /// `thumbHeight`，LS-130：格內顯示的就是縮圖，比例該跟著縮圖走，不必等原圖尺寸），
@@ -275,6 +175,7 @@ struct DiaryContent: Equatable, Sendable {
     /// 這篇日記附照的總數（不受上面只取前 3 張影響）——「還有 N 張」＝
     /// `totalPhotoCount - previewPhotos.count`。
     let totalPhotoCount: Int
+    var authorID: UUID?
 }
 
 struct AlbumContent: Equatable, Sendable {
@@ -282,6 +183,7 @@ struct AlbumContent: Equatable, Sendable {
     /// LS-390：Caption「· N 張相片」的 N。
     let photoCount: Int
     let cover: MediaContent?
+    var authorID: UUID?
 }
 
 /// 一則時間軸項目：`get_family_timeline` 的指標欄位＋依 `kind` 組裝出的完整內容。
@@ -307,6 +209,17 @@ struct TimelineEntry: Equatable, Sendable, Identifiable {
     /// 該筆內容組裝失敗（例如批次查詢那一支剛好失敗）時為 nil——呼叫端跳過渲染這一列，
     /// 不讓整頁因單一項目失敗而整批消失（見 `TimelineContentAssembler`）。
     let content: Content?
+
+    /// LS-712：這則內容是誰分享的；帳號已刪除或舊資料沒有時為 nil。
+    var authorID: UUID? {
+        switch content {
+        case .diary(let diary): diary.authorID
+        case .album(let album): album.authorID
+        case .media(let media): media.authorID
+        case .foodFirst(let food): food.record.authorID
+        case nil: nil
+        }
+    }
 
     /// 同時涵蓋三種 kind 的複合鍵——`ref_id` 理論上跨表不會相撞，但 `kind` 一起入 id
     /// 讓「同一頁三種 kind 各查各的表」這件事在型別層面就不可能因為 UUID 巧合碰撞。

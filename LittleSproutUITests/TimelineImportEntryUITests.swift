@@ -18,17 +18,17 @@ final class TimelineImportEntryUITests: XCTestCase {
         let importButton = app.buttons[QAAccessibilityID.timelineImportPhotos]
         XCTAssertTrue(importButton.waitForExistence(timeout: 10), "Header「匯入」鈕應該可及（identifier 找到）")
         XCTAssertTrue(importButton.isHittable, "「匯入」鈕應該可觸達")
-        XCTAssertEqual(importButton.label, "匯入", "可見文字應該是「匯入」（Notes `orXbN`：Label in Name）")
+        XCTAssertEqual(importButton.label, "匯入舊照片")
     }
 
-    func testEmptyState_showsImportGuidanceCopy() {
+    func testEmptyState_showsGuidanceCopy() {
         let app = TapTargetMeasurement.launch(.timelineDefaultState)
         TapTargetMeasurement.assertScreenRendered(.timelineDefaultState, in: app)
 
-        let guidance = app.staticTexts["點上方的「匯入」把手機裡的舊照片搬進來，或點「新增回憶」寫下第一篇日記。"]
+        let guidance = app.staticTexts["從一張照片、幾句話開始，\n家人都看得到。"]
         XCTAssertTrue(
             guidance.waitForExistence(timeout: 10),
-            "空狀態文案應該依 Notes `F77gCE` 逐字抄值，「匯入」領頭（C1c：不加按鈕）"
+            "空狀態應該說明從哪裡開始（入口就是上方的卡片）"
         )
     }
 }

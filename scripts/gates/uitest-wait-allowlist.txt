@@ -15,5 +15,4 @@ LittleSproutUITests/FoodFirstCardUITests.swift          # 1 處
 LittleSproutUITests/FoodRecordDetailFlowUITests.swift   # 1 處
 LittleSproutUITests/FoodRecordDetailUITests.swift       # 8 處
 LittleSproutUITests/FoodRecordSheetUITests.swift        # 4 處
-LittleSproutUITests/PhotoCardBabyCaptionUITests.swift   # 2 處
 LittleSproutUITests/UploadQueueEntryUITests.swift       # 7 處
