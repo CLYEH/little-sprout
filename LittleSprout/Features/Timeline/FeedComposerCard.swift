@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// 動態頁最上面的卡片：加入照片、寫日記（LS-712）。輔助使用字級改成三顆上下排的按鈕，
-/// 把標題列放不下的「匯入舊照片」也收進來。
+/// 動態頁最上面的卡片：加入照片、寫日記（LS-712）。輔助使用字級改成兩顆上下排的按鈕。
 struct FeedComposerCard: View {
     let avatarURL: URL?
     let onAddPhotos: () -> Void
     let onWriteDiary: () -> Void
-    let onImport: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -16,7 +14,6 @@ struct FeedComposerCard: View {
                 VStack(spacing: 10) {
                     addPhotosButton
                     writeButton.secondaryButtonSurface()
-                    FeedImportButton(action: onImport)
                 }
                 .padding(AppSpacing.cardPadding)
             } else {
@@ -100,28 +97,9 @@ struct FeedActionIcon: View {
     }
 }
 
-/// 「匯入舊照片」文字按鈕：一般字級在標題列右邊，輔助使用字級在 composer 卡最下面。
-struct FeedImportButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: AppSpacing.label) {
-                Image(systemName: "square.and.arrow.down").appIconFrame(.medium).accessibilityHidden(true)
-                Text("匯入舊照片").appFont(.body, weight: .semibold)
-            }
-            .foregroundStyle(Color.lsAccent)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(QAAccessibilityID.timelineImportPhotos)
-    }
-}
-
 #if DEBUG
 #Preview {
-    FeedComposerCard(avatarURL: nil, onAddPhotos: {}, onWriteDiary: {}, onImport: {})
+    FeedComposerCard(avatarURL: nil, onAddPhotos: {}, onWriteDiary: {})
         .padding()
         .appBackground()
 }

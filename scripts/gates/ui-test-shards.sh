@@ -81,7 +81,6 @@ SignInMethodsUITests 75
 TapTargetGateSelfTests 27
 ForkViewSignOutUITests 26
 FamilyMembersLeaveFlowUITests 125
-TimelineImportEntryUITests 22
 CreateChildAvatarFieldUITests 15
 PasswordSignInUITests 15
 AlbumDetailAX3UITests 14

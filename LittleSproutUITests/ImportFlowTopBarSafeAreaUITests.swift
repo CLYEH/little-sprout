@@ -7,7 +7,7 @@ import XCTest
 /// 把這幾個畫面直接當根 view 掛（`.importOrganizeDefault` 等 tap-target host）或單純包一層
 /// `.fullScreenCover` 都量不到（LS-391 r1 截圖），所以這支測試照使用者路徑走：
 /// 入口鈕 → 相片庫授權（有跳就允許）→ picker 選第一張 → 完成 → 01 → 開始匯入 → 04 → 05。
-/// 違背 `TimelineImportEntryUITests` 檔頭「PHPicker 不自動化」慣例是刻意的：沒有其他通道
+/// 不沿用「PHPicker 不自動化」的慣例是刻意的：沒有其他通道
 /// 重現得出這個時序。
 ///
 /// **safe area 參照**：harness 入口鈕貼齊 safe area 頂端（`ImportBatchFlowEntryHost`），
