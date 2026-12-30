@@ -129,6 +129,7 @@ struct AuthenticatedRootView: View {
                 )
             }
         }
+        .modifier(PendingJoinRequestRefresh(familyStore: familyStore, selection: selection))
         // LS-113：建立家庭後可接、可跳過的寶貝建檔步驟（見 `FamilyStore.showsChildOnboarding`
         // 文件註解）。`CreateChildView` 呼叫環境 `dismiss()` 時，這裡的 `set` 分支會呼叫
         // `dismissChildOnboarding()` 把旗標寫回 false——不是直接綁 `private(set)` 屬性
@@ -240,7 +241,9 @@ private struct SectionTabView: View {
                     // merge-review R2 M1 修法：見上方型別文件註解——掛在根內容上，push 之後
                     // 自然消失，不影響 `DiaryEditorView`／`DiaryDetailView` 自己的釘底 Action Bar。
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        SectionTabBar(selection: $selection)
+                        SectionTabBar(
+                            selection: $selection, pendingJoinCount: familyStore.pendingJoinRequests.count
+                        )
                     }
                 }
                 .tabItem { Label(section.title, systemImage: section.systemImage) }
@@ -273,6 +276,8 @@ private struct SectionSplitView: View {
         NavigationSplitView {
             List(AppSection.allCases, selection: sidebarSelection) { section in
                 Label(section.title, systemImage: section.systemImage)
+                    .badge(section == .settings ? familyStore.pendingJoinRequests.count : 0)
+                    .badgeProminence(.increased)
             }
             .navigationTitle("Sprout\u{00A0}Day")
         } detail: {

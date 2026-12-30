@@ -11,6 +11,8 @@ import SwiftUI
 /// 長按的 large content viewer 補足。
 struct SectionTabBar: View {
     @Binding var selection: AppSection
+    /// LS-727：等待核准加入的家人數，顯示在「設定」圖示右上角。
+    var pendingJoinCount: Int = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var isAX3: Bool { dynamicTypeSize >= .accessibility3 }
@@ -33,6 +35,8 @@ struct SectionTabBar: View {
     private func tabCell(_ section: AppSection) -> some View {
         let isSelected = section == selection
         let color = isSelected ? Color.lsAccent : Color.lsTextSecondary
+        let pendingCount = section == .settings ? pendingJoinCount : 0
+        let pendingText = FamilyStore.pendingJoinRequestsSummary(count: pendingCount)
         return Button {
             selection = section
         } label: {
@@ -40,6 +44,12 @@ struct SectionTabBar: View {
                 Image(systemName: section.systemImage)
                     .font(.system(size: iconSize(selected: isSelected)))
                     .frame(height: isAX3 ? 32 : 26)
+                    // 圓標左緣壓在圖示右上角、往外長，不擠動圖示也不影響列高。
+                    .overlay(alignment: .topTrailing) {
+                        CountBadge(count: pendingCount, size: isAX3 ? .large : .regular)
+                            .alignmentGuide(.trailing) { $0[.leading] + 8 }
+                            .alignmentGuide(.top) { $0[.top] + 4 }
+                    }
                 Text(section.title)
                     .appFont(.body, weight: isSelected ? .bold : .regular)
                     .lineLimit(1)
@@ -61,9 +71,10 @@ struct SectionTabBar: View {
                 // `SectionTabBarPushRegressionTests` 用 SF Symbol 名辨認本列的 cell（不與系統返回鈕撞名）。
                 .accessibilityIdentifier(section.systemImage)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityValue(pendingText ?? "")
         }
         .accessibilityShowsLargeContentViewer {
-            Label(section.title, systemImage: section.systemImage)
+            Label(pendingText.map { "\(section.title)，\($0)" } ?? section.title, systemImage: section.systemImage)
         }
     }
 
@@ -84,7 +95,7 @@ struct SectionTabBar: View {
 #Preview("AX3") {
     VStack {
         Spacer()
-        SectionTabBar(selection: .constant(.children))
+        SectionTabBar(selection: .constant(.children), pendingJoinCount: 2)
     }
     .background(Color.lsBackground)
     .dynamicTypeSize(.accessibility3)

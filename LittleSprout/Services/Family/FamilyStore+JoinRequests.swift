@@ -64,15 +64,47 @@ extension FamilyStore {
     /// Owner 審核清單：查詢自己是 owner 的所有家庭目前待審的申請。
     @discardableResult
     func refreshPendingJoinRequests() async -> [PendingJoinRequest] {
-        guard !listJoinRequestsState.isSubmitting else { return pendingJoinRequests }
+        guard !listJoinRequestsState.isSubmitting else {
+            needsPendingJoinRequestsRequery = true
+            return pendingJoinRequests
+        }
         listJoinRequestsState = .submitting
+        let generation = pendingJoinRequestsGeneration
         do {
-            pendingJoinRequests = try await apiClient.listJoinRequests()
+            let fetched = try await apiClient.listJoinRequests()
+            guard generation == pendingJoinRequestsGeneration else { return pendingJoinRequests }
+            pendingJoinRequests = fetched.filter { !resolvedJoinRequestIDs.contains($0.requestID) }
             listJoinRequestsState = .success
         } catch {
+            guard generation == pendingJoinRequestsGeneration else { return pendingJoinRequests }
             listJoinRequestsState = .failure(AppError.map(error))
         }
+        if needsPendingJoinRequestsRequery {
+            needsPendingJoinRequestsRequery = false
+            return await refreshPendingJoinRequests()
+        }
         return pendingJoinRequests
+    }
+
+    /// 待審提示的文字（設定頁「邀請家人」列副標、分頁列的 VoiceOver 值）；沒有待審就是 nil。
+    var pendingJoinRequestsSummary: String? {
+        Self.pendingJoinRequestsSummary(count: pendingJoinRequests.count)
+    }
+
+    nonisolated static func pendingJoinRequestsSummary(count: Int) -> String? {
+        count > 0 ? "\(count) 位家人等你核准" : nil
+    }
+
+    /// 換使用者、登出或離開家庭時清掉待審清單；進行中的查詢結果也作廢。
+    func clearPendingJoinRequests() {
+        pendingJoinRequestsGeneration += 1
+        needsPendingJoinRequestsRequery = false
+        needsMembersRequery = false
+        listJoinRequestsState = .idle
+        pendingJoinRequests = []
+        joinRequestActionError = nil
+        processingJoinRequestIDs = []
+        resolvedJoinRequestIDs = []
     }
 
     /// 這筆申請目前是否有核准／拒絕動作正在進行中——每筆申請各自的旗標，核准 A 不擋拒絕 B
@@ -82,12 +114,20 @@ extension FamilyStore {
         processingJoinRequestIDs.contains(requestID)
     }
 
-    /// 核准一筆待審申請；成功就把它從本地清單移除（不必整份重查一次）。
+    /// 核准一筆待審申請；成功就把它從本地清單移除（不必整份重查一次），並重查成員清單——設定頁的
+    /// 人數和動態卡片的作者都讀它，不重查的話新家人會顯示成沒有名字的「家人」。
     @discardableResult
     func approveJoinRequest(_ requestID: UUID) async -> Bool {
-        await performJoinRequestAction(requestID) { [apiClient] in
+        let approved = await performJoinRequestAction(requestID) { [apiClient] in
             try await apiClient.approveJoin(requestID: requestID)
         }
+        guard approved else { return false }
+        if membersState.isSubmitting {
+            needsMembersRequery = true
+        } else {
+            await refreshMembers()
+        }
+        return true
     }
 
     /// 拒絕一筆待審申請；成功就把它從本地清單移除。
@@ -108,10 +148,7 @@ extension FamilyStore {
         requestJoinState = .idle
         myJoinRequest = nil
         withdrawJoinState = .idle
-        listJoinRequestsState = .idle
-        pendingJoinRequests = []
-        joinRequestActionError = nil
-        processingJoinRequestIDs = []
+        clearPendingJoinRequests()
     }
 
     /// 核准／拒絕共用的骨架：per-request-id 旗標擋同一筆的重複點擊、成功後從本地清單移除、
@@ -119,14 +156,23 @@ extension FamilyStore {
     /// 哪支 RPC 不同，這裡收斂成一支私有函式避免重複。
     private func performJoinRequestAction(_ requestID: UUID, action: @escaping () async throws -> Void) async -> Bool {
         guard !isProcessingJoinRequest(requestID) else { return false }
+        joinRequestActionError = nil
+        let generation = pendingJoinRequestsGeneration
         processingJoinRequestIDs.insert(requestID)
         defer { processingJoinRequestIDs.remove(requestID) }
         do {
             try await action()
+            resolvedJoinRequestIDs.insert(requestID)
             pendingJoinRequests.removeAll { $0.requestID == requestID }
             return true
         } catch {
-            joinRequestActionError = AppError.map(error)
+            guard generation == pendingJoinRequestsGeneration else { return false }
+            let appError = AppError.map(error)
+            joinRequestActionError = appError
+            // 別台裝置已處理或申請人已撤回：這一列已經沒有意義，立刻重查讓它和提示一起消掉。
+            if case .rejected(_, let code) = appError, code == LSErrorCode.requestNotFoundOrProcessed.rawValue {
+                await refreshPendingJoinRequests()
+            }
             return false
         }
     }

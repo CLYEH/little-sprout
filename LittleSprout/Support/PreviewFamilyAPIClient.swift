@@ -52,7 +52,17 @@ private final class PreviewFamilyAPIClient: FamilyAPIClient, @unchecked Sendable
 
     func withdrawJoin(requestID: UUID) async throws {}
 
-    func listJoinRequests() async throws -> [PendingJoinRequest] { [] }
+    /// `-LSPendingJoinRequests 2`：UITest 看「有家人等待核准」的提示（LS-727）。每次都回同一批 id，同真後端。
+    func listJoinRequests() async throws -> [PendingJoinRequest] {
+        let names = ["阿公", "外婆", "小阿姨"]
+        return (0..<UserDefaults.standard.integer(forKey: "LSPendingJoinRequests")).map { index in
+            PendingJoinRequest(
+                requestID: UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 7, UInt8(index))),
+                familyID: UUID(), applicantID: UUID(), displayName: names[index % names.count], avatarURL: nil,
+                role: .viewer, createdAt: Date(timeIntervalSinceNow: -3600)
+            )
+        }
+    }
 
     func myJoinRequest() async throws -> MyJoinRequest? { nil }
 

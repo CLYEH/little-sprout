@@ -1,17 +1,14 @@
 import SwiftUI
 
 /// LS-108 Owner 審核清單：`list_join_requests`（display_name／avatar 二欄）＋核准／拒絕。版式
-/// 依 `design/littlesprout.pen` frame `NRLL3`（07b）的「Sec 待核准」段落，只在 `.generated`
-/// 態、且有待審申請時出現（見 `InviteFamilyView.body` 呼叫處：pending 申請只可能掛在一支仍然
-/// 有效的邀請碼下，`.empty` 狀態下不會有殘留待審申請，見該處註解）。
+/// 依 `design/littlesprout.pen` frame `NRLL3`（07b）的「Sec 待核准」段落，有待審申請就
+/// 出現、與邀請碼狀態無關（LS-727：碼過期或名額用完後，已送出的申請仍在等，也仍可核准）。
 ///
 /// 拆成獨立檔案：`InviteFamilyView.swift` 已經逼近 SwiftLint `file_length` 上限（同其餘
 /// `InviteFamilyView+*`／`FamilyStore+*` 拆檔理由）。
 ///
-/// 通知進場點（票文 Scope 第 4 點「通知進場點沿用既有推播骨架」）：目前 repo 沒有任何推播
-/// UI（LS-22 Edge Function 只做資料層彙總，見 docs/API.md §3 `notification_events`），本票不做
-/// ——owner 只能靠自己開這個畫面看到新申請，沒有推播提示，見 handoff 未完成欄（記入待辦池，
-/// 需要時再另開一張新票）。
+/// 進場點：新申請沒有推播，owner 靠「設定」分頁與「邀請家人」列上的人數提示走到這裡（LS-727，見
+/// `PendingJoinRequestRefresh`）。
 extension InviteFamilyView {
     @ViewBuilder
     var pendingApprovalsSection: some View {

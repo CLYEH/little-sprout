@@ -106,6 +106,13 @@ extension SettingsView {
                 .appFont(.body, weight: style.fontWeight)
                 .foregroundStyle(isSelected ? Color.lsPrintInk : Color.lsTextPrimary)
             Spacer(minLength: 0)
+            // LS-727：「邀請家人」在「家庭」區裡，預設選取是「個人」，不在這裡標出來就看不到。
+            if section == .family {
+                CountBadge(
+                    count: familyStore.pendingJoinRequests.count, size: .large,
+                    accessibilityText: familyStore.pendingJoinRequestsSummary
+                )
+            }
         }
         .padding(.vertical, AppSpacing.group)
         .padding(.horizontal, AppSpacing.item)
