@@ -17,7 +17,7 @@ a:focus-visible,.btn:focus-visible{outline:3px solid currentColor;outline-offset
 .band{padding:clamp(64px,8vw,120px) var(--gut)}
 .in{max-width:1240px;margin:0 auto}
 .txt{display:grid;gap:18px;max-width:34em}
-.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:10px 26px;border-radius:14px;background:var(--btn);color:var(--btn-ink);font-weight:600;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:10px 26px;border-radius:14px;background:var(--btn);color:var(--btn-ink);font-size:min(1em,9.5vw);font-weight:600;text-decoration:none}
 .top{background:var(--pink);padding:14px var(--gut);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px}
 .wmark{display:block;margin-left:-8px}
 .wmark img{width:132px;height:auto}

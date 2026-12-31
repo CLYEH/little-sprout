@@ -15,6 +15,8 @@
 <link rel="apple-touch-icon" href="/assets/icon.png">
 <style>
 /*BRAND*/
+/* 標題的斷行寫在內文裡，字級保證每一行放得下。 */
+h1,h2{white-space:nowrap}
 .hero{background:var(--pink);position:relative;display:grid;padding-bottom:0}
 .hero .say{padding:12px var(--gut) 32px;display:grid;gap:18px;justify-items:start}
 .hero h1{font-size:min(3.6rem,17vw)}
@@ -50,9 +52,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .grow .in{display:grid;gap:36px}
 .wall{container-type:inline-size;--gap:8px}
 .kids{--k:calc((100cqw - 3*var(--gap))/279/.46);display:flex;gap:var(--gap);align-items:flex-end;list-style:none;padding:0;margin:0;background:repeating-linear-gradient(to top,transparent 0 calc(var(--k)*10 - 1px),var(--rule) calc(var(--k)*10 - 1px) calc(var(--k)*10))}
-.kids li{background:var(--green);flex:var(--cm) 1 0;margin:0;text-align:center;font-size:min(1.05rem,4.1cqw);line-height:1.35}
+.kids li{background:var(--green);flex:var(--cm) 1 0;margin:0;text-align:center;font-size:max(13px,min(1.05rem,4.1cqw));line-height:1.35}
 .kids b{display:block;font-family:var(--round);font-weight:400;font-size:1.5em;line-height:1.25;white-space:nowrap}
-.kids small{font-size:.6em}
+.kids small{font-size:.67em}
 .kids img{width:100%;height:calc(var(--k)*var(--cm));object-fit:cover;border-radius:14px 14px 0 0;margin-top:8px}
 
 .read .in{display:grid;gap:32px}
@@ -79,7 +81,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 
 .home{background:var(--rose);color:#fff}
 .home a{color:#fff}
-.home h2 span{display:inline-block}
+.home h2{white-space:normal}
+.home h2 span{display:inline-block;white-space:nowrap}
 .steps p{font-size:1.15rem}
 .steps{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:28px;counter-reset:s}
 .steps li{margin:0;display:grid;gap:14px;align-content:start;grid-template-rows:auto 1fr}
@@ -99,9 +102,10 @@ footer .in{border-top:1px solid #8a647066}
 .end .get{display:grid;gap:14px;align-content:center;justify-items:start}
 
 @media(min-width:900px){
+  h2{font-size:min(2.5rem,3.9vw,48px)}
   .hero{grid-template-columns:minmax(0,43fr) minmax(0,57fr);min-height:min(88vh,820px)}
-  .hero .say{padding:40px 150px 72px max(var(--gut),calc(50vw - 620px));align-content:center}
-  .hero h1{font-size:min(4.6rem,5.4vw)}
+  .hero .say{padding:40px 150px 72px max(var(--gut),min(18vw,calc(50vw - 620px)));align-content:center}
+  .hero h1{font-size:min(4.6rem,5.4vw,80px)}
   .shot>img{position:absolute;inset:0;height:100%;border-radius:0;object-position:60% 30%}
   .shot .phone{position:absolute;left:-116px;bottom:-56px;margin:0;font-size:clamp(12.5px,1.05vw,15px)}
   .grow{padding-top:150px}
@@ -179,7 +183,7 @@ footer .in{border-top:1px solid #8a647066}
       <p>App 會跟著手機的文字大小走。字變大時，按鈕會自己換位置，不會擠在一起，也不會被切掉。</p>
       <p>主要按鈕都寫著字，看得到就知道怎麼按。</p>
     </div>
-    <div class="demo">
+    <div class="demo" role="radiogroup" aria-label="文字大小示範">
       <input type="radio" name="size" id="s1"><input type="radio" name="size" id="s2" checked><input type="radio" name="size" id="s3">
       <div class="pick"><label for="s1">標準</label><label for="s2">大</label><label for="s3">特大</label></div>
       <div class="post">
@@ -197,7 +201,7 @@ footer .in{border-top:1px solid #8a647066}
   <div class="in">
     <div class="txt">
       <h2>第一次吃橘子，<br>也值得記一筆</h2>
-      <p>嚐了什麼、喜不喜歡，記進飲食小記。274 種食物都有自己的插畫，吃過的會一格一格收進寶寶的圖鑑。</p>
+      <p>嚐了什麼、喜不喜歡，都能記下來。274 種食物都有自己的插畫，吃過的會一格一格收進寶寶的飲食圖鑑。</p>
     </div>
     <div class="plate" aria-hidden="true"><!--FOOD--></div>
   </div>
@@ -225,7 +229,7 @@ footer .in{border-top:1px solid #8a647066}
     <img class="wm" src="/assets/wordmark-large.png" width="960" height="249" loading="lazy" alt="萌芽日記">
     <div class="get">
       <!--GET-->
-      <p>收到家人的邀請了？直接點訊息裡的邀請連結就能加入。</p>
+      <p>收到家人的邀請了？點訊息裡的邀請連結，照著說明安裝和送出申請。</p>
     </div>
   </div>
 </section>
