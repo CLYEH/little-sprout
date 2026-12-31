@@ -1,0 +1,29 @@
+/* 首頁、找不到頁面與法務頁共用的品牌樣式（柔粉）。邀請頁自帶樣式。 */
+@font-face{font-family:"Sprout Title";src:url(/assets/title.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light dark;--round:"Sprout Title",-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--gut:max(20px,5vw);--bg:#faf3f5;--surface:#fff;--soft:#f6dde2;--pink:#f3c8d4;--green:#e6f0e9;--cream:#fff1c2;--rose:#8e2447;--accent:#8e2447;--ink:#362b2f;--picked:#fff;--btn:#8e2447;--btn-ink:#fff;--line-soft:#e7d7de;--rule:#a9c4b1}
+@media(prefers-color-scheme:dark){:root{--bg:#191215;--surface:#261d21;--soft:#3d2a32;--pink:#4b2833;--green:#1f2e26;--cream:#3a301a;--rose:#6a1a35;--accent:#f3c8d4;--ink:#f7ecef;--picked:#6a4451;--btn:#f3c8d4;--btn-ink:#8e2447;--line-soft:#43343a;--rule:#3f5a49}.wmark img,.wm{filter:invert(1)}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* iPhone、iPad 跟著系統的「較大文字」放大；Mac 的這個字級只有 13px，所以不套。 */
+@supports(font:-apple-system-body){@media(pointer:coarse){html{font:-apple-system-body}}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:1.06rem;line-height:1.7;overflow-wrap:anywhere;overflow-x:clip}
+h1,h2{font-family:var(--round);font-weight:400;line-height:1.22;margin:0;letter-spacing:.01em}
+h2{font-size:min(2.5rem,12vw)}
+p{margin:0}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--accent)}
+a:focus-visible,.btn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.band{padding:clamp(64px,8vw,120px) var(--gut)}
+.in{max-width:1240px;margin:0 auto}
+.txt{display:grid;gap:18px;max-width:34em}
+.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:10px 26px;border-radius:14px;background:var(--btn);color:var(--btn-ink);font-size:min(1em,9.5vw);font-weight:600;text-decoration:none}
+.top{background:var(--pink);padding:14px var(--gut);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px}
+.wmark{display:block;margin-left:-8px}
+.wmark img{width:132px;height:auto}
+.top nav{display:none}
+footer{background:var(--pink);padding:0 var(--gut) 40px}
+footer .in{padding-top:18px;display:flex;flex-wrap:wrap;gap:0 24px;align-items:center}
+footer a,.top nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)}
+footer p{flex-basis:100%;margin-top:8px}
+@media(min-width:900px){.top{position:relative;z-index:1}.top nav{display:flex;gap:28px}.top nav a{text-decoration:none}.top nav a:hover{text-decoration:underline}}
