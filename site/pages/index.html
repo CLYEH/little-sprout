@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>萌芽日記 Sprout Day｜給家人的私密相簿和日記</title>
+<meta name="description" content="爸媽記下寶寶的一天，家人在自己的手機上就看得到。只有受邀的家人能看，沒有廣告。">
+<meta property="og:title" content="萌芽日記 Sprout Day">
+<meta property="og:description" content="給家人的私密相簿和日記，一起看寶寶長大。">
+<meta property="og:image" content="https://sproutday.app/assets/share.jpg">
+<meta property="og:url" content="https://sproutday.app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/assets/icon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<style>
+/*BRAND*/
+.hero{background:var(--pink);position:relative;display:grid;padding-bottom:0}
+.hero .say{padding:12px var(--gut) 32px;display:grid;gap:18px;justify-items:start}
+.hero h1{font-size:min(3.6rem,17vw)}
+.hero .say p{max-width:26em}
+.shot{position:relative}
+.shot>img{width:100%;height:min(100vw,620px);object-fit:cover;object-position:46% 30%}
+.shot .phone{margin:-88px auto -72px}
+
+/* 手機畫面：em 為單位，整支一起縮放。內容是示意，不跟系統字級。 */
+.phone{font-size:14px;width:20.5em;background:#faf3f5;color:#362b2f;border-radius:3em;border:.6em solid #2b2024;box-shadow:0 1.4em 3em #5a1a3038;overflow:hidden;position:relative;line-height:1.45}
+.phone .bar{display:flex;justify-content:space-between;padding:.9em 1.8em .3em;font-size:.8em;font-weight:600}
+.phone b.t{display:block;font-size:1.3em;padding:.5em .8em .55em}
+.phone .new{margin:0 .7em .7em;padding:.7em;background:#fff;border-radius:1em;display:flex;align-items:center;gap:.6em;color:#715c65}
+.phone .new i{margin-left:auto;font-style:normal;font-weight:600;color:#8e2447;background:#f3c8d4;border:1px solid #8a6470;border-radius:.7em;padding:.35em .7em}
+.phone .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #e7d7de;text-align:center;padding:.6em 0 1.3em;color:#715c65;font-size:.9em}
+.phone .tabs :first-child{color:#8e2447;font-weight:700}
+.phone svg{display:block;width:1.6em;height:1.6em;margin:0 auto .1em}
+.post{background:#fff;color:#362b2f;border-radius:1em;overflow:hidden}
+.phone .post{margin:0 .7em;border-radius:1em 1em 0 0}
+.who{display:flex;gap:.6em;align-items:center;padding:.75em .75em .5em}
+.face{width:2.6em;height:2.6em;border-radius:50%;flex:none}
+.who span{display:block;color:#715c65;font-size:.9em}
+.post>p{padding:0 .75em .7em}
+.post>img{width:100%;aspect-ratio:1.45;object-fit:cover}
+.post .n{padding:.6em .75em;color:#715c65;border-bottom:1px solid #e7d7de}
+.act{display:flex;flex-wrap:wrap;color:#8e2447;font-weight:600}
+.act span{flex:1 1 7em;display:flex;align-items:center;justify-content:center;gap:.4em;padding:.7em 0}
+.act svg,.lock svg{width:1.3em;height:1.3em;margin:0;flex:none}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 身高牆：照片高度照實際公分數等比例，--k 是一公分的長度。 */
+.grow{background:var(--green);padding-top:136px;padding-bottom:0}
+.grow .in{display:grid;gap:36px}
+.wall{container-type:inline-size;--gap:8px}
+.kids{--k:calc((100cqw - 3*var(--gap))/279/.46);display:flex;gap:var(--gap);align-items:flex-end;list-style:none;padding:0;margin:0;background:repeating-linear-gradient(to top,transparent 0 calc(var(--k)*10 - 1px),var(--rule) calc(var(--k)*10 - 1px) calc(var(--k)*10))}
+.kids li{background:var(--green);flex:var(--cm) 1 0;margin:0;text-align:center;font-size:min(1.05rem,4.1cqw);line-height:1.35}
+.kids b{display:block;font-family:var(--round);font-weight:400;font-size:1.5em;line-height:1.25;white-space:nowrap}
+.kids small{font-size:.6em}
+.kids img{width:100%;height:calc(var(--k)*var(--cm));object-fit:cover;border-radius:14px 14px 0 0;margin-top:8px}
+
+.read .in{display:grid;gap:32px}
+.demo{display:grid;gap:14px;align-content:start}
+.demo>input{position:absolute;opacity:0;pointer-events:none}
+.pick{display:flex;background:var(--soft);border-radius:999px;padding:4px}
+.pick label{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;cursor:pointer;color:var(--ink);font-size:min(1em,10vw)}
+#s1:checked~.pick [for=s1],#s2:checked~.pick [for=s2],#s3:checked~.pick [for=s3]{background:var(--picked);color:var(--accent);font-weight:700;box-shadow:0 1px 4px #5a1a3026}
+#s1:focus-visible~.pick [for=s1],#s2:focus-visible~.pick [for=s2],#s3:focus-visible~.pick [for=s3]{outline:3px solid var(--accent);outline-offset:2px}
+.demo .post{border:1px solid var(--line-soft);font-size:17px;line-height:1.5}
+#s2:checked~.post{font-size:24px}
+#s3:checked~.post{font-size:34px;line-height:1.35}
+#s3:checked~.post :is(.who,.say2){flex-wrap:wrap}
+#s3:checked~.post .say2 p{flex:1 1 100%}
+#s3:checked~.post .act{display:block;padding:0 .75em}
+#s3:checked~.post .act span{justify-content:flex-start;padding:.4em 0}
+.say2{display:flex;gap:.6em;padding:.2em .75em .9em}
+.say2 p{background:#faf3f5;border-radius:.9em;padding:.55em .75em}
+
+.food{background:var(--cream);overflow:hidden}
+.food .in{display:grid;gap:28px}
+.plate{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -12px -8vw}
+.plate img{width:118%;max-width:none;margin:-4% -9%}
+
+.home{background:var(--rose);color:#fff}
+.home a{color:#fff}
+.home h2 span{display:inline-block}
+.steps p{font-size:1.15rem}
+.steps{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:28px;counter-reset:s}
+.steps li{margin:0;display:grid;gap:14px;align-content:start;grid-template-rows:auto 1fr}
+.steps .ui{background:#fff;color:#362b2f;border-radius:18px;padding:18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.ui .face{width:52px;height:52px}
+.ui img.app{width:52px;height:52px;border-radius:12px}
+.ui>div{flex:1 1 7em}
+.ui small{display:block;font-size:1rem;color:#715c65}
+.ui em{font-style:normal;font-weight:600;color:#8e2447;background:#f3c8d4;border:1px solid #8a6470;border-radius:12px;padding:8px 18px}
+.facts{margin:40px 0 0;padding:24px 0 0;border-top:1px solid #ffffff59;display:grid;gap:10px}
+
+.end{background:var(--pink);padding:0}
+.end>img{width:100%;height:min(66vw,600px);object-fit:cover;object-position:50% 40%}
+footer .in{border-top:1px solid #8a647066}
+.end .in{max-width:calc(1240px + 2*var(--gut));display:grid;gap:28px;padding:40px var(--gut) 56px}
+.end .wm{width:min(480px,100%)}
+.end .get{display:grid;gap:14px;align-content:center;justify-items:start}
+
+@media(min-width:900px){
+  .hero{grid-template-columns:minmax(0,43fr) minmax(0,57fr);min-height:min(88vh,820px)}
+  .hero .say{padding:40px 150px 72px max(var(--gut),calc(50vw - 620px));align-content:center}
+  .hero h1{font-size:min(4.6rem,5.4vw)}
+  .shot>img{position:absolute;inset:0;height:100%;border-radius:0;object-position:60% 30%}
+  .shot .phone{position:absolute;left:-116px;bottom:-56px;margin:0;font-size:clamp(12.5px,1.05vw,15px)}
+  .grow{padding-top:150px}
+  .grow .in{grid-template-columns:minmax(0,4fr) minmax(0,8fr);align-items:center}
+  .wall{--gap:16px}
+  .kids{--k:calc((100cqw - 3*var(--gap))/279/.52)}
+  .read .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:80px;align-items:center}
+  .demo{min-height:640px}
+  .food .in{grid-template-columns:minmax(0,4fr) minmax(0,8fr);align-items:center;gap:56px}
+  .plate{margin:-20px -40px -40px 0}
+  .steps{grid-template-columns:repeat(3,1fr);gap:32px}
+  .facts{grid-template-columns:repeat(3,1fr);gap:32px}
+  .end .in{grid-template-columns:1fr 1fr;align-items:center;padding-block:64px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="/" class="wmark"><img src="/assets/wordmark.png" width="380" height="181" alt="萌芽日記 Sprout Day"></a>
+  <nav aria-label="本頁">
+    <a href="#grow">成長</a><a href="#read">字級</a><a href="#home">私密</a><a href="#get">下載</a>
+  </nav>
+</header>
+<main>
+<section class="hero">
+  <div class="say">
+    <h1>一起看<br>寶寶長大</h1>
+    <p>萌芽日記是給家人的私密相簿和日記。爸媽記下今天的照片、影片和小事，阿公阿嬤在自己的手機上就看得到。</p>
+    <!--HERO-->
+  </div>
+  <div class="shot">
+    <img src="/assets/kitchen.jpg" width="1800" height="992" alt="廚房裡，阿嬤抱著笑開懷的孩子" fetchpriority="high">
+    <div class="phone" role="img" aria-label="App 畫面示意：爸爸在家庭動態分享了這張照片，三位家人按了喜歡">
+      <div class="bar"><span>9:41</span><span>5G</span></div>
+      <b class="t">家庭動態</b>
+      <div class="new"><img class="face" src="/assets/face-dad.jpg" alt="">分享今天<i>加入照片</i></div>
+      <div class="post">
+        <div class="who"><img class="face" src="/assets/face-dad.jpg" alt=""><div><b>爸爸</b><span>今天・小禾・1 歲 3 個月</span></div></div>
+        <p>阿嬤在煮飯，小禾在旁邊一直笑。</p>
+        <img src="/assets/kitchen-post.jpg" alt="">
+        <div class="n">3 位家人喜歡　2 則留言</div>
+        <div class="act"><span><svg viewBox="0 0 24 24"><use href="#heart"/></svg>喜歡</span><span><svg viewBox="0 0 24 24"><use href="#talk"/></svg>留言</span></div>
+      </div>
+      <div class="tabs">
+        <div><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>動態</div>
+        <div><svg viewBox="0 0 24 24"><path d="M8 4h12v12H8zM4 8v12h12M9 14l4-4 6 6"/></svg>相簿</div>
+        <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 11v.1M15 11v.1M9.5 14.500q2.500 2 5 0"/></svg>寶貝</div>
+        <div><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>設定</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="grow band" id="grow">
+  <div class="in">
+    <div class="txt">
+      <h2>每張照片，<br>都記得那時多大</h2>
+      <p>設定好生日，照片和日記會自己標上年紀。身高、體重也記在同一個地方，連成看得到的成長曲線。</p>
+    </div>
+    <div class="wall">
+      <ol class="kids">
+        <li style="--cm:50">剛出生<b>50<small> cm</small></b><img src="/assets/newborn.jpg" width="560" height="650" loading="lazy" alt="媽媽抱著剛出生的寶寶"></li>
+        <li style="--cm:64">4 個月<b>64<small> cm</small></b><img src="/assets/baby.jpg" width="560" height="718" loading="lazy" alt="阿嬤抱著四個月大的寶寶" style="object-position:40% 50%"></li>
+        <li style="--cm:77">1 歲 3 個月<b>77<small> cm</small></b><img src="/assets/toddler.jpg" width="500" height="680" loading="lazy" alt="一歲多的孩子笑得很開心"></li>
+        <li style="--cm:88">2 歲 3 個月<b>88<small> cm</small></b><img src="/assets/leaf.jpg" width="683" height="1024" loading="lazy" alt="兩歲多的孩子蹲在草地上看一片葉子"></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="read band" id="read">
+  <div class="in">
+    <div class="txt">
+      <h2>阿嬤的字，<br>放到最大也好讀</h2>
+      <p>App 會跟著手機的文字大小走。字變大時，按鈕會自己換位置，不會擠在一起，也不會被切掉。</p>
+      <p>主要按鈕都寫著字，看得到就知道怎麼按。</p>
+    </div>
+    <div class="demo">
+      <input type="radio" name="size" id="s1"><input type="radio" name="size" id="s2" checked><input type="radio" name="size" id="s3">
+      <div class="pick"><label for="s1">標準</label><label for="s2">大</label><label for="s3">特大</label></div>
+      <div class="post">
+        <div class="who"><img class="face" src="/assets/face-mom.jpg" alt="" loading="lazy"><div><b>媽媽</b><span>星期六・小禾・2 歲 3 個月</span></div></div>
+        <p>在公園鋪了野餐墊，小禾撿了一片葉子要送爸爸。</p>
+        <img src="/assets/picnic.jpg" width="760" height="554" loading="lazy" alt="一家三口在公園野餐">
+        <div class="act"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#heart"/></svg>喜歡</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#talk"/></svg>留言</span></div>
+        <div class="say2"><img class="face" src="/assets/face-grandma.jpg" alt="" loading="lazy"><p><b>阿嬤</b><br>下次帶她來，我也要一片。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="food band">
+  <div class="in">
+    <div class="txt">
+      <h2>第一次吃橘子，<br>也值得記一筆</h2>
+      <p>嚐了什麼、喜不喜歡，記進飲食小記。274 種食物都有自己的插畫，吃過的會一格一格收進寶寶的圖鑑。</p>
+    </div>
+    <div class="plate" aria-hidden="true"><!--FOOD--></div>
+  </div>
+</section>
+
+<section class="home band" id="home">
+  <div class="in">
+    <h2><span>家裡的事，</span><span>只給家人看</span></h2>
+    <ol class="steps">
+      <li><p>你把邀請連結傳給家人。</p><div class="ui"><img class="app" src="/assets/icon.png" alt="" loading="lazy"><div><b>林家的小日子</b><small>邀請你一起看寶寶長大</small></div></div></li>
+      <li><p>家人登入，送出加入申請。</p><div class="ui"><img class="face" src="/assets/face-grandpa.jpg" alt="" loading="lazy"><div><b>阿公</b><small>申請已送出，等家人核准</small></div></div></li>
+      <li><p>你按了核准，他才看得到。</p><div class="ui"><img class="face" src="/assets/face-grandpa.jpg" alt="" loading="lazy"><div><b>阿公想加入</b></div><em>核准</em></div></li>
+    </ol>
+    <div class="facts">
+      <p>照片和影片沒有公開網址，其他家庭看不到。</p>
+      <p>沒有廣告，也沒有追蹤。</p>
+      <p>不會拿孩子的照片訓練 AI。<a href="/legal/privacy-policy">看隱私權政策</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="end" id="get">
+  <img src="/assets/grandpa.jpg" width="1800" height="992" loading="lazy" alt="阿公低頭親著睡著的寶寶">
+  <div class="in">
+    <img class="wm" src="/assets/wordmark-large.png" width="960" height="249" loading="lazy" alt="萌芽日記">
+    <div class="get">
+      <!--GET-->
+      <p>收到家人的邀請了？直接點訊息裡的邀請連結就能加入。</p>
+    </div>
+  </div>
+</section>
+</main>
+<!--FOOTER-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></symbol><symbol id="talk" viewBox="0 0 24 24"><path d="M12 4a8 7.500 0 1 1-3.800 14.100L4 19.500l1.300-3.700A7.500 7.500 0 0 1 12 4z"/></symbol></svg>
+</body>
+</html>

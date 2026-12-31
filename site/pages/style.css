@@ -1,17 +1,14 @@
-:root{color-scheme:light dark;--bg:#faf3f5;--soft:#f6dde2;--accent:#8e2447;--ink:#362b2f;--ink2:#715c65;--border:#e7d7de}
-@media(prefers-color-scheme:dark){:root{--bg:#191215;--soft:#3d2a32;--accent:#f3c8d4;--ink:#f7ecef;--ink2:#cdb8c0;--border:#43343a}}
-*{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
-@supports(font:-apple-system-body){html{font:-apple-system-body}}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.7;overflow-wrap:anywhere}
-main{max-width:46rem;margin:0 auto;padding:24px 16px 48px}
-nav a,li>a:only-child{display:inline-flex;align-items:center;min-height:44px}
-h1{font-size:min(1.6rem,12vw);line-height:1.35}h2{font-size:1.25rem;line-height:1.4;margin-top:2rem}h3{font-size:1.1rem}
-a{color:var(--accent)}
+/* 法務頁與找不到頁面的內文排版，接在 brand.css 後面。 */
+body{display:flex;flex-direction:column;min-height:100vh}
+main{flex:1 0 auto;width:100%;max-width:calc(46rem + 2*var(--gut));margin:0 auto;padding:32px var(--gut) 72px}
+li>a:only-child{display:inline-flex;align-items:center;min-height:44px}
+main h1,main h2{font-family:inherit;font-weight:700}
+h1{font-size:min(1.8rem,12vw);line-height:1.35}h2{font-size:1.25rem;line-height:1.4;margin-top:2rem}h3{font-size:1.1rem}
+main p{margin:1rem 0}
 li{margin:.4rem 0}
 blockquote{margin:1rem 0;padding:4px 16px;background:var(--soft);border-radius:12px}
-hr{border:0;border-top:1px solid var(--border);margin:2rem 0}
+hr{border:0;border-top:1px solid var(--line-soft);margin:2rem 0}
 .table{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:30rem}
-th,td{border:1px solid var(--border);padding:.5rem .6rem;text-align:left;vertical-align:top}
+th,td{border:1px solid var(--line-soft);padding:.5rem .6rem;text-align:left;vertical-align:top}
 code{overflow-wrap:anywhere}
