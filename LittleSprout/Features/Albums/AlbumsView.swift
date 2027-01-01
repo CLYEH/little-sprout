@@ -296,7 +296,7 @@ struct AlbumsView: View {
 
     // MARK: - 載入下一頁
 
-    /// 同 `TimelineView.loadMoreTrigger`（理由見該檔文件註解，這裡不重複）。
+    /// 同 `TimelineView.loadMoreFooter`（理由見該檔文件註解，這裡不重複）。
     @ViewBuilder
     private var loadMoreTrigger: some View {
         if albumsStore.hasMorePages {
