@@ -80,7 +80,7 @@ struct LikersListSheet: View {
                 .frame(maxWidth: .infinity)
         } else if let loadError {
             // LS-216 R2（merge-review R1 minor m2）：補「重試」——同 `TimelineView
-            // .loadMoreTrigger`／`emptyOrLoadingState` 既有的「錯誤訊息＋可點重新載入」語彙，
+            // .loadMoreFooter`／`emptyOrLoadingState` 既有的「錯誤訊息＋可點重新載入」語彙，
             // label closure 加 padding＋`contentShape`（不是裸 `Button(_:action:)`），命中區
             // 才會撐大過 44pt（同檔既有的「LS-158」按鈕慣例）。
             VStack(spacing: AppSpacing.item) {

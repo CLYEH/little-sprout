@@ -296,7 +296,7 @@ struct AlbumsView: View {
 
     // MARK: - 載入下一頁
 
-    /// 同 `TimelineView.loadMoreTrigger`（理由見該檔文件註解，這裡不重複）。
+    /// 「重新載入」的點擊區同 `TimelineView.loadMoreFooter`；這裡不在 `LazyVStack` 裡，由轉圈自己載入。
     @ViewBuilder
     private var loadMoreTrigger: some View {
         if albumsStore.hasMorePages {

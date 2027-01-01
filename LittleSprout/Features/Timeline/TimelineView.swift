@@ -110,20 +110,30 @@ struct TimelineView: View {
         VStack(spacing: 0) {
             header.frame(maxWidth: FeedLayout.columnWidth)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: AppSpacing.group) {
-                    FeedComposerCard(
-                        avatarURL: familyStore.avatarDisplayURL(rawValue: familyStore.myProfile?.avatarURL),
-                        onAddPhotos: { editorEntry = .photos }, onWriteDiary: { editorEntry = .write }
-                    )
-                    if !childrenStore.activeChildren.isEmpty {
-                        ChildFilterBar(childrenStore: childrenStore, selectedChildID: $selectedChildID)
+                VStack(spacing: AppSpacing.group) {
+                    LazyVStack(alignment: .leading, spacing: AppSpacing.group) {
+                        FeedComposerCard(
+                            avatarURL: familyStore.avatarDisplayURL(rawValue: familyStore.myProfile?.avatarURL),
+                            onAddPhotos: { editorEntry = .photos }, onWriteDiary: { editorEntry = .write }
+                        )
+                        if !childrenStore.activeChildren.isEmpty {
+                            ChildFilterBar(childrenStore: childrenStore, selectedChildID: $selectedChildID)
+                        }
+                        if renderableEntries.isEmpty {
+                            emptyOrLoadingState
+                        } else {
+                            let lastID = lastCardID
+                            ForEach(renderableEntries) { entry in
+                                cardView(for: entry)
+                                    .task(id: entry.id == lastID ? pagingKey : nil) {
+                                        if entry.id == lastID { loadNextPageIfNeeded() }
+                                    }
+                            }
+                        }
                     }
-                    if renderableEntries.isEmpty {
-                        emptyOrLoadingState
-                    } else {
-                        ForEach(renderableEntries) { entry in cardView(for: entry) }
-                        loadMoreTrigger
-                    }
+                    // 不能放回 `LazyVStack` 裡：大字級快滑到底時，轉圈進場又同時開始載入，`LazyVStack`
+                    // 會一直重排停不下來，整個 app 卡死（LS-743，SwiftUI 內部行為）。
+                    if !renderableEntries.isEmpty { loadMoreFooter }
                 }
                 .padding(.horizontal, AppSpacing.group)
                 .padding(.top, AppSpacing.label)
@@ -174,8 +184,44 @@ struct TimelineView: View {
         timelineStore.entries.filter { $0.content != nil }
     }
 
+    /// 真的畫得出來的最後一張卡片，它進場時載入下一頁。寶貝資料還沒到的食物卡什麼都不畫
+    /// （見 `cardView(for:)`），掛在上面不會觸發，所以跳過。
+    private var lastCardID: String? {
+        timelineStore.entries.last { entry in
+            if case .foodFirst(let food) = entry.content {
+                return childrenStore.children.contains { $0.id == food.record.childID }
+            }
+            return entry.content != nil
+        }?.id
+    }
+
+    /// 最後一張卡片還在畫面上時，什麼情況要再試一次載入下一頁：
+    /// - 尾端換了：新的一頁可能整頁都畫不出來，最後一張卡片不會變。
+    /// - 上一次載入結束：切換寶貝時舊的載入還沒回來，當下的觸發會被擋掉。
+    /// - 又有下一頁了：剛好一整頁時捲到底才知道沒有了，重新整理會把它設回「可能還有」。
+    private struct PagingKey: Hashable {
+        let tailID: String?
+        let isLoading: Bool
+        let hasMorePages: Bool
+    }
+
+    private var pagingKey: PagingKey {
+        PagingKey(
+            tailID: timelineStore.entries.last?.id, isLoading: timelineStore.loadMoreState.isSubmitting,
+            hasMorePages: timelineStore.hasMorePages
+        )
+    }
+
+    /// 失敗後不自動重試，等使用者按「重新載入」。另開 `Task`：卡片捲出畫面或接上新的一頁時，
+    /// 卡片的 `.task` 會被取消，不能連載入一起取消。
+    private func loadNextPageIfNeeded() {
+        if case .failure = timelineStore.loadMoreState { return }
+        guard timelineStore.hasMorePages, !timelineStore.loadMoreState.isSubmitting else { return }
+        Task { await timelineStore.loadMore() }
+    }
+
     @ViewBuilder
-    private var loadMoreTrigger: some View {
+    private var loadMoreFooter: some View {
         if timelineStore.hasMorePages {
             if case .failure(let error) = timelineStore.loadMoreState {
                 VStack(spacing: AppSpacing.tight) {
@@ -208,9 +254,6 @@ struct TimelineView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, AppSpacing.item)
-                    .task {
-                        await timelineStore.loadMore()
-                    }
             }
         }
     }
@@ -237,9 +280,9 @@ extension TimelineView {
                     Text(error.userFacingMessage).appFont(.note)
                 }
                 .foregroundStyle(Color.lsTextPrimary)
-                // merge-review R2-M2：同 `loadMoreTrigger` 的「重新載入」——label closure
+                // merge-review R2-M2：同 `loadMoreFooter` 的「重新載入」——label closure
                 // 加 padding＋`contentShape`，不是裸 `Button(_:action:)`。merge-review R3
-                // r3-m1：padding token 同上方 `loadMoreTrigger` 的理由，改用
+                // r3-m1：padding token 同上方 `loadMoreFooter` 的理由，改用
                 // `AppSpacing.item`（同 `SettingsView` 登出鈕），命中區 ≈52.3pt。
                 Button {
                     Task {
