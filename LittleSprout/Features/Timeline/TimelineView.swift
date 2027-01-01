@@ -198,13 +198,18 @@ struct TimelineView: View {
     /// 最後一張卡片還在畫面上時，什麼情況要再試一次載入下一頁：
     /// - 尾端換了：新的一頁可能整頁都畫不出來，最後一張卡片不會變。
     /// - 上一次載入結束：切換寶貝時舊的載入還沒回來，當下的觸發會被擋掉。
+    /// - 又有下一頁了：剛好一整頁時捲到底才知道沒有了，重新整理會把它設回「可能還有」。
     private struct PagingKey: Hashable {
         let tailID: String?
         let isLoading: Bool
+        let hasMorePages: Bool
     }
 
     private var pagingKey: PagingKey {
-        PagingKey(tailID: timelineStore.entries.last?.id, isLoading: timelineStore.loadMoreState.isSubmitting)
+        PagingKey(
+            tailID: timelineStore.entries.last?.id, isLoading: timelineStore.loadMoreState.isSubmitting,
+            hasMorePages: timelineStore.hasMorePages
+        )
     }
 
     /// 失敗後不自動重試，等使用者按「重新載入」。另開 `Task`：卡片捲出畫面或接上新的一頁時，

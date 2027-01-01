@@ -71,6 +71,8 @@ final class TimelinePagingTests: XCTestCase {
         }
         try await show(feed)
         await scrollToBottom { feed.store.loadMoreState.isSubmitting }
+        // 沒觸發就先紅在這裡，不要卡在下一行等到 CI 逾時。
+        guard feed.store.loadMoreState.isSubmitting else { return XCTFail("捲到底應該開始載入下一頁") }
         await gate.waitForWaiters(count: 1)
 
         let familyID = try XCTUnwrap(feed.store.familyID)
@@ -81,6 +83,21 @@ final class TimelinePagingTests: XCTestCase {
         await gate.open()
         await wait { !feed.store.hasMorePages }
         XCTAssertEqual(feed.store.entries.count, TimelineStore.pageSize + 1, "舊的回來後，要替新清單補載下一頁")
+    }
+
+    /// 剛好一整頁：捲到底才知道沒有下一頁。停在底部重新整理後又可能有，最後一張卡片沒變也要再載一次。
+    func test_refreshAtBottomOfExactlyFullPage_loadsAgain() async throws {
+        let feed = Feed(pageSizes: [TimelineStore.pageSize, 0])
+        try await show(feed)
+        await scrollToBottom { !feed.store.hasMorePages }
+        XCTAssertFalse(feed.store.hasMorePages)
+        XCTAssertEqual(feed.stub.fetchPointersCalls.count, 2)
+
+        let familyID = try XCTUnwrap(feed.store.familyID)
+        await feed.store.refresh(familyID: familyID, childID: nil)
+        await wait { feed.stub.fetchPointersCalls.count == 4 && !feed.store.hasMorePages }
+        XCTAssertEqual(feed.stub.fetchPointersCalls.count, 4, "重新整理後要再確認一次有沒有下一頁，不能一直轉圈")
+        XCTAssertFalse(feed.store.hasMorePages)
     }
 
     // MARK: - 畫面
