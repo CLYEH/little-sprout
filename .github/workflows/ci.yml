@@ -456,6 +456,8 @@ jobs:
           # LS-513：晨報事實收集腳本（取代模型收集員）：假 gh＋合成 repo 驗視窗過濾／【待裁】逐字摘／CI 彙總／gh 失敗不中止
           bash scripts/ops/morning-report-facts.test.sh || rc=1
           bash scripts/ops/cleanup-merged.test.sh || rc=1
+          # LS-745：已併入的票在 Mac session 開始時自動清（假 xcrun／lsof，不碰真機）
+          bash scripts/ops/cleanup-finished.test.sh || rc=1
           bash scripts/ops/release-version.test.sh || rc=1
           # LS-235：正式站 purge-storage 排程健康度巡檢腳本自測（全 fixture 化，不連線任何真正的 Supabase 專案）
           bash scripts/ops/prod-purge-health.test.sh || rc=1

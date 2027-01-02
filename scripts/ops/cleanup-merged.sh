@@ -7,7 +7,7 @@
 # 保護分支（main/test/development）、主 checkout、呼叫端目前所在目錄或其子目錄（R2 起，見 M1）
 # 一律不碰；每個實際刪除動作前都先印出清單（dry-run 本身就是清單）。
 #
-# 用法：cleanup-merged.sh [--dry-run|--apply] [--force] [--force-unstarted] [--all] [--min-age <分鐘>] [LS-<n>] [--repo <path>]
+# 用法：cleanup-merged.sh [--dry-run|--apply] [--force] [--force-unstarted] [--all] [--local-only] [--min-age <分鐘>] [LS-<n>] [--repo <path>]
 #   --dry-run      （預設）只列出將執行的動作，不做任何變更
 #   --apply        實際執行：git worktree remove／git branch -D／git push origin --delete。
 #                  **必須**帶 LS-<n> 篩選或 --all 之一（R2 起強制，見 M4）——不帶票號的全域
@@ -22,6 +22,7 @@
 #   --all          明確表示「這次真的要不帶票號全域清理」，解除上面 --apply 的票號要求
 #   --min-age      分鐘數，預設 10：分支最後一次 commit 距現在若小於此值一律略過，不論是否已
 #                  併入——剛併入的分支很可能是 agent 準備續作下一輪的同一個 worktree（R2 M4）
+#   --local-only   只清這台機器上的東西，不刪遠端分支（(c) 段略過；cleanup-finished.py 在背景跑時用，LS-745）
 #   LS-<n>         只處理票號含這個字串的 worktree／分支／遠端分支（word-boundary 比對，
 #                  LS-8 不會誤中 LS-86）
 #   --repo <path>  任一 worktree 路徑皆可；主 checkout 由 git-common-dir 推得（同 patrol.sh）
@@ -117,7 +118,7 @@
 # 自測：scripts/ops/cleanup-merged.test.sh（合成 repo，掛 CI rules job）。規約：docs/COLLABORATION.md §2、§7。
 set -uo pipefail
 
-MODE=dry-run; FORCE=0; FORCE_UNSTARTED=0; FILTER=; REPO=; ALLOW_ALL=0; MIN_AGE=10
+MODE=dry-run; FORCE=0; FORCE_UNSTARTED=0; FILTER=; REPO=; ALLOW_ALL=0; LOCAL_ONLY=0; MIN_AGE=10
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -126,6 +127,7 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1 ;;
     --force-unstarted) FORCE_UNSTARTED=1 ;;
     --all) ALLOW_ALL=1 ;;
+    --local-only) LOCAL_ONLY=1 ;;
     --min-age)
       [ -n "${2:-}" ] || { echo "✗ cleanup-merged：--min-age 缺值" >&2; exit 2; }
       case "$2" in ''|*[!0-9]*) echo "✗ cleanup-merged：--min-age 須為整數分鐘（得到「$2」）" >&2; exit 2 ;; esac
@@ -134,7 +136,7 @@ while [ $# -gt 0 ]; do
       [ -n "${2:-}" ] || { echo "✗ cleanup-merged：--repo 缺值" >&2; exit 2; }
       REPO=$2; shift ;;
     -h|--help)
-      echo "用法：cleanup-merged.sh [--dry-run|--apply] [--force] [--force-unstarted] [--all] [--min-age <分鐘>] [LS-<n>] [--repo <path>]（說明見檔頭註解）"; exit 0 ;;
+      echo "用法：cleanup-merged.sh [--dry-run|--apply] [--force] [--force-unstarted] [--all] [--local-only] [--min-age <分鐘>] [LS-<n>] [--repo <path>]（說明見檔頭註解）"; exit 0 ;;
     LS-[0-9]*) FILTER=$1 ;;
     -*) echo "✗ cleanup-merged：未知參數 $1" >&2; exit 2 ;;
     *) echo "✗ cleanup-merged：未知參數 $1" >&2; exit 2 ;;
@@ -586,6 +588,7 @@ done < <(git -C "$ROOT" for-each-ref --format='%(refname:short)' refs/heads/ 2>/
 # （dry-run 對本 repo實跑時抓到——origin/HEAD → symref origin/main 被誤列成 "origin/origin"）。
 gh_ok=1
 command -v gh >/dev/null 2>&1 || gh_ok=0
+[ "$LOCAL_ONLY" -eq 0 ] || gh_ok=0
 # m2（merge-review R1）：原本對每條候選分支各呼叫一次 `gh pr list --head <b>`（N+1），真實 repo
 # 16 條候選、單次約 0.5s、序列跑掉 8 秒。改成一次 `gh pr list --state open` 取全部 open PR 的
 # head 分支名建表，之後全部用本機字串比對——不受單次網路抖動影響，且只需一次 API 呼叫。
@@ -623,7 +626,7 @@ while IFS= read -r fullref; do
   if act "刪除遠端分支 origin/${b}（已併入、無 open PR）" git -C "$ROOT" push origin --delete "$b"; then
     rb_removed=$((rb_removed + 1))
   fi
-done < <(git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes/origin/ 2>/dev/null)
+done < <([ "$LOCAL_ONLY" -eq 1 ] || git -C "$ROOT" for-each-ref --format='%(refname)' refs/remotes/origin/ 2>/dev/null)
 
 # ---- (e) 附屬資源（LS-176）：專屬模擬器 LS-<n>-*＋DerivedData WorkspacePath 指向該票（判定見檔頭 (e)）----
 dd_root="${LS_DERIVED_DATA_ROOT:-$HOME/Library/Developer/Xcode/DerivedData}"
