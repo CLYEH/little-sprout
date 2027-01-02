@@ -60,7 +60,7 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 
 **必要 check 的增減**：增加時先併進 `development` 並晉升到 `main`（用帶新清單的 `promote.sh`；晉升的 SHA 早於這次改動時用舊版），之後才跑 `scripts/ops/protection-apply.sh <branch>`；減少時先放寬保護再併。順序反了會卡死。
 
-**Worktree**：`.claude/worktrees/LS-<n>`；共用機器上 hook 會擋對主 checkout 的寫入，雲端 session 不擋。`git config core.hooksPath .githooks` 啟用本機 gate。併入後用 `bash scripts/ops/cleanup-merged.sh [--dry-run|--apply] LS-<n>` 清理 worktree、分支、專屬模擬器與 DerivedData。
+**Worktree**：`.claude/worktrees/LS-<n>`；共用機器上 hook 會擋對主 checkout 的寫入，雲端 session 不擋。`git config core.hooksPath .githooks` 啟用本機 gate。併入後的 worktree、本機分支、專屬模擬器、AVD 與 DerivedData 會自動清：Mac 上每次 session 開始時，hook 在背景跑 `scripts/ops/cleanup-finished.py`（`--dry-run` 可看會清什麼、哪些留著與原因）。要立刻清一張票用 `bash scripts/ops/cleanup-merged.sh --apply LS-<n>`。
 
 ## 3. 命名與訊息
 
@@ -82,7 +82,7 @@ Verdict: <merge-review|qa> <success|failure> <40 位 SHA>
 
 工具不存在的環境（例如 Linux 沒有 Xcode），push gate 會略過該段並印 ⚠；CI 仍會擋。
 
-**收尾**：票併入、驗收後關 issue，附一句結果，並清理 worktree。一批功能做完時跑一次 dead-code-sweeper；過程中有值得改的流程問題就開票，沒有就不用寫。設計 PR 併入後，在 Mac 上 `pen-open.sh <主 checkout> --kill` 讓 Pen 回到主稿。
+**收尾**：票併入、驗收後關 issue，附一句結果，並刪掉這次開發留下、之後用不到的東西。自動清理只認得名稱帶 `LS-<n>` 的 worktree、模擬器、AVD 與 DerivedData，所以建的時候要照這樣命名；其他的（截圖、暫存資料、另外下載的 runtime）自己判斷，後面常用的才留，還沒推上 GitHub 的修改不刪。一批功能做完時跑一次 dead-code-sweeper；過程中有值得改的流程問題就開票，沒有就不用寫。設計 PR 併入後，在 Mac 上 `pen-open.sh <主 checkout> --kill` 讓 Pen 回到主稿。
 
 ## 4-b. 巡檢、接手與排障
 
