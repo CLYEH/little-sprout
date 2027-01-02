@@ -69,6 +69,7 @@ ticket 28 merged; git worktree remove "$work/wt/LS-28"; git branch -qD fix/LS-28
 ticket 29 merged; echo "/sdk/emulator -avd LS-29-Pixel8 -no-window" > "$PS_OUT"; touch "$work/avd/LS-29-Pixel8.ini"
 ticket 31 merged; git worktree add -q -b fix/LS-32-inner "$work/wt/LS-31/.ignored/LS-32" main; echo wip > "$work/wt/LS-31/.ignored/LS-32/draft"  # 裡面還有別張票
 ticket 33 merged                                       # 剛 pull 下來要做第二輪
+ticket 37 merged; echo broken > "$work/wt/LS-37/.git"
 ticket 34 merged; git worktree lock "$work/wt/LS-34"
 ticket 35 merged; sed -i.bak "s/U35	Shutdown	.*/U35	Booted	$OLD/" "$SIM_DB"  # 開很久，但正在跑測試
 echo "/usr/bin/xcodebuild test -destination platform=iOS Simulator,id=U35" >> "$PS_OUT"
@@ -80,11 +81,13 @@ touch .git/worktrees/LS-33/logs/HEAD
 before=$(cat "$SIM_DB")
 
 out=$(python3 "$tool" --dry-run --repo "$work/repo" 2>&1)
-has '① dry-run 只列該清的' "$out" '會清：LS-20、LS-25、LS-28、LS-31'
+has '① dry-run 只列該清的' "$out" '會清：LS-20、LS-25、LS-28'
 has '① 剛併入 → 留' "$out" '留著 LS-21：併入不到 60 分鐘'
 has '① 有程式在 worktree 裡 → 留' "$out" '留著 LS-23：有程式正在'
 has '① 有未提交的檔 → 留' "$out" '有未提交的修改'
 has '① worktree 剛有動作 → 留' "$out" "留著 LS-33：$work/wt/LS-33 6 小時內還有動作"
+has '① 裡面還有別張票 → 留' "$out" "留著 LS-31：$work/wt/LS-31 裡面還有別的 worktree"
+has '① worktree 壞掉 → 只留那張票' "$out" '留著 LS-37：讀不到'
 has '① worktree 被鎖住 → 留' "$out" '留著 LS-34：worktree'
 has '① 正在跑 xcodebuild → 留' "$out" '留著 LS-35：模擬器 LS-35-iPhone17Pro 正在跑'
 has '① 模擬器剛開機 → 留' "$out" '留著 LS-24：模擬器'
@@ -94,6 +97,9 @@ has '① Android 模擬器執行中 → 留' "$out" '留著 LS-29：Android'
 has '① 續作分支只在遠端 → 留' "$out" '留著 LS-30：還有未併入的分支 origin/fix/LS-30-again'
 yes '① dry-run 什麼都沒動' [ "$before" = "$(cat "$SIM_DB")" ]
 
+out=$(bash "$root/scripts/ops/cleanup-merged.sh" --apply --local-only LS-31 --repo "$work/repo" 2>&1)
+has '② 手動清也不動裡面還有別張票的 worktree' "$out" '裡面還有別的 worktree'
+yes '② 裡面那張票未提交的檔還在' [ -f "$work/wt/LS-31/.ignored/LS-32/draft" ]
 out=$(CLAUDE_CODE_REMOTE=true python3 "$tool" --repo "$work/repo" 2>&1)
 yes '② 雲端不跑' [ "$before" = "$(cat "$SIM_DB")" ]
 
@@ -113,7 +119,7 @@ yes '③ 未併入的票整組留著' [ -d "$work/wt/LS-200" ] ; yes '③ LS-200
 yes '③ LS-200 DerivedData 留著' [ -d "$work/dd/LittleSprout-200" ]
 yes '③ 未提交的檔留著' [ -f "$work/wt/LS-22/new-file" ]; yes '③ 它的模擬器也留著' sim LS-22-iPhone17Pro
 yes '③ 裡面那張票未提交的檔還在' [ -f "$work/wt/LS-31/.ignored/LS-32/draft" ]
-for n in 21 23 24 26 27 29 30 31 33 34 35; do yes "③ LS-$n 整組留著" [ -d "$work/wt/LS-$n" ]; yes "③ LS-$n 模擬器留著" sim "LS-$n-iPhone17Pro"; done
+for n in 21 23 24 26 27 29 30 31 33 34 35 37; do yes "③ LS-$n 整組留著" [ -d "$work/wt/LS-$n" ]; yes "③ LS-$n 模擬器留著" sim "LS-$n-iPhone17Pro"; done
 for n in qa-test demo main; do yes "③ $n 共用機留著" sim "$n-iPhone17Pro"; done
 yes '③ 不動 GitHub 上的分支' git ls-remote --exit-code -q origin refs/heads/fix/LS-20-x
 

@@ -261,17 +261,17 @@ print_ignored_audit() {  # $1=worktree 路徑 $2=顯示名；列出將隨 worktr
   printf '  ⓘ %s 將一併丟棄的 ignored 產物（審計，LS-141）：\n' "$2"
   printf '%s\n' "$ign" | sed 's/^/      /'
 }
-# LS-682：把 worktree 內未進版控的 .claude/evidence/** 搬到主 checkout。先複製＋比對、來源留給 worktree remove 刪，中途失敗不會掉檔。
 nested_guard() {  # $1=worktree $2=分支 $3=顯示名；底下還有別的 worktree → 記略過、回 1（LS-745：git 不擋，會連裡面未提交的檔一起刪）
   local inner
   inner=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r p; do
-    case "$p" in "$1"/*) [ ! -d "$p" ] || printf '%s\n' "$p" ;; esac
+    case "$p" in ("$1"/*) [ ! -d "$p" ] || printf '%s\n' "$p" ;; esac
   done)
   [ -n "$inner" ] || return 0
   wt_skipped_nested=$((wt_skipped_nested + 1))
   OUT_WT="${OUT_WT}  ✗ ${3} ${2}：裡面還有別的 worktree（$(printf '%s' "$inner" | tr '\n' ' ')），略過不移除——先把它清掉或搬走"$'\n'
   return 1
 }
+# LS-682：把 worktree 內未進版控的 .claude/evidence/** 搬到主 checkout。先複製＋比對、來源留給 worktree remove 刪，中途失敗不會掉檔。
 rescue_evidence() {  # $1=worktree $2=分支 $3=顯示名；沒有證據或已搬妥 → 0；搬不成 → 記略過、印原因、回 1
   local w=$1 src="$1/.claude/evidence" ticket dst f rel n=0 why=
   [ -d "$src" ] && [ ! -L "$src" ] || return 0
@@ -524,7 +524,7 @@ process_wt() {
       # worktree 落下第一個 commit，has_real_history 翻成 true、tip 也離開 base；只看 dirty 看不見它（commit 後
       # worktree 反而是乾淨的），branch -D 會把未推送的 commit 連 reflog 一起帶走（merge-review R1 實跑重現）。
       nested_guard "$w" "$b" "${name}${temp_tag}" || return
-    pen_guard "$w" "$b" "${name}${temp_tag}" || return
+      pen_guard "$w" "$b" "${name}${temp_tag}" || return
       rescue_evidence "$w" "$b" "${name}${temp_tag}" || return   # LS-682：同樣放在重驗之前
       local dirty2
       dirty2=$(worktree_status "$w")

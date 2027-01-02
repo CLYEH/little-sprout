@@ -100,15 +100,20 @@ def fetch(root):
             time.sleep(3)
 
 
-def worktree_in_use(path, locked, dirs, now):
+def worktree_in_use(path, locked, trees, dirs, now):
     real = os.path.realpath(path)
     if locked:
         return f"worktree {path} 被鎖住"
+    if any(os.path.realpath(t[0]).startswith(real + "/") for t in trees):
+        return f"{path} 裡面還有別的 worktree"
     if any(d == real or d.startswith(real + "/") for d in dirs):
         return f"有程式正在 {path} 裡執行"
-    if git(path, "status", "--porcelain").strip():
-        return f"{path} 有未提交的修改"
-    head_log = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").strip())
+    try:
+        if git(path, "status", "--porcelain").strip():
+            return f"{path} 有未提交的修改"
+        head_log = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").strip())
+    except RuntimeError as e:
+        return f"讀不到 {path} 的狀態（{e}）"
     if not head_log.exists() or now - head_log.stat().st_mtime < ACTIVE_AGE:
         return f"{path} 6 小時內還有動作"
     return None
@@ -162,7 +167,7 @@ def plan(root):
                 continue
             if branch is None:
                 return f"worktree {path} 不在分支上，無法確認內容已併入"
-            busy = worktree_in_use(path, locked, dirs, now)
+            busy = worktree_in_use(path, locked, trees, dirs, now)
             if busy:
                 return busy
         for d in sims:
