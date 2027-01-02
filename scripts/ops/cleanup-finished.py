@@ -28,9 +28,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MERGE_AGE = 60 * 60        # 剛併入的票可能還在收尾
 BOOT_AGE = 24 * 60 * 60    # 還開著、最近才開機的模擬器可能正在 QA
+ACTIVE_AGE = 6 * 60 * 60   # worktree 最近有 commit／切換／pull：可能正要接著做下一輪
 INTERVAL = 60 * 60
 TICKET = re.compile(r"(?<![A-Za-z0-9])LS-[0-9]+(?![0-9])")
 MERGED = re.compile(r"^Merge pull request #\d+ from [^/]+/(?:feature|fix|hotfix)/(LS-[0-9]+)-")
+ERRORS = (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired)
 REMOVED = re.compile(r"^  → (移除|刪除|delete|prune)")
 
 
@@ -51,13 +53,13 @@ def tickets_in(text):
 
 
 def worktrees(root):
-    """主 checkout 以外、目錄還在的 worktree：(路徑, 分支；detached 為 None)。"""
+    """主 checkout 以外、目錄還在的 worktree：(路徑, 分支；detached 為 None, 有沒有 lock)。"""
     found = []
     for block in git(root, "worktree", "list", "--porcelain").split("\n\n"):
         fields = dict(line.partition(" ")[::2] for line in block.splitlines())
         path = fields.get("worktree")
         if path and os.path.isdir(path) and os.path.realpath(path) != str(root):
-            found.append((path, fields.get("branch", "").replace("refs/heads/", "") or None))
+            found.append((path, fields.get("branch", "").replace("refs/heads/", "") or None, "locked" in fields))
     return found
 
 
@@ -88,10 +90,33 @@ def process_dirs():
     return dirs
 
 
+def fetch(root):
+    for attempt in range(4):   # session 開始時 patrol.sh 也在 fetch，搶不到 ref lock 會失敗
+        try:
+            return git(root, "fetch", "-q", "--prune", "origin")
+        except RuntimeError:
+            if attempt == 3:
+                raise
+            time.sleep(3)
+
+
+def worktree_in_use(path, locked, dirs, now):
+    real = os.path.realpath(path)
+    if locked:
+        return f"worktree {path} 被鎖住"
+    if any(d == real or d.startswith(real + "/") for d in dirs):
+        return f"有程式正在 {path} 裡執行"
+    if git(path, "status", "--porcelain").strip():
+        return f"{path} 有未提交的修改"
+    head_log = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").strip())
+    if not head_log.exists() or now - head_log.stat().st_mtime < ACTIVE_AGE:
+        return f"{path} 6 小時內還有動作"
+    return None
+
+
 def plan(root):
     """回傳 (要清的票, {留著的票: 原因})。還沒併入的票兩邊都不列。"""
     now = time.time()
-    git(root, "fetch", "-q", "--prune", "origin")
     bases = ["origin/main", "origin/development"]
 
     merged_at = {}
@@ -109,7 +134,7 @@ def plan(root):
                    f"--no-merged={bases[1]}", "refs/heads", "refs/remotes/origin").split()
 
     seen = set()
-    for path, branch in trees:
+    for path, branch, locked in trees:
         seen |= tickets_in(f"{branch or ''} {os.path.basename(path)}")
     seen |= {t for b in branches for t in tickets_in(b)}
     seen |= {m[0] for d in sims if (m := re.match(r"LS-[0-9]+(?=-)", d["name"]))}
@@ -132,17 +157,21 @@ def plan(root):
         pending = [b for b in unmerged if ticket in tickets_in(b)]
         if pending:
             return "還有未併入的分支 " + "、".join(re.sub(r"^refs/(heads|remotes)/", "", b) for b in pending)
-        for path, branch in trees:
+        for path, branch, locked in trees:
             if ticket not in tickets_in(f"{branch or ''} {os.path.basename(path)}"):
                 continue
             if branch is None:
                 return f"worktree {path} 不在分支上，無法確認內容已併入"
-            real = os.path.realpath(path)
-            if any(d == real or d.startswith(real + "/") for d in dirs):
-                return f"有程式正在 {path} 裡執行"
+            busy = worktree_in_use(path, locked, dirs, now)
+            if busy:
+                return busy
         for d in sims:
-            if d["name"].startswith(ticket + "-") and recently_booted(d, now):
+            if not d["name"].startswith(ticket + "-"):
+                continue
+            if recently_booted(d, now):
                 return f"模擬器 {d['name']} 開機中，且 24 小時內才開"
+            if any("xcodebuild" in c and d["udid"] in c for c in commands.splitlines()):
+                return f"模擬器 {d['name']} 正在跑 xcodebuild"
         if re.search(rf"-avd {ticket}-Pixel8(\s|$)", commands, re.M) or f"@{ticket}-Pixel8" in commands:
             return f"Android 模擬器 {ticket}-Pixel8 執行中"
         return None
@@ -158,27 +187,42 @@ def plan(root):
 
 
 def clean(root, state, dry_run):
+    fetch(root)
     ready, kept = plan(root)
     for ticket, why in kept.items():
         print(f"留著 {ticket}：{why}")
     if dry_run:
         print("會清：" + ("、".join(ready) or "無"))
         return 0
-    removed, failed = [], []
-    for ticket in ready:
-        r = run("bash", str(HERE / "cleanup-merged.sh"), "--apply", "--local-only", ticket, "--repo", str(root),
-                cwd=root, timeout=900)
-        print(f"==== {ticket}（exit {r.returncode}）\n{r.stdout}{r.stderr}", flush=True)
-        removed += [line.strip()[2:] for line in r.stdout.splitlines() if REMOVED.match(line)]
-        if r.returncode:
-            failed.append(ticket)
-    previous = read_state(state)
-    if not previous.get("shown", True):   # 兩次清理之間沒有 session 看過結果，累積起來
-        removed = previous.get("removed", []) + removed
-        failed = sorted(set(previous.get("failed", [])) | set(failed))
-    write_state(state, {"removed": removed, "failed": failed, "shown": not (removed or failed)})
-    print(f"清掉 {len(removed)} 項" + (f"；失敗：{'、'.join(failed)}" if failed else ""))
-    return 1 if failed else 0
+    removed, problems = [], []
+    try:
+        for ticket in ready:
+            # 前面幾張票可能清了好幾分鐘，輪到這張時重看一次有沒有人開始用
+            if ticket not in plan(root)[0]:
+                print(f"留著 {ticket}：清理途中開始有人用")
+                continue
+            try:
+                r = run("bash", str(HERE / "cleanup-merged.sh"), "--apply", "--local-only", ticket, "--repo", str(root),
+                        cwd=root, timeout=900)
+                output, result = r.stdout + r.stderr, r.returncode
+            except subprocess.TimeoutExpired as e:
+                output, result = (e.stdout or b"").decode(errors="replace"), "逾時"
+            print(f"==== {ticket}（exit {result}）\n{output}", flush=True)
+            removed += [line.strip()[2:] for line in output.splitlines() if REMOVED.match(line)]
+            if result:
+                problems.append(f"{ticket} 沒清完")
+    finally:
+        record(state, removed, problems)
+    print(f"清掉 {len(removed)} 項" + (f"；{'、'.join(problems)}" if problems else ""))
+    return 1 if problems else 0
+
+
+def record(state, removed, problems):
+    last = read_state(state)
+    if not last.get("shown", True):   # 還沒有 session 看過上次的結果，累積起來
+        removed = last.get("removed", []) + removed
+        problems = list(dict.fromkeys(last.get("problems", []) + problems))
+    write_state(state, {"removed": removed, "problems": problems, "shown": not (removed or problems)})
 
 
 def read_state(path):
@@ -201,8 +245,8 @@ def hook(root, log, state):
         lines += [f"- {item}" for item in last.get("removed", [])[:20]]
         if len(last.get("removed", [])) > 20:
             lines.append(f"- …共 {len(last['removed'])} 項")
-        if last.get("failed"):
-            lines.append(f"⚠ 沒清成功：{'、'.join(last['failed'])}，原因見 {log}")
+        if last.get("problems"):
+            lines.append(f"⚠ {'、'.join(last['problems'])}；紀錄在 {log}")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                                  "additionalContext": "\n".join(lines)}}, ensure_ascii=False))
         write_state(state, {**last, "shown": True})
@@ -241,12 +285,17 @@ def main():
         except BlockingIOError:
             print("另一個清理正在進行，略過")
             return 0
-        return clean(root, state, args == ["--dry-run"])
+        try:
+            return clean(root, state, args == ["--dry-run"])
+        except ERRORS as e:
+            if args != ["--dry-run"]:
+                record(state, [], [f"清理中斷：{e}"])
+            raise
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
+    except ERRORS as e:
         print(f"✗ cleanup-finished：{e}；什麼都沒再清", file=sys.stderr)
         sys.exit(0 if "--hook" in sys.argv else 1)

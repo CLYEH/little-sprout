@@ -262,6 +262,16 @@ print_ignored_audit() {  # $1=worktree 路徑 $2=顯示名；列出將隨 worktr
   printf '%s\n' "$ign" | sed 's/^/      /'
 }
 # LS-682：把 worktree 內未進版控的 .claude/evidence/** 搬到主 checkout。先複製＋比對、來源留給 worktree remove 刪，中途失敗不會掉檔。
+nested_guard() {  # $1=worktree $2=分支 $3=顯示名；底下還有別的 worktree → 記略過、回 1（LS-745：git 不擋，會連裡面未提交的檔一起刪）
+  local inner
+  inner=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r p; do
+    case "$p" in "$1"/*) [ ! -d "$p" ] || printf '%s\n' "$p" ;; esac
+  done)
+  [ -n "$inner" ] || return 0
+  wt_skipped_nested=$((wt_skipped_nested + 1))
+  OUT_WT="${OUT_WT}  ✗ ${3} ${2}：裡面還有別的 worktree（$(printf '%s' "$inner" | tr '\n' ' ')），略過不移除——先把它清掉或搬走"$'\n'
+  return 1
+}
 rescue_evidence() {  # $1=worktree $2=分支 $3=顯示名；沒有證據或已搬妥 → 0；搬不成 → 記略過、印原因、回 1
   local w=$1 src="$1/.claude/evidence" ticket dst f rel n=0 why=
   [ -d "$src" ] && [ ! -L "$src" ] || return 0
@@ -388,7 +398,7 @@ act() {  # $1 = 人讀描述；其餘 = 實際指令（陣列，不經字串重�
 }
 
 fail=0
-wt_removed=0; wt_skipped_dirty=0; wt_skipped_unmerged=0; wt_skipped_recent=0; wt_skipped_race=0; wt_skipped_pen=0; wt_skipped_evidence=0
+wt_removed=0; wt_skipped_dirty=0; wt_skipped_unmerged=0; wt_skipped_recent=0; wt_skipped_race=0; wt_skipped_pen=0; wt_skipped_evidence=0; wt_skipped_nested=0
 br_removed=0; br_skipped_unmerged=0; br_skipped_recent=0
 rb_removed=0; rb_skipped_pr=0; rb_skipped_nogh=0; rb_skipped_recent=0
 sim_removed=0; sim_skipped_lock=0; dd_removed=0; avd_removed=0; avd_skipped_lock=0
@@ -465,6 +475,7 @@ process_wt() {
     # LS-141：Pen 開著這個 worktree 的 .pen（或狀態未知）→ 拒刪。R2 m2：探 Pen（首次最多等 8 秒）必須在下面
     # 的重驗**之前**——Pen 狀態不是被競態的對象，先探完再重驗，重驗到 act() 之間只剩審計那一次 git status
     # （與重驗同級的快速呼叫），M4-c 的「一瞬間」才成立。
+    nested_guard "$w" "$b" "${name}${temp_tag}" || return
     pen_guard "$w" "$b" "${name}${temp_tag}" || return
     rescue_evidence "$w" "$b" "${name}${temp_tag}" || return   # LS-682：同樣放在重驗之前
     # M4-c：刪除前立即重驗一次（縮小 TOCTOU 窗——初次判定到這裡之間，理論上可能有別的行程
@@ -512,7 +523,8 @@ process_wt() {
       # R2 m2：探 Pen 在重驗之前（理由同 merged 路徑）；重驗與 merged 路徑對稱——探 Pen 那幾秒若有人在這個
       # worktree 落下第一個 commit，has_real_history 翻成 true、tip 也離開 base；只看 dirty 看不見它（commit 後
       # worktree 反而是乾淨的），branch -D 會把未推送的 commit 連 reflog 一起帶走（merge-review R1 實跑重現）。
-      pen_guard "$w" "$b" "${name}${temp_tag}" || return
+      nested_guard "$w" "$b" "${name}${temp_tag}" || return
+    pen_guard "$w" "$b" "${name}${temp_tag}" || return
       rescue_evidence "$w" "$b" "${name}${temp_tag}" || return   # LS-682：同樣放在重驗之前
       local dirty2
       dirty2=$(worktree_status "$w")
@@ -753,7 +765,7 @@ if [ "$rb_removed" -gt 0 ]; then
 fi
 echo "== (e) 附屬資源（指名 LS-<n>：專屬模擬器 LS-<n>-*＋DerivedData WorkspacePath 指向該票；worktree 仍留在磁碟則不動；LS-176）"
 [ -n "$OUT_E" ] && printf '%s' "$OUT_E" || echo "  （無略過項；動作見上方 act 輸出）"
-echo "== 摘要（${MODE}）：worktree ${wt_removed}／本機分支 ${br_removed}／遠端分支 ${rb_removed}／專屬模擬器 ${sim_removed}／DerivedData ${dd_removed}／Android AVD ${avd_removed}（略過：worktree dirty ${wt_skipped_dirty}、worktree 未併入 ${wt_skipped_unmerged}、worktree 太新 ${wt_skipped_recent}、worktree 重驗生變 ${wt_skipped_race}、worktree Pen 開著 ${wt_skipped_pen}、worktree 證據搬不成 ${wt_skipped_evidence}、本機分支未併入 ${br_skipped_unmerged}、本機分支太新 ${br_skipped_recent:-0}、遠端無法確認或有 PR $((rb_skipped_pr + rb_skipped_nogh))、遠端太新 ${rb_skipped_recent:-0}、專屬模擬器鎖中 ${sim_skipped_lock}、AVD 鎖中 ${avd_skipped_lock}）"
+echo "== 摘要（${MODE}）：worktree ${wt_removed}／本機分支 ${br_removed}／遠端分支 ${rb_removed}／專屬模擬器 ${sim_removed}／DerivedData ${dd_removed}／Android AVD ${avd_removed}（略過：worktree dirty ${wt_skipped_dirty}、worktree 未併入 ${wt_skipped_unmerged}、worktree 太新 ${wt_skipped_recent}、worktree 重驗生變 ${wt_skipped_race}、worktree Pen 開著 ${wt_skipped_pen}、worktree 證據搬不成 ${wt_skipped_evidence}、worktree 內有別的 worktree ${wt_skipped_nested}、本機分支未併入 ${br_skipped_unmerged}、本機分支太新 ${br_skipped_recent:-0}、遠端無法確認或有 PR $((rb_skipped_pr + rb_skipped_nogh))、遠端太新 ${rb_skipped_recent:-0}、專屬模擬器鎖中 ${sim_skipped_lock}、AVD 鎖中 ${avd_skipped_lock}）"
 if [ "$MODE" = dry-run ]; then
   echo "（dry-run：以上為將執行的動作，尚未做任何變更；加 --apply 實際執行）"
 fi

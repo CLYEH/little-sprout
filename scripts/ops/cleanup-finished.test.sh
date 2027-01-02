@@ -14,7 +14,7 @@ mkdir -p "$HOME" "$work/bin" "$work/dd" "$work/avd"; : > "$PS_OUT"; echo "n/" > 
 
 ok()  { echo "✓ $1"; }
 bad() { echo "✗ $1" >&2; [ -z "${2:-}" ] || printf '%s\n' "$2" | sed 's/^/    /' >&2; fail=1; }
-has() { if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1（應含「$3」）" "$2"; fi; }
+has() { if grep -qF -- "$3" <<<"$2"; then ok "$1"; else bad "$1（應含「$3」）" "$2"; fi; }
 yes() { local d=$1; shift; if "$@"; then ok "$d"; else bad "$d"; fi; }
 no()  { local d=$1; shift; if "$@"; then bad "$d"; else ok "$d"; fi; }
 sim() { grep -q "^$1	" "$SIM_DB"; }
@@ -27,6 +27,7 @@ case "$2 ${*: -1}" in
   list*) awk -F'\t' '{printf "    %s (%s) (%s) \n",$1,$2,$3}' "$SIM_DB" ;;
   shutdown*) exit 0 ;;
   delete*) [ -z "${SIM_DELETE_FAILS:-}" ] || { echo "stub: delete failed" >&2; exit 1; }
+           [ -z "${SIM_DELETE_HOOK:-}" ] || echo "$SIM_DELETE_HOOK" >> "$CWDS"
            awk -F'\t' -v u="$3" '$2!=u' "$SIM_DB" > "$SIM_DB.t" && mv "$SIM_DB.t" "$SIM_DB" ;;
 esac
 EOF
@@ -66,15 +67,26 @@ ticket 27 merged; git -C "$work/wt/LS-27" checkout -q --detach       # detached�
 (cd "$work/wt/LS-27" && g commit -q --allow-empty -m wip)
 ticket 28 merged; git worktree remove "$work/wt/LS-28"; git branch -qD fix/LS-28-x   # 只剩模擬器與 DerivedData
 ticket 29 merged; echo "/sdk/emulator -avd LS-29-Pixel8 -no-window" > "$PS_OUT"; touch "$work/avd/LS-29-Pixel8.ini"
+ticket 31 merged; git worktree add -q -b fix/LS-32-inner "$work/wt/LS-31/.ignored/LS-32" main; echo wip > "$work/wt/LS-31/.ignored/LS-32/draft"  # 裡面還有別張票
+ticket 33 merged                                       # 剛 pull 下來要做第二輪
+ticket 34 merged; git worktree lock "$work/wt/LS-34"
+ticket 35 merged; sed -i.bak "s/U35	Shutdown	.*/U35	Booted	$OLD/" "$SIM_DB"  # 開很久，但正在跑測試
+echo "/usr/bin/xcodebuild test -destination platform=iOS Simulator,id=U35" >> "$PS_OUT"
 ticket 30 merged; git push -q origin "$(g commit-tree -p main -m 'fix: LS-30 again' 'main^{tree}'):refs/heads/fix/LS-30-again"  # 續作只在遠端
 for n in qa-test demo main; do printf '%s-iPhone17Pro\tX%s\tShutdown\t%s\n' "$n" "$n" "$OLD" >> "$SIM_DB"; done
 for n in 28 200; do mkdir "$work/dd/LittleSprout-$n"; printf '<key>WorkspacePath</key>\n<string>%s/wt/LS-%s/L.xcodeproj</string>\n' "$work" "$n" > "$work/dd/LittleSprout-$n/info.plist"; done
+for d in .git/worktrees/*/logs/HEAD; do touch -t 202001010000 "$d"; done
+touch .git/worktrees/LS-33/logs/HEAD
 before=$(cat "$SIM_DB")
 
 out=$(python3 "$tool" --dry-run --repo "$work/repo" 2>&1)
-has '① dry-run 只列該清的' "$out" '會清：LS-20、LS-22、LS-25、LS-28'
+has '① dry-run 只列該清的' "$out" '會清：LS-20、LS-25、LS-28、LS-31'
 has '① 剛併入 → 留' "$out" '留著 LS-21：併入不到 60 分鐘'
 has '① 有程式在 worktree 裡 → 留' "$out" '留著 LS-23：有程式正在'
+has '① 有未提交的檔 → 留' "$out" '有未提交的修改'
+has '① worktree 剛有動作 → 留' "$out" "留著 LS-33：$work/wt/LS-33 6 小時內還有動作"
+has '① worktree 被鎖住 → 留' "$out" '留著 LS-34：worktree'
+has '① 正在跑 xcodebuild → 留' "$out" '留著 LS-35：模擬器 LS-35-iPhone17Pro 正在跑'
 has '① 模擬器剛開機 → 留' "$out" '留著 LS-24：模擬器'
 has '① 有未併入的本機分支 → 留' "$out" '留著 LS-26：還有未併入的分支 fix/LS-26-more'
 has '① detached worktree → 留' "$out" '留著 LS-27：worktree'
@@ -100,7 +112,8 @@ no  '③ DerivedData 刪掉' [ -d "$work/dd/LittleSprout-28" ]
 yes '③ 未併入的票整組留著' [ -d "$work/wt/LS-200" ] ; yes '③ LS-200 模擬器留著' sim LS-200-iPhone17Pro
 yes '③ LS-200 DerivedData 留著' [ -d "$work/dd/LittleSprout-200" ]
 yes '③ 未提交的檔留著' [ -f "$work/wt/LS-22/new-file" ]; yes '③ 它的模擬器也留著' sim LS-22-iPhone17Pro
-for n in 21 23 24 26 27 29 30; do yes "③ LS-$n 整組留著" [ -d "$work/wt/LS-$n" ]; yes "③ LS-$n 模擬器留著" sim "LS-$n-iPhone17Pro"; done
+yes '③ 裡面那張票未提交的檔還在' [ -f "$work/wt/LS-31/.ignored/LS-32/draft" ]
+for n in 21 23 24 26 27 29 30 31 33 34 35; do yes "③ LS-$n 整組留著" [ -d "$work/wt/LS-$n" ]; yes "③ LS-$n 模擬器留著" sim "LS-$n-iPhone17Pro"; done
 for n in qa-test demo main; do yes "③ $n 共用機留著" sim "$n-iPhone17Pro"; done
 yes '③ 不動 GitHub 上的分支' git ls-remote --exit-code -q origin refs/heads/fix/LS-20-x
 
@@ -113,13 +126,20 @@ yes '④ 同樣的結果只報一次' [ -z "$(CLAUDE_PROJECT_DIR="$work/repo" py
 printf 'LS-20-iPhone17Pro\tU20\tShutdown\t%s\n' "$OLD" >> "$SIM_DB"
 out=$(SIM_DELETE_FAILS=1 python3 "$tool" --repo "$work/repo" 2>&1); rc=$?
 yes '⑤ 刪除失敗 → exit 1' [ "$rc" -eq 1 ]
-has '⑤ 刪除失敗 → 下個 session 看得到' "$(python3 "$tool" --hook --repo "$work/repo")" '沒清成功：LS-20'
+has '⑤ 刪除失敗 → 下個 session 看得到' "$(python3 "$tool" --hook --repo "$work/repo")" 'LS-20 沒清完'
 : > "$CWDS"
 out=$(python3 "$tool" --repo "$work/repo" 2>&1); rc=$?
 yes '⑥ 查不到有沒有人在用 → 不清、exit 1' [ "$rc" -eq 1 ]; yes '⑥ 模擬器還在' sim LS-20-iPhone17Pro
+has '⑥ 中斷也會告訴下個 session' "$(python3 "$tool" --hook --repo "$work/repo")" '清理中斷：lsof'
+echo "n/" > "$CWDS"
+# 清 LS-20 途中，LS-36 開始有人用
+ticket 36 merged; touch -t 202001010000 "$work/repo/.git/worktrees/LS-36/logs/HEAD"
+out=$(SIM_DELETE_HOOK="n$work/wt/LS-36" python3 "$tool" --repo "$work/repo" 2>&1)
+no  '⑦ 前一張清掉' sim LS-20-iPhone17Pro; yes '⑦ 途中開始有人用的票留著' [ -d "$work/wt/LS-36" ]; yes '⑦ 它的模擬器也留著' sim LS-36-iPhone17Pro
+printf 'LS-20-iPhone17Pro\tU20\tShutdown\t%s\n' "$OLD" >> "$SIM_DB"
 git -C "$work/repo" remote set-url origin "file://$work/gone.git"; echo "n/" > "$CWDS"
-out=$(python3 "$tool" --repo "$work/repo" 2>&1); yes '⑦ 抓不到 GitHub 最新狀態 → 不清' sim LS-20-iPhone17Pro
-yes '⑧ settings.json 掛著這支 hook' grep -q 'cleanup-finished.py.*--hook' "$root/.claude/settings.json"
+out=$(python3 "$tool" --repo "$work/repo" 2>&1); yes '⑧ 抓不到 GitHub 最新狀態 → 不清' sim LS-20-iPhone17Pro
+yes '⑨ settings.json 掛著這支 hook' grep -q 'cleanup-finished.py.*--hook' "$root/.claude/settings.json"
 
 [ "$fail" -eq 0 ] && echo "✓ cleanup-finished 自測通過"
 exit "$fail"
